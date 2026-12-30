@@ -4,16 +4,54 @@
 
 현재 상태와 다음 시험은 [handsoff.md](../handsoff.md)에서 확인한다.
 
+## Phase 0A — Windows 공통 화질 실험 (완료)
+
+Refs: RQ-3, RQ-6, DC-3, DC-7, M-8
+
+진입 조건은 Windows와 WebGL 2 브라우저다. 기준 시험은 모든 보정을 끈 합성 화면이다.
+
+- [x] 외부 의존성 없이 열리는 비교 도구와 공통 셰이더를 만든다.
+- [x] 로컬 이미지, 중립 설정, 확대 크기, 보정 결과 저장을 검사한다.
+
+종료 조건은 Windows에서 M-8 통과다. Mac 시험 결과는 별도로 남긴다.
+
+Windows Chrome 159에서 합성 화면과 테스트 PNG로 M-8을 확인했다. Edge는 자동 실행 중 종료되어 미검증이다. 아래 목록에는 같은 변경에 포함된 Phase 0B 시제품도 포함한다.
+
+Files:
+- `AGENTS.md` (modified)
+- `README.md` (modified)
+- `docs/DESIGN.md` (modified)
+- `docs/IMPLEMENT.md` (modified)
+- `docs/MANUAL_TEST_CHECKLIST.md` (modified)
+- `docs/REQUIREMENTS.md` (modified)
+- `handsoff.md` (modified)
+- `lab/app.js` (added)
+- `lab/index.html` (added)
+- `lab/render.js` (added)
+- `lab/style.css` (added)
+- `tests/lab.cjs` (added)
+
+## Phase 0B — 실제 창 검증과 이전 판단
+
+Refs: RQ-7, RQ-8, DC-8, DC-9, M-9, M-10
+
+진입 조건은 공통 셰이더 준비다. 기준 시험은 합성 영상 입력과 캡처 거부다.
+
+- [x] 창 선택과 중지, 외부 종료, 잘못된 대상 거부를 구현하고 시험한다.
+- [ ] 사용자 선택으로 실제 게임 화면과 입력을 확인하고 이전 시점을 알린다.
+
+종료 조건은 M-9와 M-10을 실제 게임으로 검증하는 것이다.
+
 ## Phase 1 — M4 실행 기준 확보
 
 Refs: RQ-1, RQ-5, DC-1, DC-4, M-2, M-7
 
-진입 조건은 M4와 정식 설치 수단 확보다. 기준 시험은 기본 설정에서 보정 없이 시작한다.
+진입 조건은 M-10에서 이전 시점을 결정하고 M4와 정식 설치 수단을 확보하는 것이다. 기준 시험은 기본 설정에서 보정 없이 시작한다.
 
-- [ ] 저장소와 컨텍스트를 복원하고 macOS, 칩, 화면 배율, 실행 환경 버전을 기록한다.
+- [ ] 저장소를 복제해 M-8과 M-9를 다시 시험하고 macOS, 칩, 화면 배율, 실행 환경 버전을 기록한다.
 - [ ] 새 게임 진입부터 한 턴 진행까지 확인하고 실행 경로를 확정한다.
 
-종료 조건은 재실행 시에도 M-2와 M-7이 통과하는 것이다.
+종료 조건은 재실행 시에도 M-2, M-7, M-8, M-9가 통과하는 것이다.
 
 ## Phase 2 — 세이브 이전
 
@@ -49,7 +87,7 @@ Refs: RQ-2, RQ-4, DC-2, DC-6, M-3, M-6
 
 ## Phase 5 — Integration Test
 
-Refs: RQ-1, RQ-2, RQ-3, RQ-4, RQ-5, DC-1, DC-2, DC-3, DC-4, DC-5, DC-6, M-1, M-2, M-3, M-4, M-5, M-6, M-7
+Refs: RQ-1, RQ-2, RQ-3, RQ-4, RQ-5, DC-1, DC-2, DC-3, DC-4, DC-5, DC-6, M-1, M-2, M-3, M-4, M-5, M-6, M-7, M-8, M-9, M-10, RQ-6, RQ-7, RQ-8, DC-7, DC-8, DC-9
 
 진입 조건은 결함 수정 완료다. 기준 시험은 새 복제본에서 README를 따르는 것이다.
 
