@@ -1,0 +1,89 @@
+{
+  "schema": 1,
+  "files": {
+    "codex/agent/doc-driven-backup-v1": {
+      "path": ".codex/agents/doc-driven-backup-v1.toml",
+      "kitVersion": "1.7.1",
+      "version": "1.0.0",
+      "sha256": "6b66882b9984faa5a451f5342804ce4c30fc0e736a9b43c49aa148c0b3df7e29"
+    },
+    "codex/agent/doc-driven-designer-v1": {
+      "path": ".codex/agents/doc-driven-designer-v1.toml",
+      "kitVersion": "1.7.1",
+      "version": "1.4.0",
+      "sha256": "42442b232434dd95e7d52fa31e4ae6294462bd08a404db05711fdcedeba2ca39"
+    },
+    "codex/agent/doc-driven-implementer-v1": {
+      "path": ".codex/agents/doc-driven-implementer-v1.toml",
+      "kitVersion": "1.7.1",
+      "version": "1.4.0",
+      "sha256": "d5621262254ed0d6a3eeca8c5cfcf868944b0edc44b2a68c3d9885d2311bf769"
+    },
+    "codex/agent/doc-driven-maintainer-v1": {
+      "path": ".codex/agents/doc-driven-maintainer-v1.toml",
+      "kitVersion": "1.7.1",
+      "version": "1.2.1",
+      "sha256": "3efea044e4e1aaa0758ce475f1228186cf33a65a011833909e7a13f184d15742"
+    },
+    "codex/agent/doc-driven-private-v1": {
+      "path": ".codex/agents/doc-driven-private-v1.toml",
+      "kitVersion": "1.7.1",
+      "version": "1.0.0",
+      "sha256": "ba88092bf47ef3ad28cf9289b42c9783b35a30255c0fcd79806b21b329122cea"
+    },
+    "codex/agent/doc-driven-reviewer-v1": {
+      "path": ".codex/agents/doc-driven-reviewer-v1.toml",
+      "kitVersion": "1.7.1",
+      "version": "1.6.0",
+      "sha256": "f415d232cc50a0adf4462e76b041ea09ce42cac6b3c518a8f1ef1c613ca106d1"
+    },
+    "codex/skill-policy/doc-driven-backup-v1": {
+      "path": ".agents/skills/doc-driven-backup-v1/agents/openai.yaml",
+      "kitVersion": "1.7.1",
+      "version": "1.0.0",
+      "sha256": "a1499d95abd8447558c535fe5554adcc3c9b988a0a39264a6283d430effe1e94"
+    },
+    "codex/skill-policy/doc-driven-maintainer-v1": {
+      "path": ".agents/skills/doc-driven-maintainer-v1/agents/openai.yaml",
+      "kitVersion": "1.7.1",
+      "version": "1.2.1",
+      "sha256": "a1499d95abd8447558c535fe5554adcc3c9b988a0a39264a6283d430effe1e94"
+    },
+    "codex/skill/doc-driven-backup-v1": {
+      "path": ".agents/skills/doc-driven-backup-v1/SKILL.md",
+      "kitVersion": "1.7.1",
+      "version": "1.0.0",
+      "sha256": "4bbb96a9fe0aaddec5674df3e7ad9b20f011cbbc818c0c8d72a363470ddfbd17"
+    },
+    "codex/skill/doc-driven-designer-v1": {
+      "path": ".agents/skills/doc-driven-designer-v1/SKILL.md",
+      "kitVersion": "1.7.1",
+      "version": "1.4.0",
+      "sha256": "4fe36d23f25b28a82d3c65f39e3d778f505b35a46c8a049eef017b7371b299a8"
+    },
+    "codex/skill/doc-driven-implementer-v1": {
+      "path": ".agents/skills/doc-driven-implementer-v1/SKILL.md",
+      "kitVersion": "1.7.1",
+      "version": "1.4.0",
+      "sha256": "c9eee3ac2548aa53227ff26bbd4d3c95aeb2aee4e0e5bda0c74fbc1cba3ffbe0"
+    },
+    "codex/skill/doc-driven-maintainer-v1": {
+      "path": ".agents/skills/doc-driven-maintainer-v1/SKILL.md",
+      "kitVersion": "1.7.1",
+      "version": "1.2.1",
+      "sha256": "1a320a1bf7920036a6076aeb6e53c89fae23e96b2650aefb866bb2578b3d60ae"
+    },
+    "codex/skill/doc-driven-private-v1": {
+      "path": ".agents/skills/doc-driven-private-v1/SKILL.md",
+      "kitVersion": "1.7.1",
+      "version": "1.0.0",
+      "sha256": "6f6cb31afdc0ffd84aff345d3ec71e642fdb053f7bb0efeffb768a848b590461"
+    },
+    "codex/skill/doc-driven-reviewer-v1": {
+      "path": ".agents/skills/doc-driven-reviewer-v1/SKILL.md",
+      "kitVersion": "1.7.1",
+      "version": "1.6.0",
+      "sha256": "a911430497215a2e4a6dd0259398a5be867fd5d054d87734ac07493d561776bf"
+    }
+  }
+}

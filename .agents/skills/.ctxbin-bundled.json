@@ -1,0 +1,13 @@
+{
+  "version": 1,
+  "items": {
+    "ctxbin": {
+      "sha256": "3d7022dd7959f80e747beff064c427bdabc02436ecae38ebca29722ffb65724a",
+      "installedAt": "2026-12-30T14:34:55.123Z"
+    },
+    "ctxbin-branch": {
+      "sha256": "3a9487d275efb5b59d78eda166e3b3a41a6fa885d3a5b044b920ac7d7ccc5f0e",
+      "installedAt": "2026-12-30T14:34:55.123Z"
+    }
+  }
+}
