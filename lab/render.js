@@ -20,7 +20,7 @@ function renderer(canvas) {
     }`);
   attach(gl.FRAGMENT_SHADER, `#version 300 es
     precision highp float;
-    uniform sampler2D frame;
+    uniform highp sampler2D frame;
     uniform vec3 adjust;
     uniform float split;
     in vec2 uv;
@@ -29,13 +29,18 @@ function renderer(canvas) {
       vec3 c = texture(frame,uv).rgb;
       if (uv.x < split) { pixel = vec4(c,1); return; }
       vec2 d = 1.0 / vec2(textureSize(frame,0));
+      vec3 original = c;
       vec3 avg = (texture(frame,uv+vec2(d.x,0)).rgb + texture(frame,uv-vec2(d.x,0)).rgb
                 + texture(frame,uv+vec2(0,d.y)).rgb + texture(frame,uv-vec2(0,d.y)).rgb)*0.25;
       // Bound the high-frequency boost to protect fine lettering.
       c += adjust.x * clamp(c-avg,vec3(-0.075),vec3(0.075));
       c = (c-0.5)*adjust.y+0.5;
       float y = dot(c,vec3(0.2126,0.7152,0.0722));
-      pixel = vec4(clamp(mix(vec3(y),c,adjust.z),0.0,1.0),1);
+      vec3 delta = mix(vec3(y),c,adjust.z) - original;
+      // Keep fine white and black strokes distinct after 8-bit rounding.
+      vec3 code = floor(original * 255.0 + 0.5) / 255.0;
+      vec3 bounded = clamp(original + delta, 0.55*code, 0.45+0.55*code);
+      pixel = vec4(floor(bounded*255.0+0.5)/255.0,1);
     }`);
   gl.linkProgram(program);
   if (!gl.getProgramParameter(program, gl.LINK_STATUS)) throw Error(gl.getProgramInfoLog(program));

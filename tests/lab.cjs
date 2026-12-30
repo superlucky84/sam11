@@ -56,6 +56,27 @@ async function run() {
       return [img.width,img.height,...[10,180].map(x=>Array.from(ctx.getImageData(x,10,1,1).data))];
     },(await fs.readFile(file)).toString("base64"));
     assert.deepEqual(exported,[200,120,right,right]);
+    // Keep near-black and near-white strokes separable, even at maximum settings.
+    const extremes=await page.evaluate(()=>{
+      const chart=document.createElement("canvas");
+      chart.width=256; chart.height=2;
+      const ctx=chart.getContext("2d");
+      for(let x=0;x<256;x++){
+        ctx.fillStyle="rgb("+x+","+x+","+x+")"; ctx.fillRect(x,0,1,2);
+      }
+      gpu.upload(chart);
+      const gl=view.getContext("webgl2");
+      const row=new Uint8Array(256*4);
+      function render(sharp,contrast,color){
+        gpu.draw({scale:1,sharp,contrast,color},0);
+        gl.readPixels(0,0,256,1,gl.RGBA,gl.UNSIGNED_BYTE,row);
+        return Array.from(row.filter((_,i)=>i%4===0));
+      }
+      return [render(0,0,0),render(100,30,50)];
+    });
+    assert.deepEqual(extremes[0],Array.from({length:256},(_,x)=>x));
+    assert(extremes[1].slice(1,255).every(x=>x>0 && x<255));
+    console.log("PASS 8-bit ramp and highlight/shadow protection");
     await page.click("#sample");
     assert.match(await page.innerText("#info"),/1920 × 1080/);
     console.log("PASS image, split, neutral, orientation, 2x PNG, sample");
