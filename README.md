@@ -19,6 +19,8 @@ Node.js와 Chrome이 설치된 환경에서 실행합니다. 테스트 의존성
 npm install --prefix local --ignore-scripts playwright-core@1.66.1
 # macOS
 NODE_PATH="$PWD/local/node_modules" node tests/lab.cjs
+# 실제 Chrome 창에서 기본 그래픽 설정으로 재검사
+HEADED=1 NODE_PATH="$PWD/local/node_modules" node tests/lab.cjs
 ~~~
 
 ~~~powershell

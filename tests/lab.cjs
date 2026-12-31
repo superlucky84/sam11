@@ -7,7 +7,7 @@ const fs = require("node:fs/promises");
 async function run() {
   const browser = await chromium.launch({
     channel:process.env.BROWSER_CHANNEL || "chrome",
-    args:["--enable-unsafe-swiftshader"]
+    ...(process.env.HEADED==="1" ? {headless:false} : {args:["--enable-unsafe-swiftshader"]})
   });
   try {
     const page=await browser.newPage({viewport:{width:1280,height:800}});
@@ -46,15 +46,20 @@ async function run() {
     assert.deepEqual(await pixels(),[[128,96,64,255],[128,96,64,255],[36,128,144,255]]);
     await page.click("#reset");
     await page.selectOption("#scale","2");
-    const downloading=page.waitForEvent("download");
-    await page.click("#save");
-    const file=await (await downloading).path();
+    async function savePng(){
+      const downloading=page.waitForEvent("download");
+      await page.click("#save");
+      const bytes=await fs.readFile(await (await downloading).path());
+      assert.deepEqual(bytes.subarray(0,8),Buffer.from("89504e470d0a1a0a","hex"));
+      return bytes;
+    }
+    const file=await savePng();
     const exported=await page.evaluate(async b64=>{
       const img=new Image(); img.src="data:image/png;base64,"+b64; await img.decode();
       const c=document.createElement("canvas"); c.width=img.width; c.height=img.height;
       const ctx=c.getContext("2d");ctx.drawImage(img,0,0);
       return [img.width,img.height,...[10,180].map(x=>Array.from(ctx.getImageData(x,10,1,1).data))];
-    },(await fs.readFile(file)).toString("base64"));
+    },file.toString("base64"));
     assert.deepEqual(exported,[200,120,right,right]);
     // Keep near-black and near-white strokes separable, even at maximum settings.
     const extremes=await page.evaluate(()=>{
@@ -79,6 +84,8 @@ async function run() {
     console.log("PASS 8-bit ramp and highlight/shadow protection");
     await page.click("#sample");
     assert.match(await page.innerText("#info"),/1920 × 1080/);
+    const sample=await savePng();
+    assert.deepEqual([sample.readUInt32BE(16),sample.readUInt32BE(20)],[1920,1080]);
     console.log("PASS image, split, neutral, orientation, 2x PNG, sample");
     await page.evaluate(()=>{
       window.mockSurface="cancel";

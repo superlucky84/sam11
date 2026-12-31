@@ -1,8 +1,14 @@
 # sam11 · M4 개발 인수인계
 
-**지금 M4에서 Phase 1을 시작한다.** 사용자는 Windows PC를 종료하고 M4에서 작업을 계속한다. 원격 Windows 연결과 서버 설치는 계획에 없다. 기준은 Windows 시험 기록 커밋 `5e7c100`이다. 현재 버전은 `git log -1 --oneline`으로 확인한다. ctxbin 환경변수는 필요 없다.
+**Phase 1 진행 중 · 2026-12-31** — M4에서 M-7, M-8, M-10과 M-1 ZIP 대조를 완료했다. [검증표](docs/MANUAL_TEST_CHECKLIST.md)에 결과를 남겼다. Windows 잔여 시험은 보류한다. 원본과 분리한 사본이 이미 있으므로 재추출하지 않는다.
 
-## 첫 작업
+다음은 M-2다. 여유 공간 26 GiB, CrossOver 미설치. [공식 체험판](https://www.codeweavers.com/crossover/download)은 이름과 이메일을 요청한다. 사용자 확인 전 제출하지 않는다. Rosetta 설치 여부는 미확정이며 약관이나 관리자 인증이 나오면 사용자에게 알린다.
+
+1. [설치 안내](https://support.codeweavers.com/getting-started/installing-an-unlisted-application)에 따라 새 전용 보틀을 만들고 기본 그래픽 설정에서 읽기 전용 본편 설치 디스크의 setup.exe, 같은 보틀에서 PK의 setup.exe 순으로 시험한다. 두 설치 파일의 존재만 확인했다.
+2. 정상 인증에 필요한 원본 플레이 디스크는 [드라이브 연결 안내](https://support.codeweavers.com/en_US/mapping-a-drive-or-external-volume)를 참고한다. 이미지로 인증 가능한지는 미확인이다. 거부되면 정확한 오류를 기록하고 중단한다. 업데이트와 한글 패치는 출처와 판본을 확인한 뒤 적용한다.
+3. M-2 통과 후 M-9를 진행한다. Phase 1 종료 후 시험 저장으로 경로를 확정하고 게임 종료 후 빈 복제 환경에서만 M-3을 진행한다.
+
+## 재현 절차
 
 1. [README](README.md)의 복제 및 실행 명령으로 Chrome에서 lab/index.html을 연다. [구현 계획](docs/IMPLEMENT.md)과 [검증표](docs/MANUAL_TEST_CHECKLIST.md)의 M-7, M-8, M-10을 진행한다. macOS와 Chrome 버전, 디스플레이 배율, WebGL 2 동작과 2배 PNG 크기를 기록한다. 자동 시험만 Node.js와 별도 의존성이 필요하다.
 2. 공통 코드는 lab/render.js의 WebGL 2 셰이더, lab/app.js의 창 공유와 입력 처리, tests/lab.cjs의 회귀 시험이다. 현재 보정은 별도 미리보기로 표시하고 조작은 원래 게임 창에서 한다. 원격 서버는 쓰지 않는다.
