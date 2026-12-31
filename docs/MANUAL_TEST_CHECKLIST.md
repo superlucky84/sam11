@@ -26,6 +26,12 @@
 
 macOS 26.5.2에서 Homebrew의 CrossOver 26.3.0 공식 체험판 ZIP 해시 일치, codesign 검증 및 spctl 공증 확인 통과. 설치 후 여유 공간 약 25 GiB. 앱 프로세스는 실행됐으나 첫 화면 확인은 시간 초과됐다. 내장 Wine은 x86_64이며 `arch -x86_64 /usr/bin/true`가 `Bad CPU type in executable`로 실패했다. Rosetta 설치 전 중단했다. 게임 설치와 인증, M-9는 미실행이다.
 
+### M-2 본편 설치 시작 · 2026-12-31 KST
+
+Rosetta 2 설치 후 Intel true 종료 코드 0, Intel sysctl의 sysctl.proc_translated 값 1을 확인했다. CrossOver 26.3.0의 14일 체험판에서 설치 화면을 열었다. cxbottle --create 기본 템플릿은 win98 (32비트 WoW64)이며 새 Sam11-M4 보틀 상태는 uptodate였다. 보틀 사용자 Documents의 기존 심볼릭 링크는 보틀 루트에 OriginalDocumentsLink로 옮기고 빈 로컬 폴더를 만들었다. 실제 게임 저장 위치는 미확인이다.
+
+SAN11INSTALL을 읽기 전용으로 마운트하고 보틀에서 setup.exe를 실행했다. InstallShield 임시 프로세스와 msiexec.exe 실행을 확인했으나 화면 제어 도구에 설치 창이 표시되지 않았다. 설치 완료, PK, 정상 인증과 M-9는 미확인이다. 다음에는 설치 창을 확인하고 기존 설치가 진행 중이면 그대로 이어간다.
+
 ### Windows 첫 검증 기록
 
 Chrome 159.0.8154.113 자동 시험에서 M-8 통과. 합성 화면과 100×60 PNG를 입력해 원본 픽셀과 상하 방향, 비교선 양 끝, 중립 설정, 200×120 저장본 양쪽의 보정값을 확인했다. WebGL 소프트웨어 렌더링을 허용한 기능 시험으로 실제 GPU 속도는 측정하지 않았다. Edge는 자동 브라우저 시작 중 종료했다.
