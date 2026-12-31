@@ -2,7 +2,7 @@
 
 **Phase 1 진행 중 · 2026-12-31** — M4에서 M-7, M-8, M-10과 M-1 ZIP 대조를 완료했다. [검증표](docs/MANUAL_TEST_CHECKLIST.md)에 결과를 남겼다. Windows 잔여 시험은 보류한다. 원본과 분리한 사본이 이미 있으므로 재추출하지 않는다.
 
-다음은 M-2다. 여유 공간 26 GiB, CrossOver 미설치. [공식 체험판](https://www.codeweavers.com/crossover/download)은 이름과 이메일을 요청한다. 사용자 확인 전 제출하지 않는다. Rosetta 설치 여부는 미확정이며 약관이나 관리자 인증이 나오면 사용자에게 알린다.
+다음은 M-2다. Homebrew로 공식 CrossOver 26.3.0 체험판 설치 완료. 다시 설치할 필요 없다. Apple Rosetta 약관과 설치를 사용자와 확인한 후 `arch -x86_64 /usr/bin/true` 종료 코드 0과 CrossOver 첫 화면을 확인한다. 약관 수락과 관리자 인증은 사용자 확인 후 진행한다.
 
 1. [설치 안내](https://support.codeweavers.com/getting-started/installing-an-unlisted-application)에 따라 새 전용 보틀을 만들고 기본 그래픽 설정에서 읽기 전용 본편 설치 디스크의 setup.exe, 같은 보틀에서 PK의 setup.exe 순으로 시험한다. 두 설치 파일의 존재만 확인했다.
 2. 정상 인증에 필요한 원본 플레이 디스크는 [드라이브 연결 안내](https://support.codeweavers.com/en_US/mapping-a-drive-or-external-volume)를 참고한다. 이미지로 인증 가능한지는 미확인이다. 거부되면 정확한 오류를 기록하고 중단한다. 업데이트와 한글 패치는 출처와 판본을 확인한 뒤 적용한다.
