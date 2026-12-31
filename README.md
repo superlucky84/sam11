@@ -1,6 +1,6 @@
 # sam11
 
-삼국지 11 PK를 보유한 사용자가 M4 Mac에서 기존 세이브를 이어 하고 화면 품질을 개선하기 위한 프로젝트입니다. Windows에서 공통 화면 보정 기능을 개발하고 있습니다. 게임, 패치, 세이브는 포함하지 않습니다.
+삼국지 11 PK를 보유한 사용자가 M4 Mac에서 기존 세이브를 이어 하고 화면 품질을 개선하기 위한 프로젝트입니다. 앞으로 M4에서 개발하며 Windows PC나 원격 서버를 켜 둘 필요가 없습니다. 게임, 패치, 세이브는 포함하지 않습니다.
 
 ## Windows에서 바로 시험하기
 
@@ -27,13 +27,21 @@ $env:NODE_PATH = (Resolve-Path local/node_modules).Path
 node tests/lab.cjs
 ~~~
 
-## M4 시험 시점
+## M4에서 이어가기
 
-Windows에서 [M-8과 실제 M-9](docs/MANUAL_TEST_CHECKLIST.md)를 확인하면 M4로 옮길 시점을 알립니다. Windows에서 반복 이동과 공유 종료 검증이 남았습니다.
+공통 도구 개발에는 Git 저장소와 Chrome만 있으면 됩니다. Windows 잔여 시험은 보류하고 M4에서 새로 검증합니다. 게임 실행 호환성은 미확인입니다.
 
-1. 이 저장소를 복제하고 Codex에서 프로젝트를 엽니다. 프로젝트 에이전트를 사용하려면 내용을 확인한 후 프로젝트를 신뢰합니다.
+~~~sh
+git clone https://github.com/superlucky84/sam11.git
+cd sam11
+git log -1 --oneline
+cat handsoff.md
+open -a "Google Chrome" lab/index.html
+~~~
+
+1. Codex에서 sam11 폴더를 엽니다. 프로젝트 에이전트를 사용하려면 내용을 확인한 후 프로젝트를 신뢰합니다.
 2. [인수인계](handsoff.md)와 [수동 테스트](docs/MANUAL_TEST_CHECKLIST.md)를 읽습니다.
-3. 보유한 설치 미디어와 인증 수단을 준비합니다. 기존 세이브는 저장소 밖에 보관합니다. 화면 보정 없이 새 게임부터 확인합니다.
+3. 시험 화면에서 배율 2×를 선택하고 PNG가 1920×1080인지 확인합니다. 게임 실행과 세이브 이전은 인수인계 문서의 별도 절차를 따릅니다.
 4. Node.js와 npm이 있으면 저장소 루트에서 다음 두 명령으로 스킬과 문서 형식을 검사합니다.
 
 ~~~sh
@@ -44,15 +52,5 @@ npx docatlas@0.11.0 check docs/IMPLEMENT.md --strict
 [요구사항](docs/REQUIREMENTS.md) · [설계](docs/DESIGN.md) · [DocAtlas 스킬 라이선스](DOCATLAS-LICENSE.txt)
 
 프로젝트에 DocAtlas Kit 1.7.1의 Codex 스킬 6종이 들어 있습니다. 전역 설치본이 있으면 두 항목이 보일 수 있습니다.
-
-## 다른 컴퓨터에서 이어가기
-
-~~~sh
-git clone https://github.com/superlucky84/sam11.git
-cd sam11
-cat handsoff.md
-~~~
-
-[인수인계](handsoff.md)에 진행 상황과 다음 시험이 있습니다. ctxbin 설정 없이 시작할 수 있습니다. 게임 설치 수단과 세이브 백업은 별도로 준비합니다.
 
 [ctxbin 스킬 라이선스](CTXBIN-LICENSE.txt)
