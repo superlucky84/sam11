@@ -52,3 +52,5 @@ shasum -a 256 San11-Saves.zip
 ### M-2 최신 재개 지점
 
 두 CAB가 있는 보틀 내부 Sam11Source에서 일본어로 본편 설치를 완료했다. SAN11PK를 읽기 전용으로 연결한 후 LANG과 LC_ALL을 ja_JP.UTF-8로 지정해 explorer.exe /desktop=Sam11PKInstall,1024x768에서 PK setup.exe를 시작했다. 보틀 내부 sam11-pk-install.log를 로컬에서만 확인한다. PK 설치 완료. E에 SAN11PK, F에 SAN11GAME 읽기 전용 볼륨을 연결했다. 재부팅 후에는 다시 마운트 여부를 확인한다. 일본어 환경에서 Sam11PK 가상 데스크톱 1024×768로 S11PKLauncher.exe를 실행했다. 업데이트 및 한글 패치, 인증, 게임 실행, 세이브 이전은 미검증이다.
+
+첫 플레이 선택 후 San11PK.exe가 시작됐으나 디버거 감지 오류로 차단됐다. 진단 옵션 없이 다시 연 정식 런처에서 결과 확인이 필요하다. 동일 오류라면 우회하지 않고 정식 업데이트의 판본과 지원 범위를 확인한다.
