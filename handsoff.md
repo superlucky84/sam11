@@ -2,7 +2,7 @@
 
 **Phase 1 진행 중 · 2026-12-31** — M4에서 M-7, M-8, M-10과 M-1 ZIP 대조를 완료했다. [검증표](docs/MANUAL_TEST_CHECKLIST.md)에 결과를 남겼다. Windows 잔여 시험은 보류한다. 원본과 분리한 사본이 이미 있으므로 재추출하지 않는다.
 
-M-2 진행 중. Rosetta 2와 CrossOver 26.3.0 체험판의 Sam11-M4 보틀에 본편과 PK 1.0.0.0 설치를 확인했다. 설치를 반복하지 않는다. 다음은 정식 런처에서 플레이 선택 후 인증과 타이틀 확인이다. 이미 실행 중인지 먼저 확인한다.
+M-2 진행 중. Rosetta 2와 CrossOver 26.3.0 체험판의 Sam11-M4 보틀에 본편과 PK 1.0.0.0 설치를 확인했다. 설치를 반복하지 않는다. 정식 런처에서 두 번 동일 오류로 차단됐다. 같은 설정으로 반복 실행하지 않는다.
 
 1. [설치 안내](https://support.codeweavers.com/getting-started/installing-an-unlisted-application)에 따라 전용 보틀의 기본 그래픽 설정으로 읽기 전용 본편 설치 디스크의 setup.exe, 같은 보틀에서 PK의 setup.exe 순으로 시험한다. 두 CAB를 모은 본편 설치 방법은 검증표 참조.
 2. 정상 인증에 필요한 원본 플레이 디스크는 [드라이브 연결 안내](https://support.codeweavers.com/en_US/mapping-a-drive-or-external-volume)를 참고한다. 이미지로 인증 가능한지는 미확인이다. 거부되면 정확한 오류를 기록하고 중단한다. 업데이트와 한글 패치는 출처와 판본을 확인한 뒤 적용한다.
@@ -53,4 +53,4 @@ shasum -a 256 San11-Saves.zip
 
 두 CAB가 있는 보틀 내부 Sam11Source에서 일본어로 본편 설치를 완료했다. SAN11PK를 읽기 전용으로 연결한 후 LANG과 LC_ALL을 ja_JP.UTF-8로 지정해 explorer.exe /desktop=Sam11PKInstall,1024x768에서 PK setup.exe를 시작했다. 보틀 내부 sam11-pk-install.log를 로컬에서만 확인한다. PK 설치 완료. E에 SAN11PK, F에 SAN11GAME 읽기 전용 볼륨을 연결했다. 재부팅 후에는 다시 마운트 여부를 확인한다. 일본어 환경에서 Sam11PK 가상 데스크톱 1024×768로 S11PKLauncher.exe를 실행했다. 업데이트 및 한글 패치, 인증, 게임 실행, 세이브 이전은 미검증이다.
 
-첫 플레이 선택 후 San11PK.exe가 시작됐으나 디버거 감지 오류로 차단됐다. 진단 옵션 없이 다시 연 정식 런처에서 결과 확인이 필요하다. 동일 오류라면 우회하지 않고 정식 업데이트의 판본과 지원 범위를 확인한다.
+첫 플레이 선택 후 San11PK.exe가 시작됐으나 디버거 감지 오류로 차단됐다. 진단 옵션을 빼고도 같은 오류가 재현됐다. 다음은 정식 PK 1.1.1 업데이트 출처와 적용 조건 확인이다. 기존 설치와 세이브는 유지한다.
