@@ -78,3 +78,7 @@ SAN11INSTALL과 SAN11GAME을 읽기 전용으로 연결했다. 전용 보틀의 
 앞선 로그 옵션 시도는 설치 없이 종료했다. 이전 IDriver 종료 후 원본과 일치하는 Sam11Source의 setup.exe를 추가 인수 없이 일본어 가상 데스크톱에서 실행했다. 본편 폴더 71개 파일 약 1.3 GiB, San11.exe 및 S11Launcher.exe의 PE32 형식, 마법사 종료 후 KOEI/SAN11/Install 등록과 파일 유지를 확인했다.
 
 같은 보틀에서 읽기 전용 SAN11PK의 setup.exe를 시작했다. MSI 추적에 OLE 클래스 등록 오류가 있었으나 이후 본편 설치 대상 지정까지 진행했다. 오류의 영향과 PK 설치 완료 여부는 미확정이다. 게임 실행과 인증은 아직 시험하지 않았다.
+
+### M-2 PK 설치 확인 및 런처 실행 · 2026-12-31 KST
+
+마법사 종료 후 KOEI/San11PK/Install 등록과 San11PK.exe, S11PKLauncher.exe 버전 1.0.0.0을 확인했다. 설치 폴더 109개 파일 약 2.4 GiB. E와 F를 각각 PK 및 플레이 볼륨에 연결하고 보틀의 cmd에서 san11pk.msi 및 Data2.cab 접근을 확인했다. 정식 런처 프로세스가 시작됐다. 파일 접근은 디스크 인증 통과를 의미하지 않는다. Windows 기준 1.1.1.0과 구분한다.
