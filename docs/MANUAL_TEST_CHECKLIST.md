@@ -62,3 +62,7 @@ Chrome에서 사용자가 선택한 한글판 게임 창을 1682×1076으로 받
 ### M-2 설치 창 진단 · 2026-12-31 KST
 
 본편 InstallShield에서 글자가 깨지고 포커스를 주면 검은 창 뒤로 숨는 현상이 보고됐다. MSI 언어 1041, 코드 페이지 932에 비해 보틀은 en-US, ACP 1252였다. LANG과 LC_ALL을 ja_JP.UTF-8로 지정한 별도 cmd.exe에서 chcp가 932를 반환했다. 기존 설치 창의 문자 표시와 포커스 복구는 미검증이다.
+
+### M-2 일본어 재실행 · 2026-12-31 KST
+
+기존 설치 프로세스 종료 후 LANG과 LC_ALL을 ja_JP.UTF-8로 지정하고 explorer.exe /desktop=Sam11Install,1024x768로 본편 setup.exe를 다시 실행했다. 보틀의 LocaleName은 ja-JP, ACP는 932로 변경됐다. 설치 창은 macOS 제어 도구에 별도로 나타나지 않아 글자와 창 가림 해소 여부는 사용자 확인이 필요하다. 중복 실행하지 않는다.
