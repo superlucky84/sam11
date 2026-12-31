@@ -52,3 +52,7 @@ shasum -a 256 San11-Saves.zip
 ### M-2 재개 주의
 
 기존 설치 프로세스 종료 후 LANG과 LC_ALL을 ja_JP.UTF-8로 지정하고 explorer.exe /desktop=Sam11Install,1024x768로 본편 setup.exe를 다시 실행했다. 보틀의 LocaleName은 ja-JP, ACP는 932로 변경됐다. 설치 창은 macOS 제어 도구에 별도로 나타나지 않아 글자와 창 가림 해소 여부는 사용자 확인이 필요하다. 중복 실행하지 않는다.
+
+### M-2 최신 재개 지점
+
+첫 일본어 설치 종료 후 본편 실행 파일이 없었다. 두 디스크의 CAB를 함께 준비한 Sam11Source에서 본편을 다시 시작했다. setup.exe와 IDriver, 설치 로그 생성 여부와 San11.exe 존재를 먼저 확인한다. 설치 중이면 중복 실행하지 않는다. 임시 설치 자료 약 1 GiB는 보틀 내부에만 유지한다.
