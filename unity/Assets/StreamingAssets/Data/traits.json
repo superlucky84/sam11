@@ -167,8 +167,8 @@
     "hanja": "不屈",
     "category": "support",
     "hooks": ["onDefenseCalc"],
-    "summary": "병력이 40% 이하일 때 받는 피해가 35% 감소합니다.",
-    "params": { "hpThreshold": 0.4, "damageTakenMultiplier": 0.65 }
+    "summary": "병력이 40% 이하일 때 받는 피해가 35% 감소하고 기력도 절반만 떨어집니다.",
+    "params": { "hpThreshold": 0.4, "damageTakenMultiplier": 0.65, "moraleLossMultiplier": 0.5 }
   },
   {
     "id": "fire_ward",

@@ -1,0 +1,34 @@
+{
+  "aptitude": { "c": 0.84, "b": 0.96, "a": 1.08, "s": 1.2 },
+  "matchup": {
+    "sword": { "sword": 1.0, "spear": 0.92, "halberd": 0.92, "bow": 0.95, "cavalry": 0.9 },
+    "spear": { "sword": 1.08, "spear": 1.0, "halberd": 0.86, "bow": 1.04, "cavalry": 1.22 },
+    "halberd": { "sword": 1.08, "spear": 1.22, "halberd": 1.0, "bow": 1.02, "cavalry": 0.86 },
+    "bow": { "sword": 1.04, "spear": 1.0, "halberd": 1.0, "bow": 1.0, "cavalry": 0.95 },
+    "cavalry": { "sword": 1.12, "spear": 0.86, "halberd": 1.22, "bow": 1.12, "cavalry": 1.0 }
+  },
+  "terrain": {
+    "plain": 1.0, "forest": 0.88, "mountain": 0.82, "river": 1.0, "ford": 1.16,
+    "road": 1.04, "city": 0.75, "gate": 0.72, "plot": 1.0
+  },
+  "attack": {
+    "scale": 11.5, "minTroops": 200, "leadWeight": 0.55, "mightWeight": 0.45,
+    "guardLeadWeight": 0.75, "guardMightWeight": 0.25, "minGuard": 30, "minRatio": 0.55, "maxRatio": 1.85,
+    "moraleBase": 0.75, "moraleWeight": 0.35, "minDamage": 60, "bowAdjacent": 0.85,
+    "critBase": 0.08, "critPerMight": 0.003, "critDamage": 1.45, "moraleLoss": 5, "critMoraleLoss": 10
+  },
+  "stance": { "counterCounter": 0.8, "holdCounter": 0.3, "holdDamage": 0.65, "yieldDamage": 0.5 },
+  "siege": {
+    "scale": 6.2, "minTroops": 200, "statBase": 0.65, "leadWeight": 0.6, "mightWeight": 0.4, "statScale": 140,
+    "minDamage": 90, "troopsDamage": 1.45, "minTroopsDamage": 120,
+    "counterScale": 5.2, "counterMaxTroops": 8000, "minCounter": 60, "capturedDefense": 0.35
+  },
+  "confuse": {
+    "moraleCost": 15, "minMoraleCost": 5, "range": 2, "base": 0.52, "perIntel": 0.008, "holdBonus": 0.15,
+    "min": 0.1, "max": 0.95, "autoMin": 0.6
+  },
+  "turn": {
+    "troopsPerFood": 25, "minFood": 10, "starveLoss": 0.12, "minStarveLoss": 150, "starveMorale": 10, "castleRepair": 40
+  },
+  "judge": { "fallenRadius": 3, "threatRadius": 3, "watchRadius": 4, "bluffIntel": 50, "bluffPerIntel": 0.01 }
+}

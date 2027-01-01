@@ -5,6 +5,7 @@
  "month": 4,
  "decade": 2,
  "description": "여포가 차지한 복양성을 조조군이 친다. 성 앞 들판에서 두 군대가 맞붙었다.",
+ "objective": { "attackerId": "wei", "cityId": "puyang", "lastTurn": 15 },
  "mapWidth": 24,
  "mapHeight": 18,
  "rows": [
@@ -62,8 +63,8 @@
    "troops": 9000,
    "morale": 80,
    "order": 80,
-   "defense": 2600,
-   "maxDefense": 2600,
+   "defense": 4000,
+   "maxDefense": 4000,
    "weapons": {
     "spear": 4000,
     "halberd": 4000,
@@ -184,7 +185,7 @@
    "commanderId": "lu_bu",
    "deputyIds": [],
    "branch": "cavalry",
-   "troops": 6000,
+   "troops": 7500,
    "morale": 80,
    "food": 3000,
    "coord": {
@@ -199,7 +200,7 @@
    "commanderId": "zhang_liao",
    "deputyIds": [],
    "branch": "cavalry",
-   "troops": 5500,
+   "troops": 7000,
    "morale": 80,
    "food": 3000,
    "coord": {
@@ -214,7 +215,7 @@
    "commanderId": "gao_shun",
    "deputyIds": [],
    "branch": "spear",
-   "troops": 7000,
+   "troops": 9000,
    "morale": 80,
    "food": 3000,
    "coord": {
@@ -229,7 +230,7 @@
    "commanderId": "cao_xing",
    "deputyIds": [],
    "branch": "bow",
-   "troops": 5000,
+   "troops": 6000,
    "morale": 80,
    "food": 3000,
    "coord": {
@@ -244,7 +245,7 @@
    "commanderId": "zang_ba",
    "deputyIds": [],
    "branch": "halberd",
-   "troops": 5500,
+   "troops": 7000,
    "morale": 80,
    "food": 3000,
    "coord": {

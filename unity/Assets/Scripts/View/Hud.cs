@@ -1,36 +1,93 @@
+using System;
 using System.Collections.Generic;
-using Sam11.Core;
+using System.Linq;
 using UnityEngine;
 using UnityEngine.TextCore.Text;
 using UnityEngine.UIElements;
 
 namespace Sam11.View
 {
+    /// <summary>카드나 진행 칸에 놓는 단추</summary>
+    public sealed class Choice
+    {
+        public string Text;
+        public Action Do;
+        /// <summary>누를 수 없으면 그 이유</summary>
+        public string Blocked;
+        public bool Chosen, Strong;
+    }
+
+    /// <summary>화면 아래에 놓는 정보 카드</summary>
+    public sealed class Card
+    {
+        public Texture2D Face;
+        public string Title;
+        public Color Accent;
+        public List<string> Lines = new List<string>();
+        /// <summary>명령의 결과를 미리 보여 주는 줄</summary>
+        public List<string> Forecast = new List<string>();
+        /// <summary>단추 줄. Label이 있으면 앞에 적는다.</summary>
+        public List<(string Label, List<Choice> Choices)> Rows = new List<(string, List<Choice>)>();
+    }
+
+    /// <summary>부대와 성 위에 뜨는 이름표</summary>
+    public sealed class Plate
+    {
+        internal VisualElement Box, Bar;
+        internal Label Name, Detail, Tag;
+        internal Func<Vector3> At;
+
+        public void Own(Color color)
+        {
+            Box.style.borderLeftColor = color;
+            Bar.style.backgroundColor = color;
+        }
+
+        public void Show(string detail, float ratio, string tag, Color tagColor)
+        {
+            Detail.text = detail;
+            Bar.style.width = Length.Percent(Mathf.Clamp01(ratio) * 100);
+            Tag.text = tag ?? "";
+            Tag.style.color = tagColor;
+        }
+    }
+
     /// <summary>지형을 가리지 않는 얇은 정보 표시 (DC-25)</summary>
     public sealed class Hud
     {
-        private static readonly Color Ink = new Color(.055f, .045f, .038f, .84f), Paper = new Color(.95f, .91f, .82f), Dim = new Color(.74f, .68f, .58f);
+        public static readonly Color Ink = new Color(.055f, .045f, .038f, .84f), Paper = new Color(.95f, .91f, .82f), Dim = new Color(.74f, .68f, .58f),
+            Gold = new Color(.96f, .76f, .36f), Red = new Color(1f, .48f, .38f), Green = new Color(.52f, .92f, .68f), Blue = new Color(.55f, .78f, 1f);
+
+        /// <summary>이름표가 비쳐 읽기 어려워지지 않게 카드는 더 짙게 한다.</summary>
+        private static readonly Color Thick = new Color(.055f, .045f, .038f, .94f);
 
         private const float BarHeight = 34;
+        private const int LogLines = 9;
 
-        private sealed class Plate
+        private sealed class Pop
         {
-            public VisualElement Box, Detail;
-            public System.Func<Vector3> At;
+            public Label Label;
+            public Vector3 At;
+            public float Born;
         }
 
-        private readonly VisualElement _root, _plates, _card;
-        private readonly Label _fps, _title, _line1, _line2, _hint;
-        private readonly Image _face;
-        private readonly List<Plate> _list = new List<Plate>();
+        private readonly VisualElement _root, _plates, _air, _cards, _turn, _turnRows, _log;
+        private readonly Label _date, _goal, _fps, _notice;
+        private readonly Button _go;
+        private readonly Dictionary<string, Plate> _list = new Dictionary<string, Plate>();
+        private readonly List<Pop> _pops = new List<Pop>();
+        private float _noticeUntil;
 
-        public Hud(UIDocument document, string heading, string date)
+        public Hud(UIDocument document, string heading)
         {
             _root = document.rootVisualElement;
+            _root.pickingMode = PickingMode.Ignore;
             _root.style.unityFontDefinition = new StyleFontDefinition(KoreanFont());
             _root.style.color = Paper;
             _plates = Box(_root, 0, 0, 0, 0);
             _plates.pickingMode = PickingMode.Ignore;
+            _air = Box(_root, 0, 0, 0, 0);
+            _air.pickingMode = PickingMode.Ignore;
 
             VisualElement bar = Box(_root, 0, 0, 0, null);
             bar.style.height = BarHeight;
@@ -39,33 +96,45 @@ namespace Sam11.View
             bar.style.paddingLeft = bar.style.paddingRight = 16;
             bar.style.backgroundColor = Ink;
             Text(bar, heading, 17, Paper, true).style.marginRight = 16;
-            Text(bar, date, 13, Dim).style.flexGrow = 1;
+            _date = Text(bar, "", 14, Gold, true);
+            _date.style.marginRight = 16;
+            _goal = Text(bar, "", 13, Dim);
+            _goal.style.flexGrow = 1;
             _fps = Text(bar, "", 12, Dim);
 
-            _card = Box(_root, 16, null, null, 16);
-            _card.style.flexDirection = FlexDirection.Row;
-            _card.style.backgroundColor = Ink;
-            _card.style.display = DisplayStyle.None;
-            _face = new Image { scaleMode = ScaleMode.ScaleAndCrop };
-            _face.style.width = _face.style.height = 104;
-            _card.Add(_face);
-            var words = new VisualElement();
-            words.style.paddingLeft = 14;
-            words.style.paddingRight = 18;
-            words.style.justifyContent = Justify.Center;
-            words.style.minWidth = 220;
-            _card.Add(words);
-            _title = Text(words, "", 20, Paper, true);
-            _line1 = Text(words, "", 13, Paper);
-            _line2 = Text(words, "", 13, Dim);
+            _cards = Box(_root, 16, null, null, 16);
+            _cards.pickingMode = PickingMode.Ignore;
+            _cards.style.flexDirection = FlexDirection.Row;
+            _cards.style.alignItems = Align.FlexEnd;
 
-            _hint = Text(_root, "끌기·WASD 이동   휠 확대   오른쪽 끌기·Q E 회전   눌러서 고르기", 12, Paper);
-            _hint.style.position = Position.Absolute;
-            _hint.style.right = 16;
-            _hint.style.bottom = 14;
-            _hint.style.backgroundColor = Ink;
-            _hint.style.paddingLeft = _hint.style.paddingRight = 10;
-            _hint.style.paddingTop = _hint.style.paddingBottom = 5;
+            _log = Box(_root, null, BarHeight + 10, 16, null);
+            _log.pickingMode = PickingMode.Ignore;
+            _log.style.width = 380;
+            _log.style.alignItems = Align.FlexEnd;
+
+            _turn = Box(_root, null, null, 16, 16);
+            _turn.style.width = 330;
+            _turn.style.backgroundColor = Thick;
+            Pad(_turn, 12, 10);
+            _turnRows = new VisualElement();
+            _turn.Add(_turnRows);
+            _go = new Button();
+            Dress(_go, true);
+            _go.style.marginTop = 8;
+            _go.style.marginRight = 0;
+            _go.style.fontSize = 17;
+            _go.style.height = 38;
+            _turn.Add(_go);
+
+            _notice = Text(_root, "", 15, Paper);
+            _notice.style.position = Position.Absolute;
+            _notice.style.left = Length.Percent(50);
+            _notice.style.top = BarHeight + 16;
+            _notice.style.translate = new Translate(Length.Percent(-50), 0);
+            _notice.style.backgroundColor = Ink;
+            _notice.pickingMode = PickingMode.Ignore;
+            Pad(_notice, 14, 7);
+            _notice.style.display = DisplayStyle.None;
         }
 
         /// <summary>개발 중에는 컴퓨터에 있는 한글 글꼴을 쓴다. 출시 전에 배포가 허락된 글꼴을 넣는다.</summary>
@@ -79,6 +148,8 @@ namespace Sam11.View
             return null;
         }
 
+        // ── 만드는 도구 ─────────────────────────────
+
         private static VisualElement Box(VisualElement parent, float? left, float? top, float? right, float? bottom)
         {
             var box = new VisualElement();
@@ -91,9 +162,15 @@ namespace Sam11.View
             return box;
         }
 
+        private static void Pad(VisualElement box, float x, float y)
+        {
+            box.style.paddingLeft = box.style.paddingRight = x;
+            box.style.paddingTop = box.style.paddingBottom = y;
+        }
+
         private static Label Text(VisualElement parent, string text, int size, Color color, bool bold = false)
         {
-            var label = new Label(text);
+            var label = new Label(text) { pickingMode = PickingMode.Ignore };
             label.style.fontSize = size;
             label.style.color = color;
             label.style.marginBottom = label.style.marginTop = label.style.marginLeft = label.style.marginRight = 0;
@@ -103,7 +180,36 @@ namespace Sam11.View
             return label;
         }
 
-        public void AddPlate(string name, string detail, Color color, Texture2D face, System.Func<Vector3> at)
+        private static void Dress(Button button, bool strong, bool chosen = false)
+        {
+            Color fill = strong ? new Color(.62f, .20f, .13f, .95f) : chosen ? new Color(.52f, .40f, .18f, .95f) : new Color(.20f, .17f, .14f, .95f);
+            button.focusable = false;
+            button.style.backgroundColor = fill;
+            button.style.color = Paper;
+            button.style.fontSize = 13;
+            button.style.marginLeft = button.style.marginTop = button.style.marginBottom = 0;
+            button.style.marginRight = 6;
+            Pad(button, 10, 5);
+            button.style.borderTopWidth = button.style.borderBottomWidth = button.style.borderLeftWidth = button.style.borderRightWidth = 1;
+            Color edge = Color.Lerp(fill, Gold, chosen || strong ? .55f : .22f);
+            button.style.borderTopColor = button.style.borderBottomColor = button.style.borderLeftColor = button.style.borderRightColor = edge;
+            button.style.borderTopLeftRadius = button.style.borderTopRightRadius = button.style.borderBottomLeftRadius = button.style.borderBottomRightRadius = 3;
+            button.RegisterCallback<PointerEnterEvent>(_ => button.style.backgroundColor = Color.Lerp(fill, Paper, .18f));
+            button.RegisterCallback<PointerLeaveEvent>(_ => button.style.backgroundColor = fill);
+        }
+
+        private static Button Press(VisualElement parent, Choice choice)
+        {
+            var button = new Button(choice.Do) { text = choice.Text };
+            Dress(button, choice.Strong, choice.Chosen);
+            button.SetEnabled(choice.Blocked == null);
+            parent.Add(button);
+            return button;
+        }
+
+        // ── 이름표 ─────────────────────────────
+
+        public Plate AddPlate(string id, string name, Color color, Texture2D face, Func<Vector3> at)
         {
             VisualElement box = Box(_plates, 0, 0, null, null);
             box.pickingMode = PickingMode.Ignore;
@@ -116,44 +222,245 @@ namespace Sam11.View
             box.style.translate = new Translate(Length.Percent(-50), Length.Percent(-100));
             if (face != null)
             {
-                var image = new Image { image = face, scaleMode = ScaleMode.ScaleAndCrop };
-                image.style.width = image.style.height = 28;
+                var image = new Image { image = face, scaleMode = ScaleMode.ScaleAndCrop, pickingMode = PickingMode.Ignore };
+                image.style.width = image.style.height = 30;
                 box.Add(image);
             }
-            var words = new VisualElement();
+            var words = new VisualElement { pickingMode = PickingMode.Ignore };
             words.style.marginLeft = 6;
             box.Add(words);
-            Text(words, name, face == null ? 15 : 12, Paper, true);
-            _list.Add(new Plate { Box = box, Detail = Text(words, detail, 11, Dim), At = at });
+            var top = new VisualElement { pickingMode = PickingMode.Ignore };
+            top.style.flexDirection = FlexDirection.Row;
+            top.style.alignItems = Align.Center;
+            words.Add(top);
+            var plate = new Plate { Box = box, At = at, Name = Text(top, name, face == null ? 15 : 12, Paper, true), Tag = Text(top, "", 10, Gold, true) };
+            plate.Tag.style.marginLeft = 6;
+            plate.Detail = Text(words, "", 11, Dim);
+            plate.Bar = Box(box, 0, null, null, 0);
+            plate.Bar.pickingMode = PickingMode.Ignore;
+            plate.Bar.style.height = 2;
+            plate.Bar.style.backgroundColor = color;
+            return _list[id] = plate;
         }
 
-        public void ShowCard(Texture2D face, string title, string line1, string line2)
+        public void RemovePlate(string id)
         {
-            _card.style.display = title == null ? DisplayStyle.None : DisplayStyle.Flex;
-            _face.style.display = face == null ? DisplayStyle.None : DisplayStyle.Flex;
-            _face.image = face;
-            _title.text = title ?? "";
-            _line1.text = line1 ?? "";
-            _line2.text = line2 ?? "";
+            if (!_list.TryGetValue(id, out Plate plate)) return;
+            plate.Box.RemoveFromHierarchy();
+            _list.Remove(id);
+        }
+
+        /// <summary>마우스가 놓인 이름표의 부대나 성. 없으면 null</summary>
+        public string PlateAt(Vector2 screen)
+        {
+            Vector2 p = ToPanel(screen);
+            return _list.Where(x => x.Value.Box.resolvedStyle.display != DisplayStyle.None && x.Value.Box.worldBound.Contains(p))
+                .Select(x => x.Key).LastOrDefault();
+        }
+
+        private Vector2 ToPanel(Vector2 screen) =>
+            RuntimePanelUtils.ScreenToPanel(_root.panel, new Vector2(screen.x, Screen.height - screen.y));
+
+        /// <summary>단추나 카드 위인지. 그럴 때는 지도를 조작하지 않는다.</summary>
+        public bool Covers(Vector2 screen) => _root.panel.Pick(ToPanel(screen)) != null;
+
+        // ── 카드와 진행 칸 ─────────────────────────────
+
+        public void ShowCards(params Card[] cards)
+        {
+            _cards.Clear();
+            foreach (Card card in cards.Where(c => c != null)) _cards.Add(Build(card));
+        }
+
+        private static VisualElement Build(Card card)
+        {
+            var box = new VisualElement();
+            box.style.backgroundColor = Thick;
+            box.style.marginRight = 10;
+            box.style.minWidth = 260;
+            box.style.maxWidth = 440;
+            box.style.borderTopWidth = 2;
+            box.style.borderTopColor = card.Accent;
+            Pad(box, 12, 10);
+            var head = new VisualElement();
+            head.style.flexDirection = FlexDirection.Row;
+            box.Add(head);
+            if (card.Face != null)
+            {
+                var face = new Image { image = card.Face, scaleMode = ScaleMode.ScaleAndCrop };
+                face.style.width = face.style.height = 84;
+                face.style.marginRight = 12;
+                face.style.flexShrink = 0;
+                head.Add(face);
+            }
+            var words = new VisualElement();
+            words.style.flexShrink = 1;
+            words.style.justifyContent = Justify.Center;
+            head.Add(words);
+            Text(words, card.Title, 19, Paper, true).style.marginBottom = 3;
+            foreach (string line in card.Lines)
+            {
+                Label label = Text(words, line, 13, line.StartsWith("→") ? Green : Paper);
+                label.style.whiteSpace = WhiteSpace.Normal;
+                label.style.marginBottom = 1;
+            }
+            if (card.Forecast.Count > 0)
+            {
+                var ahead = new VisualElement();
+                ahead.style.marginTop = 8;
+                ahead.style.backgroundColor = new Color(1, .9f, .7f, .07f);
+                Pad(ahead, 9, 6);
+                box.Add(ahead);
+                foreach (string line in card.Forecast) Text(ahead, line, 14, Paper).style.marginBottom = 2;
+            }
+            foreach ((string name, List<Choice> choices) in card.Rows)
+            {
+                if (name != null)
+                {
+                    Label label = Text(box, name, 12, Dim);
+                    label.style.marginTop = 8;
+                    label.style.marginBottom = 3;
+                    label.style.whiteSpace = WhiteSpace.Normal;
+                }
+                var row = new VisualElement();
+                row.style.flexDirection = FlexDirection.Row;
+                row.style.flexWrap = Wrap.Wrap;
+                row.style.marginTop = name == null ? 8 : 0;
+                box.Add(row);
+                foreach (Choice choice in choices) Press(row, choice);
+                foreach (string why in choices.Where(c => !string.IsNullOrEmpty(c.Blocked)).Select(c => $"{c.Text}: {c.Blocked}"))
+                    Text(box, why, 11, Dim).style.marginTop = 3;
+            }
+            return box;
+        }
+
+        /// <param name="rows">부대 이름과 하려는 일, 누르면 할 일</param>
+        public void ShowTurn(string heading, IEnumerable<(string Name, string Text, Color Color, Action Do)> rows, string button, Action go)
+        {
+            _turnRows.Clear();
+            Text(_turnRows, heading, 13, Gold, true).style.marginBottom = 4;
+            foreach ((string name, string text, Color color, Action act) in rows)
+            {
+                var row = new VisualElement();
+                row.style.flexDirection = FlexDirection.Row;
+                row.style.marginBottom = 2;
+                Label who = Text(row, name, 12, color, true);
+                who.style.width = 62;
+                who.style.flexShrink = 0;
+                Label what = Text(row, text, 12, Paper);
+                what.style.whiteSpace = WhiteSpace.Normal;
+                what.style.flexShrink = 1;
+                if (act != null) row.RegisterCallback<ClickEvent>(_ => act());
+                _turnRows.Add(row);
+            }
+            _go.text = button;
+            _go.clickable = new Clickable(go);
+        }
+
+        public void ShowDate(string date, string goal)
+        {
+            _date.text = date;
+            _goal.text = goal;
+        }
+
+        // ── 알림 ─────────────────────────────
+
+        public void Log(string text, Color? color = null)
+        {
+            Label line = Text(_log, text, 12, color ?? Paper);
+            line.style.backgroundColor = Ink;
+            line.style.whiteSpace = WhiteSpace.Normal;
+            line.style.marginBottom = 2;
+            line.style.maxWidth = Length.Percent(100);
+            Pad(line, 8, 3);
+            while (_log.childCount > LogLines) _log.RemoveAt(0);
+            for (int i = 0; i < _log.childCount; i++) _log[i].style.opacity = Mathf.Lerp(.45f, 1, (i + 1f) / _log.childCount);
+        }
+
+        public void Notice(string text)
+        {
+            _notice.text = text;
+            _notice.style.display = DisplayStyle.Flex;
+            _noticeUntil = Time.unscaledTime + 2.6f;
+        }
+
+        /// <summary>땅 위의 한 곳에서 떠오르는 글자</summary>
+        public void Rise(Vector3 at, string text, Color color, int size = 22)
+        {
+            Label label = Text(_air, text, size, color, true);
+            label.style.position = Position.Absolute;
+            label.style.translate = new Translate(Length.Percent(-50), Length.Percent(-100));
+            label.style.textShadow = new TextShadow { color = new Color(0, 0, 0, .9f), offset = new Vector2(1, 2), blurRadius = 3 };
+            _pops.Add(new Pop { Label = label, At = at, Born = Time.time });
+        }
+
+        public void ShowEnd(string title, string text, Action again)
+        {
+            VisualElement veil = Box(_root, 0, 0, 0, 0);
+            veil.style.alignItems = Align.Center;
+            veil.style.justifyContent = Justify.Center;
+            veil.style.backgroundColor = new Color(.03f, .02f, .02f, .45f);
+            var box = new VisualElement();
+            box.style.backgroundColor = Ink;
+            box.style.alignItems = Align.Center;
+            Pad(box, 46, 28);
+            veil.Add(box);
+            Text(box, title, 40, Gold, true).style.marginBottom = 10;
+            Text(box, text, 16, Paper).style.marginBottom = 20;
+            Press(box, new Choice { Text = "다시 싸우기", Strong = true, Do = again }).style.fontSize = 17;
         }
 
         public void SetStatus(string text) => _fps.text = text;
 
+        // ── 따라 움직이기 ─────────────────────────────
+
         public void Update(Camera camera)
         {
-            foreach (Plate plate in _list)
+            if (_notice.resolvedStyle.display != DisplayStyle.None && Time.unscaledTime > _noticeUntil) _notice.style.display = DisplayStyle.None;
+            foreach (Plate plate in _list.Values)
             {
-                Vector3 world = plate.At();
-                Vector3 view = camera.WorldToViewportPoint(world);
-                bool seen = view.z > 0 && view.x > -.05f && view.x < 1.05f && view.y > 0 && view.y < 1.18f;
-                plate.Box.style.display = seen ? DisplayStyle.Flex : DisplayStyle.None;
-                if (!seen) continue;
-                Vector2 p = RuntimePanelUtils.CameraTransformWorldToPanel(_root.panel, world, camera);
+                if (!Follow(camera, plate.Box, plate.At(), out float depth, out Vector2 p)) continue;
                 // 멀리서는 이름만 남겨 겹치지 않게 하고, 위쪽 막대 뒤로 숨지 않게 한다.
-                plate.Detail.style.display = view.z < 205 ? DisplayStyle.Flex : DisplayStyle.None;
-                plate.Box.style.left = Mathf.Round(p.x);
+                plate.Detail.style.display = depth < 205 ? DisplayStyle.Flex : DisplayStyle.None;
                 plate.Box.style.top = Mathf.Max(Mathf.Round(p.y), BarHeight + 6 + plate.Box.resolvedStyle.height);
             }
+            for (int i = _pops.Count - 1; i >= 0; i--)
+            {
+                Pop pop = _pops[i];
+                float age = (Time.time - pop.Born) / 1.7f;
+                if (age >= 1)
+                {
+                    pop.Label.RemoveFromHierarchy();
+                    _pops.RemoveAt(i);
+                    continue;
+                }
+                if (!Follow(camera, pop.Label, pop.At, out _, out Vector2 p)) continue;
+                // 이름표 위에서 떠오른다.
+                pop.Label.style.top = p.y - 44 - 46 * (1 - (1 - age) * (1 - age));
+                pop.Label.style.opacity = Mathf.Clamp01((1 - age) * 2.5f);
+            }
+        }
+
+        private bool Follow(Camera camera, VisualElement box, Vector3 world, out float depth, out Vector2 p)
+        {
+            Vector3 view = camera.WorldToViewportPoint(world);
+            depth = view.z;
+            p = default;
+            bool seen = view.z > 0 && view.x > -.05f && view.x < 1.05f && view.y > 0 && view.y < 1.18f;
+            box.style.display = seen ? DisplayStyle.Flex : DisplayStyle.None;
+            if (!seen) return false;
+            p = RuntimePanelUtils.CameraTransformWorldToPanel(_root.panel, world, camera);
+            box.style.left = Mathf.Round(p.x);
+            return true;
+        }
+
+        /// <summary>시험에서 단추를 누를 자리를 찾는다. 화면 좌표이며 없으면 null</summary>
+        public Vector2? ButtonAt(string text)
+        {
+            Button button = _root.Query<Button>().ToList().FirstOrDefault(b => b.text.StartsWith(text) && b.enabledInHierarchy);
+            if (button == null) return null;
+            Vector2 p = button.worldBound.center, size = _root.layout.size;
+            return new Vector2(p.x / size.x * Screen.width, (1 - p.y / size.y) * Screen.height);
         }
     }
 }

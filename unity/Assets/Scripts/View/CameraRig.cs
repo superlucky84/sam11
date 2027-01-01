@@ -24,6 +24,8 @@ namespace Sam11.View
         /// <summary>화면 표시 위에 마우스가 있으면 조작을 받지 않는다.</summary>
         public bool Blocked;
 
+        public void Look(Vector3 focus) => _goal = focus;
+
         public void Look(Vector3 focus, float yaw, float distance, bool now = false)
         {
             _goal = focus;
@@ -34,6 +36,13 @@ namespace Sam11.View
             _yaw = _goalYaw;
             _distance = _goalDistance;
             Place();
+        }
+
+        /// <summary>그곳이 화면 가장자리나 밖에 있을 때만 그리로 옮긴다. 보는 방향과 거리는 그대로 둔다.</summary>
+        public void Reveal(Vector3 place, Camera camera)
+        {
+            Vector3 v = camera.WorldToViewportPoint(place);
+            if (v.z < 0 || v.x < .2f || v.x > .8f || v.y < .28f || v.y > .82f) _goal = place;
         }
 
         private void Update()

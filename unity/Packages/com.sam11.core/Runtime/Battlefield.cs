@@ -1,0 +1,104 @@
+using System.Collections.Generic;
+using System.Linq;
+
+namespace Sam11.Core
+{
+    /// <summary>혼란 상태 (규칙서 RL-215). Alert는 막 정신을 차려 다시 혼란에 빠지지 않는 때다.</summary>
+    public enum Composure { Steady, Confused, Alert }
+
+    /// <summary>싸움 계산에 필요한 부대의 정보. 정해 둔 태세처럼 감춰야 하는 값은 넣지 않는다.</summary>
+    public interface ICombatant : IMapUnit
+    {
+        UnitProfile Profile { get; }
+        int MaxTroops { get; }
+        int Morale { get; }
+        Composure Composure { get; }
+        /// <summary>이번 턴에 이미 흘려 물러났는지</summary>
+        bool YieldSpent { get; }
+    }
+
+    public interface ICastle
+    {
+        string Id { get; }
+        string Name { get; }
+        string FactionId { get; }
+        HexCoord Coord { get; }
+        IReadOnlyList<HexCoord> Cells { get; }
+        int Troops { get; }
+        int Defense { get; }
+        int MaxDefense { get; }
+    }
+
+    /// <summary>
+    /// 전장의 모습. 실제 상태와 세력이 아는 정보(FactionView)가 모두 이 모양이라,
+    /// 미리보기와 실제 판정이 같은 계산을 쓴다 (DC-35).
+    /// </summary>
+    public interface IBattlefield
+    {
+        Rules Rules { get; }
+        HexMap Map { get; }
+        IReadOnlyList<ICombatant> Units { get; }
+        IReadOnlyList<ICastle> Castles { get; }
+    }
+
+    /// <summary>주장과 부장을 합친 부대의 능력 (규칙서 RL-201)</summary>
+    public sealed class UnitProfile
+    {
+        public Branch Branch { get; }
+        public OfficerStats Stats { get; }
+        public Aptitude Aptitude { get; }
+        public IReadOnlyList<Trait> Traits { get; }
+        public MoveProfile Move { get; }
+        public int MoveBudget { get; internal set; }
+        public bool IgnoreZoc { get; internal set; }
+        public int Range => Branch == Branch.Bow ? 2 : 1;
+
+        public UnitProfile(IReadOnlyList<Officer> officers, Branch branch)
+        {
+            Branch = branch;
+            Stats = new OfficerStats
+            {
+                Lead = officers.Max(o => o.Stats.Lead),
+                Might = officers.Max(o => o.Stats.Might),
+                Intel = officers.Max(o => o.Stats.Intel),
+                Politics = officers.Max(o => o.Stats.Politics),
+                Charm = officers.Max(o => o.Stats.Charm),
+            };
+            Aptitude = officers.Max(o => o.Aptitudes[branch]);
+            Traits = officers.Select(o => o.Trait).Distinct().ToList();
+            Move = new MoveProfile(branch);
+            MoveBudget = Movement.BaseMove(branch);
+            foreach (Trait trait in Traits) TraitRules.ApplyMove(trait, this);
+        }
+    }
+
+    public static class Battlefields
+    {
+        public static int Distance(HexCoord from, ICastle castle) => castle.Cells.Min(c => Hex.Distance(from, c));
+
+        public static ICombatant UnitAt(this IBattlefield field, HexCoord coord) =>
+            field.Units.FirstOrDefault(u => u.Coord == coord);
+
+        public static ICastle CastleAt(this IBattlefield field, HexCoord coord) =>
+            field.Castles.FirstOrDefault(c => c.Cells.Contains(coord));
+
+        /// <summary>부대가 새로 들어설 수 있는 칸인지</summary>
+        public static bool IsFree(this IBattlefield field, HexCoord coord, ICombatant mover) =>
+            field.Map.TryGet(coord, out Terrain terrain)
+            && Movement.TerrainCost(terrain, mover.Profile.Move) != Movement.Impassable
+            && field.CastleAt(coord) == null && field.UnitAt(coord) == null;
+
+        public static MoveQuery Query(this IBattlefield field, ICombatant mover) => new MoveQuery
+        {
+            Map = field.Map,
+            Units = field.Units,
+            FactionId = mover.FactionId,
+            UnitId = mover.Id,
+            Profile = mover.Profile.Move,
+            IgnoreZoc = mover.Profile.IgnoreZoc,
+            BlockedCities = new HashSet<HexCoord>(field.Castles.SelectMany(c => c.Cells)),
+            HostileCities = new HashSet<HexCoord>(field.Castles
+                .Where(c => c.FactionId != mover.FactionId && c.Troops > 0).SelectMany(c => c.Cells)),
+        };
+    }
+}

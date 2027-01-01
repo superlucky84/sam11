@@ -6,7 +6,7 @@ using UnityEngine;
 
 namespace Sam11.View
 {
-    public enum Act { Idle, Guard, March, Attack }
+    public enum Act { Idle, Guard, March, Attack, Fall }
 
     public struct Clip
     {
@@ -64,11 +64,13 @@ namespace Sam11.View
                 Bake(branch, Act.Guard, 48, 24, t => Stand(branch, t, true));
                 Bake(branch, Act.March, 32, 30, t => Walk(branch, t));
                 Bake(branch, Act.Attack, branch == Branch.Bow ? 120 : 44, 30, t => Strike(branch, t));
+                Bake(branch, Act.Fall, 24, 30, t => Fall(branch, t * 24 / 23));
             }
             Bake(Branch.Cavalry, Act.Idle, 90, 20, t => Ride(t, 0, 0));
             Bake(Branch.Cavalry, Act.Guard, 90, 20, t => Ride(t, 0, .6f));
-            Bake(Branch.Cavalry, Act.March, 30, 30, t => Ride(t, .5f, 0));
+            Bake(Branch.Cavalry, Act.March, 20, 30, t => Ride(t, 1, 0));
             Bake(Branch.Cavalry, Act.Attack, 20, 30, t => Ride(t, 1, 1));
+            Bake(Branch.Cavalry, Act.Fall, 24, 30, t => Topple(t * 24 / 23));
 
             Texture = new Texture2D(Bones * 3, _pixels.Count / (Bones * 3), TextureFormat.RGBAFloat, false, true)
                 { filterMode = FilterMode.Point, name = "병사 동작" };
@@ -307,6 +309,37 @@ namespace Sam11.View
                 }
             }
             Apply(b);
+        }
+
+        /// <summary>무릎이 꺾이며 뒤로 쓰러진다.</summary>
+        private void Fall(Branch branch, float t)
+        {
+            float drop = Mathf.Clamp01(t) * Mathf.Clamp01(t);
+            Body b = Upright();
+            Brace(ref b, 0);
+            b.Hips.y -= .30f * Mathf.Sin(Mathf.Clamp01(t) * Mathf.PI * .5f);
+            b.ChestTurn = Quaternion.Euler(-14 * t, 20, 8 * t);
+            b.HeadTurn = Quaternion.Euler(-20 * t, 0, 0);
+            b.LeftHand = new Vector3(-.45f, 1.0f, .15f);
+            Hold(ref b, new Vector3(.36f, .95f, .10f), Quaternion.Euler(branch == Branch.Bow ? -10 : -50, 10, 0), 0, 0);
+            b.LeftHand = new Vector3(-.50f, 1.05f, .10f);
+            if (branch == Branch.Sword) Shield(ref b, new Vector3(-.42f, 1.0f, .20f), Quaternion.Euler(0, -50, 0));
+            Apply(b);
+            Tip(new Vector3(0, 0, -.25f), Quaternion.Euler(-84 * drop, 0, 0), .16f * drop);
+        }
+
+        private void Topple(float t)
+        {
+            t = Mathf.Clamp01(t);
+            Ride(0, 0, .3f * t);
+            Tip(new Vector3(.34f, 0, 0), Quaternion.Euler(0, 0, -80 * t * t), .10f * t);
+        }
+
+        /// <summary>몸 전체를 땅의 한 점을 축으로 기울인다.</summary>
+        private void Tip(Vector3 pivot, Quaternion turn, float lift)
+        {
+            Matrix4x4 all = Matrix4x4.TRS(pivot + Vector3.up * lift, turn, Vector3.one) * Matrix4x4.Translate(-pivot);
+            for (int i = 0; i < Bones; i++) _pose[i] = all * _pose[i];
         }
 
         // ── 기병 ─────────────────────────────

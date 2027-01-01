@@ -60,8 +60,13 @@ namespace NUnit.Framework
 
 internal static class TestRunner
 {
-    private static int Main()
+    private static int Main(string[] args)
     {
+        if (args.Length > 0 && args[0] == "balance")
+        {
+            Balance.Report(args.Length > 1 ? int.Parse(args[1]) : 200);
+            return 0;
+        }
         int passed = 0, failed = 0;
         foreach (MethodInfo test in Assembly.GetExecutingAssembly().GetTypes().OrderBy(t => t.FullName)
                      .SelectMany(t => t.GetMethods())

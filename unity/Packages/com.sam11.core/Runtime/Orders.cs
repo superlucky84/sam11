@@ -1,0 +1,50 @@
+namespace Sam11.Core
+{
+    public enum OrderKind { Capture, Destroy, Enter, March }
+
+    /// <summary>부대에 정해 둔 목표 (규칙서 RL-105)</summary>
+    public sealed class Order
+    {
+        public OrderKind Kind { get; }
+        /// <summary>목표 거점이나 적 부대. 칸으로 가는 목표는 null</summary>
+        public string TargetId { get; }
+        public HexCoord Coord { get; }
+
+        private Order(OrderKind kind, string targetId, HexCoord coord)
+        {
+            Kind = kind;
+            TargetId = targetId;
+            Coord = coord;
+        }
+
+        public static Order Capture(string castleId) => new Order(OrderKind.Capture, castleId, default);
+        public static Order Destroy(string unitId) => new Order(OrderKind.Destroy, unitId, default);
+        public static Order Enter(string castleId) => new Order(OrderKind.Enter, castleId, default);
+        public static Order March(HexCoord coord) => new Order(OrderKind.March, null, coord);
+
+        /// <summary>이동과 입성 목표의 부대는 먼저 싸움을 걸지 않는다 (규칙서 RL-110).</summary>
+        public bool Peaceful => Kind == OrderKind.Enter || Kind == OrderKind.March;
+    }
+
+    public enum ActionKind { Wait, Attack, Siege, Confuse, Enter }
+
+    /// <summary>부대의 행동 한 번 (규칙서 RL-103)</summary>
+    public readonly struct UnitAction
+    {
+        public readonly ActionKind Kind;
+        /// <summary>상대 부대나 거점. 대기는 null</summary>
+        public readonly string TargetId;
+
+        private UnitAction(ActionKind kind, string targetId)
+        {
+            Kind = kind;
+            TargetId = targetId;
+        }
+
+        public static readonly UnitAction Wait = new UnitAction(ActionKind.Wait, null);
+        public static UnitAction Attack(string unitId) => new UnitAction(ActionKind.Attack, unitId);
+        public static UnitAction Siege(string castleId) => new UnitAction(ActionKind.Siege, castleId);
+        public static UnitAction Confuse(string unitId) => new UnitAction(ActionKind.Confuse, unitId);
+        public static UnitAction Enter(string castleId) => new UnitAction(ActionKind.Enter, castleId);
+    }
+}

@@ -27,6 +27,9 @@ namespace Sam11.View
         private readonly List<(float2 A, float2 B)> _roads = new List<(float2, float2)>();
         private readonly List<float2> _castles = new List<float2>();
 
+        /// <summary>셰이더 전역 값으로만 쓰므로 여기서 붙잡아 둔다.</summary>
+        private Texture2D _heights;
+
         public Rect Area { get; }
 
         public Ground(Scenario scenario)
@@ -122,11 +125,11 @@ namespace Sam11.View
                 group.RecalculateBounds();
             }
 
-            var texture = new Texture2D(_nx, _nz, TextureFormat.RFloat, false, true)
+            _heights = new Texture2D(_nx, _nz, TextureFormat.RFloat, false, true)
                 { wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Bilinear };
-            texture.SetPixelData(_height, 0);
-            texture.Apply(false, true);
-            Shader.SetGlobalTexture("_Heights", texture);
+            _heights.SetPixelData(_height, 0);
+            _heights.Apply(false, true);
+            Shader.SetGlobalTexture("_Heights", _heights);
             Shader.SetGlobalVector("_HeightRect", new Vector4(
                 _origin.x - Cell / 2, _origin.y - Cell / 2, 1 / (_nx * Cell), 1 / (_nz * Cell)));
 

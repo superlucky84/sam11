@@ -615,13 +615,13 @@ Files:
 
 ## Phase 20 — Unity 첫 전투판: 규칙과 화면을 함께 (진행 중)
 
-Refs: RQ-20, RQ-21, RQ-22, RQ-24, RQ-25, RQ-27, RQ-29, RQ-30, DC-21, DC-22, DC-23, DC-24, DC-25, DC-27, DC-28, DC-30, DC-32, DC-33, DC-34, M-21, M-22, M-24, M-25, M-27, M-29, M-30
+Refs: RQ-20, RQ-21, RQ-22, RQ-24, RQ-25, RQ-27, RQ-29, RQ-30, DC-21, DC-22, DC-23, DC-24, DC-25, DC-27, DC-28, DC-30, DC-32, DC-33, DC-34, DC-35, M-21, M-22, M-24, M-25, M-27, M-29, M-30
 
 진입 조건은 Phase 19 완료다. 엔진을 다 만든 뒤 화면을 붙이지 않고, 작은 전투 하나를 규칙과 화면까지 함께 만들어 일찍 해 본다.
 
 - [x] Phase 20-1: 성 하나, 산과 강이 있는 지형, 작은 병사 대열이 맞붙는 장면과 팬·줌·회전 카메라, 헥스 선택을 만든다. 병사 수를 늘려 가며 M4에서 초당 프레임 수를 잰다. 조조군이 여포의 복양성을 치는 작은 전장을 쓴다.
-- [ ] 턴 조작, 이동, 전투, 기질에 따른 자동 진행, 대응 태세를 엔진에 옮기고 화면에서 조작한다.
-- [ ] 실제 상태와 세력이 아는 정보를 나누고, AI와 미리보기가 실제 상태를 읽지 못하게 막는다.
+- [x] Phase 20-2: 턴 조작, 이동, 일반 공격, 공성, 혼란 계략, 기질에 따른 자동 진행, 대응 태세를 엔진에 옮기고 화면에서 조작한다. 상대 세력은 AI가 움직인다.
+- [x] Phase 20-2: 실제 상태와 세력이 아는 정보를 나누고, AI와 미리보기가 실제 상태를 읽지 못하게 막는다.
 - [ ] 병과 기본 전법, 장수와 지형이 만드는 전법, 계략, 불, 공성을 데이터 파일 기반으로 구현한다.
 - [ ] 병과 숙련과 진화(규칙서 15장)를 기병과 노병에서 시험한다. 노병의 단계별 효과는 만들기 전에 규칙서에 먼저 적는다.
 - [ ] 둑, 언 강, 진창, 불탄 숲을 칸의 상태로 구현한다.
@@ -651,12 +651,13 @@ M4 Mac에서 앱으로 빌드해 2940×1790 화면, 수직 동기화를 끈 상�
 - 모델이 180도 돌아간 채 들어와 기병이 적에게 등을 보이던 오류를 고쳤다. 같은 일이 생기면 `ModelTests`가 잡는다. 고치기 전 모델에서는 이 시험 21개가 모두 실패했다.
 - 명령줄 시험 14개, Unity 시험 35개가 통과했다.
 
-앱 빌드와 화면 찍기는 다음처럼 한다. 시점은 `x,z,회전,거리`이고 여러 개면 `;`로 나눈다.
+앱 빌드와 화면 찍기는 다음처럼 한다. `-do`에 할 일을 `;`로 나눠 적으면 마우스와 글쇠 입력을 흉내 내고, `shot 이름`마다 화면을 저장한다. `look`은 `열,행,회전,거리`다. 할 수 있는 일은 `DevCapture.cs`에 있다.
 
 ```sh
 /Applications/Unity/Hub/Editor/6000.3.31f1/Unity.app/Contents/MacOS/Unity -batchmode -quit \
   -projectPath "$PWD/unity" -buildTarget StandaloneOSX -executeMethod Sam11.Editor.Build.Mac -logFile -
-unity/Build/sam11.app/Contents/MacOS/sam11 -size 1920x1080 -shot /tmp/shot.png -view "160,-104,-14,122" -select lu_bu
+unity/Build/sam11.app/Contents/MacOS/sam11 -size 1920x1080 -seed 3 -shot /tmp/shot.png \
+  -do "look 10,8,-14,122; unit xiahou_dun; shot range; cell 11,7; idle; unit zhang_liao; press 공격; idle; shot after"
 ```
 
 Files:
@@ -814,6 +815,108 @@ Files:
 - `unity/Assets/Settings/Theme.tss` (added)
 - `unity/Assets/StreamingAssets/Data/battle-puyang.json` (added)
 - `unity/ProjectSettings/SceneTemplateSettings.json` (added)
+
+### Phase 20-2 결과 (2027-01-02)
+
+복양 공방을 처음부터 승패까지 할 수 있다. 조조군 여섯 부대를 직접 움직이고 여포군은 AI가 움직인다. 15턴 안에 복양을 차지하면 이기고, 기한을 넘기거나 부대를 모두 잃으면 진다.
+
+**옮긴 규칙**: 이동과 지배 영역, 이동 취소, 일반 공격, 공성, 혼란 계략, 입성, 병량, 목표와 [진행], 기질에 따른 판단과 기력 변화, 대응 태세 세 가지, AI의 속임수(규칙서 RL-101~114, RL-201, RL-207, RL-209~215, RL-402, RL-406, RL-901~904, RL-906, RL-907). 안개, 포로, 성이 먼저 쏘는 사격(RL-403)은 아직 없다.
+
+**조작**
+
+| 할 일 | 방법 |
+|---|---|
+| 부대 고르기 | 부대나 이름표를 누른다. Tab은 아직 명령하지 않은 다음 부대 |
+| 이동 | 파란 칸을 누른다. 행동하기 전에는 [이동 취소] |
+| 공격, 혼란 계략, 공성 | 적이나 성을 누르고 결과를 본 뒤 단추를 누른다 |
+| 태세와 목표 | 왼쪽 카드에서 태세를 고른다. 멀리 있는 적, 성, 칸을 누르면 [목표로 정하기]가 나온다 |
+| 턴 넘기기 | [진행]이나 Enter. 맡긴 부대가 할 일과 이유가 그 위에 미리 나온다 |
+| 빨리 넘기기 | 재생 중에 [빨리 넘기기]나 Space |
+| 시점 | 끌기·WASD 이동, 휠 확대, 오른쪽 끌기·Q E 회전 |
+
+**확인한 것**
+
+- 명령줄 시험 40개, Unity 시험 61개가 통과했다. 웹판에서 뽑은 전투 답안 240건과 결과가 같다.
+- AI끼리 300판을 싸우면 조조군이 52%를 이긴다. 가운데 값은 13턴이고, 열 판 중 여덟 판이 8~15턴에 끝난다. 처음 배치에서는 조조군이 늘 이겨서 여포군의 병력과 성벽을 올렸다. 사람이 할 때의 난이도는 아니다.
+- M4 Mac 앱에서 가짜 마우스와 글쇠 입력으로 선택, 이동과 취소, 공격, 사격, 혼란, 공성, 함락, 목표와 [진행], AI 차례, 전멸 패배, 승리, 다시 싸우기를 확인했다. 성 함락은 성벽을 낮추고 부대를 성 옆에 둔 임시 데이터로 보았다. 기한을 넘긴 패배는 엔진 시험으로만 확인했다.
+- 병사 887명, 2940×1790, 수직 동기화를 끈 상태에서 기본 시점 66 FPS, 가까운 시점 63 FPS, 싸우는 중 61 FPS(느린 1%는 49 FPS)다.
+- 다시 싸우기를 누르면 땅 무늬, 나뭇잎, 깃발 글자가 사라지던 오류를 고쳤다. 엔진은 셰이더 전역 값이나 셰이더에 선언하지 않은 재질 값에 든 그림을 쓰지 않는 것으로 보고 지운다. 그런 그림은 쓰는 객체가 필드로 붙잡는다.
+
+**확인하지 못한 것**: 실제 마우스와 트랙패드의 느낌, 재생 속도와 글씨 크기가 편한지, 난이도와 재미. Windows에서는 실행하지 않았다. Mac 화면이 꺼진 동안 켠 앱이 한 번 멈췄다. 화면을 켠 채로는 같은 일이 없었지만 원인은 확정하지 못했다.
+
+균형을 다시 잴 때는 `core-tests/run.sh balance 300`을 쓴다.
+
+Files:
+- `README.md` (modified)
+- `core-tests/TestRunner.cs` (modified)
+- `core-tests/run.sh` (modified)
+- `docs/DESIGN.md` (modified)
+- `docs/IMPLEMENT.md` (modified)
+- `docs/MANUAL_TEST_CHECKLIST.md` (modified)
+- `docs/RULES.md` (modified)
+- `handsoff.md` (modified)
+- `unity/Assets/Art/Resources/Shaders/Ground.shader` (modified)
+- `unity/Assets/Art/Resources/Shaders/Soldier.shader` (modified)
+- `unity/Assets/Scenes/Battlefield.unity` (modified)
+- `unity/Assets/Scripts/View/Art.cs` (modified)
+- `unity/Assets/Scripts/View/Battlefield.cs` (modified)
+- `unity/Assets/Scripts/View/CameraRig.cs` (modified)
+- `unity/Assets/Scripts/View/DevCapture.cs` (modified)
+- `unity/Assets/Scripts/View/Ground.cs` (modified)
+- `unity/Assets/Scripts/View/HexPaint.cs` (modified)
+- `unity/Assets/Scripts/View/Hud.cs` (modified)
+- `unity/Assets/Scripts/View/SoldierMotion.cs` (modified)
+- `unity/Assets/Scripts/View/Troops.cs` (modified)
+- `unity/Assets/StreamingAssets/Data/battle-puyang.json` (modified)
+- `unity/Assets/StreamingAssets/Data/traits.json` (modified)
+- `unity/Packages/com.sam11.core/Runtime/GameData.cs` (modified)
+- `unity/Packages/com.sam11.core/Runtime/Movement.cs` (modified)
+- `core-tests/Balance.cs` (added)
+- `core-tests/golden/web-v0.5-combat.json` (added)
+- `unity/Assets/Art/Resources/Shaders/Arrow.shader` (added)
+- `unity/Assets/Art/Resources/Shaders/Arrow.shader.meta` (added)
+- `unity/Assets/Scripts/View/Arrows.cs` (added)
+- `unity/Assets/Scripts/View/Arrows.cs.meta` (added)
+- `unity/Assets/Scripts/View/CommandDesk.cs` (added)
+- `unity/Assets/Scripts/View/CommandDesk.cs.meta` (added)
+- `unity/Assets/Scripts/View/Director.cs` (added)
+- `unity/Assets/Scripts/View/Director.cs.meta` (added)
+- `unity/Assets/Scripts/View/Words.cs` (added)
+- `unity/Assets/Scripts/View/Words.cs.meta` (added)
+- `unity/Assets/StreamingAssets/Data/rules.json` (added)
+- `unity/Assets/StreamingAssets/Data/rules.json.meta` (added)
+- `unity/Packages/com.sam11.core/Runtime/AssemblyInfo.cs` (added)
+- `unity/Packages/com.sam11.core/Runtime/AssemblyInfo.cs.meta` (added)
+- `unity/Packages/com.sam11.core/Runtime/AutoPilot.cs` (added)
+- `unity/Packages/com.sam11.core/Runtime/AutoPilot.cs.meta` (added)
+- `unity/Packages/com.sam11.core/Runtime/Battle.cs` (added)
+- `unity/Packages/com.sam11.core/Runtime/Battle.cs.meta` (added)
+- `unity/Packages/com.sam11.core/Runtime/BattleState.cs` (added)
+- `unity/Packages/com.sam11.core/Runtime/BattleState.cs.meta` (added)
+- `unity/Packages/com.sam11.core/Runtime/Battlefield.cs` (added)
+- `unity/Packages/com.sam11.core/Runtime/Battlefield.cs.meta` (added)
+- `unity/Packages/com.sam11.core/Runtime/Combat.cs` (added)
+- `unity/Packages/com.sam11.core/Runtime/Combat.cs.meta` (added)
+- `unity/Packages/com.sam11.core/Runtime/Events.cs` (added)
+- `unity/Packages/com.sam11.core/Runtime/Events.cs.meta` (added)
+- `unity/Packages/com.sam11.core/Runtime/FactionView.cs` (added)
+- `unity/Packages/com.sam11.core/Runtime/FactionView.cs.meta` (added)
+- `unity/Packages/com.sam11.core/Runtime/Korean.cs` (added)
+- `unity/Packages/com.sam11.core/Runtime/Korean.cs.meta` (added)
+- `unity/Packages/com.sam11.core/Runtime/Orders.cs` (added)
+- `unity/Packages/com.sam11.core/Runtime/Orders.cs.meta` (added)
+- `unity/Packages/com.sam11.core/Runtime/Rules.cs` (added)
+- `unity/Packages/com.sam11.core/Runtime/Rules.cs.meta` (added)
+- `unity/Packages/com.sam11.core/Runtime/Strategist.cs` (added)
+- `unity/Packages/com.sam11.core/Runtime/Strategist.cs.meta` (added)
+- `unity/Packages/com.sam11.core/Runtime/TraitRules.cs` (added)
+- `unity/Packages/com.sam11.core/Runtime/TraitRules.cs.meta` (added)
+- `unity/Packages/com.sam11.core/Tests/BattleTests.cs` (added)
+- `unity/Packages/com.sam11.core/Tests/BattleTests.cs.meta` (added)
+- `unity/Packages/com.sam11.core/Tests/CombatTests.cs` (added)
+- `unity/Packages/com.sam11.core/Tests/CombatTests.cs.meta` (added)
+- `unity/Packages/com.sam11.core/Tests/TestBattle.cs` (added)
+- `unity/Packages/com.sam11.core/Tests/TestBattle.cs.meta` (added)
 
 ## Phase 21 — C# 규칙 엔진 2: 거점·내정·인물·작전·외교·AI (예정)
 

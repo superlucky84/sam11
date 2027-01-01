@@ -1,5 +1,5 @@
 #!/bin/sh
-# 규칙 엔진 시험. 따로 설치한 .NET 10 SDK가 없으면 Unity 안에 든 것을 쓴다.
+# 규칙 엔진 시험. balance를 붙이면 AI끼리 싸운 승률을 보여 준다. 따로 설치한 .NET 10 SDK가 없으면 Unity 안에 든 것을 쓴다.
 set -eu
 cd "$(dirname "$0")"
 sdk=$(command -v dotnet || true)
@@ -11,4 +11,4 @@ fi
 [ -n "$sdk" ] || { echo ".NET SDK를 찾지 못했습니다." >&2; exit 1; }
 export DOTNET_CLI_TELEMETRY_OPTOUT=1 DOTNET_NOLOGO=1 DOTNET_CLI_HOME="$PWD/obj"
 "$sdk" build -v quiet -c Release Sam11.CoreTests.csproj
-exec "$sdk" bin/Release/net10.0/Sam11.CoreTests.dll
+exec "$sdk" bin/Release/net10.0/Sam11.CoreTests.dll "$@"

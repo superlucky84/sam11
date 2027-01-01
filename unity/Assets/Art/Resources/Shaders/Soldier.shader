@@ -13,6 +13,7 @@ Shader "Sam11/Soldier"
         #include "Common.hlsl"
         #include "Passes.hlsl"
         // 병사 하나에 float4 세 개: (위치, 방향) (크기, 난수, 동작 첫 줄, 줄 수) (시작 시점, 초당 줄 수, 밝기, 말 색)
+        // 초당 줄 수가 음수면 그 시각부터 한 번만 재생하고 마지막 자세로 남았다가 땅에 묻힌다.
         Texture2D<float4> _Bones;
         float3 _Team, _TeamDark;
 
@@ -25,8 +26,11 @@ Shader "Sam11/Soldier"
         {
             uint k = (_First + id) * 3;
             float4 at = _Items[k], kind = _Items[k + 1], motion = _Items[k + 2];
-            float frame = frac(_Time.y * motion.y / kind.w + motion.x) * kind.w;
+            bool once = motion.y < 0;
+            float age = max(0, _Time.y - motion.x);
+            float frame = once ? min(age * -motion.y, kind.w - 1.001) : frac(_Time.y * motion.y / kind.w + motion.x) * kind.w;
             uint r0 = (uint)frame, r1 = (r0 + 1) % (uint)kind.w, start = (uint)kind.z;
+            if (once) at.y -= saturate((age - 9) / 3) * .7;
             uint a = (uint)(v.uv1.y + .5), b = (uint)(v.uv2.x + .5);
             float3x4 m = lerp(Bone(a, start + r0), Bone(a, start + r1), frac(frame));
             if (v.uv2.y > .01) m = lerp(m, lerp(Bone(b, start + r0), Bone(b, start + r1), frac(frame)), v.uv2.y);

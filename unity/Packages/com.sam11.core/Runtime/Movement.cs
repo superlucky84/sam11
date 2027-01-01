@@ -32,8 +32,10 @@ namespace Sam11.Core
         public string UnitId;
         public MoveProfile Profile;
         public bool IgnoreZoc;
-        /// <summary>들어갈 수 없는 적 거점</summary>
+        /// <summary>들어갈 수 없는 거점</summary>
         public ISet<HexCoord> BlockedCities;
+        /// <summary>둘레에 지배 영역을 가진 적 거점</summary>
+        public ISet<HexCoord> HostileCities;
     }
 
     public sealed class ReachableHex
@@ -118,6 +120,9 @@ namespace Sam11.Core
                     Enemies.Add(unit.Coord);
                     foreach (HexCoord d in Hex.Directions) EnemyZoc.Add(unit.Coord + d);
                 }
+                if (query.HostileCities == null) return;
+                foreach (HexCoord cell in query.HostileCities)
+                foreach (HexCoord d in Hex.Directions) EnemyZoc.Add(cell + d);
             }
         }
 
@@ -258,14 +263,23 @@ namespace Sam11.Core
         /// 강과 산을 돌아가는 길을 알 수 있어 여러 턴에 걸친 자동 행군의 기준으로 쓴다.
         /// </summary>
         public static Dictionary<HexCoord, int> TravelCostField(
-            HexMap map, HexCoord goal, MoveProfile profile, ISet<HexCoord> blocked = null)
+            HexMap map, HexCoord goal, MoveProfile profile, ISet<HexCoord> blocked = null) =>
+            TravelCostField(map, new[] { goal }, profile, blocked);
+
+        /// <summary>여러 칸을 차지한 성처럼 어느 한 칸에만 닿으면 되는 목표</summary>
+        public static Dictionary<HexCoord, int> TravelCostField(
+            HexMap map, IReadOnlyCollection<HexCoord> goals, MoveProfile profile, ISet<HexCoord> blocked = null)
         {
             var field = new Dictionary<HexCoord, int>();
-            if (!map.Contains(goal)) return field;
 
             // 비용이 작은 정수라 비용별 묶음으로 처리한다.
-            var buckets = new List<List<HexCoord>> { new List<HexCoord> { goal } };
-            field[goal] = 0;
+            var buckets = new List<List<HexCoord>> { new List<HexCoord>() };
+            foreach (HexCoord goal in goals)
+            {
+                if (!map.Contains(goal)) continue;
+                buckets[0].Add(goal);
+                field[goal] = 0;
+            }
             for (int cost = 0; cost < buckets.Count; cost++)
             {
                 for (int i = 0; i < buckets[cost].Count; i++)

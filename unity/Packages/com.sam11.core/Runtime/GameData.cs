@@ -125,6 +125,14 @@ namespace Sam11.Core
         public int MaxDefense;
     }
 
+    /// <summary>전장의 목표와 기한 (규칙서 RL-114). 공격하는 쪽이 기한 안에 거점을 차지해야 이긴다.</summary>
+    public sealed class Objective
+    {
+        public string AttackerId;
+        public string CityId;
+        public int LastTurn;
+    }
+
     public sealed class Scenario
     {
         public string Id;
@@ -139,6 +147,8 @@ namespace Sam11.Core
         public IReadOnlyList<Gate> Gates;
         public IReadOnlyList<Officer> Officers;
         public IReadOnlyList<UnitSetup> Units;
+        /// <summary>정해진 목표가 없는 시나리오는 null</summary>
+        public Objective Objective;
     }
 
     /// <summary>데이터 파일을 읽고 서로 맞는지 검사한다. 잘못된 곳이 있으면 모두 모아 한 번에 알린다.</summary>
@@ -146,6 +156,7 @@ namespace Sam11.Core
     {
         public IReadOnlyList<Disposition> Dispositions { get; private set; }
         public IReadOnlyList<Trait> Traits { get; private set; }
+        public Rules Rules { get; private set; }
         public Scenario Scenario { get; private set; }
 
         /// <param name="readFile">파일 이름을 받아 내용을 돌려준다. 엔진은 파일이 어디 있는지 모른다.</param>
@@ -156,6 +167,7 @@ namespace Sam11.Core
             {
                 Dispositions = JsonValue.Parse(readFile("dispositions.json")).Items.Select(ReadDisposition).ToList(),
                 Traits = JsonValue.Parse(readFile("traits.json")).Items.Select(ReadTrait).ToList(),
+                Rules = Rules.Read(JsonValue.Parse(readFile("rules.json"))),
             };
             Dictionary<string, Disposition> dispositions = Index(data.Dispositions, d => d.Id, "기질", errors);
             Dictionary<string, Trait> traits = Index(data.Traits, t => t.Id, "특기", errors);
@@ -353,6 +365,18 @@ namespace Sam11.Core
             }
             scenario.Officers = roster;
             scenario.Units = ReadUnits(setups, map, roster, factions, errors);
+            JsonValue objective = json.Find("objective");
+            if (objective != null)
+            {
+                scenario.Objective = new Objective
+                {
+                    AttackerId = objective["attackerId"].AsString,
+                    CityId = objective["cityId"].AsString,
+                    LastTurn = objective["lastTurn"].AsInt,
+                };
+                if (!factions.ContainsKey(scenario.Objective.AttackerId) || !cities.ContainsKey(scenario.Objective.CityId))
+                    errors.Add("시나리오: 목표의 세력이나 거점을 모른다");
+            }
             foreach (Faction faction in scenario.Factions)
                 if (!roster.Any(o => o.Id == faction.LeaderId && o.FactionId == faction.Id))
                     errors.Add($"세력 {faction.Id}: 군주 {faction.LeaderId}이(가) 없다");
@@ -428,7 +452,7 @@ namespace Sam11.Core
         }
 
         /// <summary>열거형의 모든 값이 빠짐없이 있는 표를 읽는다.</summary>
-        private static Dictionary<TKey, TValue> ReadTable<TKey, TValue>(JsonValue json, Func<JsonValue, TValue> read)
+        internal static Dictionary<TKey, TValue> ReadTable<TKey, TValue>(JsonValue json, Func<JsonValue, TValue> read)
             where TKey : struct, Enum
         {
             var table = new Dictionary<TKey, TValue>();

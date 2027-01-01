@@ -91,7 +91,7 @@ Shader "Sam11/Ground"
                 s.glow += float3(.85, .78, .60) * thin * .16 * paint.b;
                 if (mark > .5)
                 {
-                    float3 tone = mark < 1.5 ? float3(.16, .50, 1.0) : mark < 2.5 ? float3(1.0, .68, .18) : mark < 3.5 ? float3(1.0, .17, .07) : float3(.9, .9, .85);
+                    float3 tone = mark < 1.5 ? float3(.16, .50, 1.0) : mark < 2.5 ? float3(1.0, .68, .18) : mark < 3.5 ? float3(1.0, .17, .07) : mark < 4.5 ? float3(.9, .9, .85) : float3(.25, .95, .62);
                     float inner = edge - .22;
                     float band = smoothstep(.16 + w, .10, abs(inner - .10)) * step(0, inner);
                     float haze = exp(-max(0, inner) * 1.15) * step(0, inner);

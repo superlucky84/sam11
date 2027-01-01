@@ -4,7 +4,8 @@ using Terrain = Sam11.Core.Terrain;
 
 namespace Sam11.View
 {
-    public enum Mark : byte { None, Move, Select, Target, Hover }
+    /// <summary>Plan은 진행하면 자동 부대가 갈 칸이다.</summary>
+    public enum Mark : byte { None, Move, Select, Target, Hover, Plan }
 
     /// <summary>칸마다 표시할 것을 땅 셰이더에 넘긴다.</summary>
     public sealed class HexPaint

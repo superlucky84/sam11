@@ -1,0 +1,88 @@
+using System;
+using System.Collections.Generic;
+using System.Reflection;
+
+namespace Sam11.Core
+{
+    public sealed class AttackRules
+    {
+        public double Scale, MinTroops, LeadWeight, MightWeight, GuardLeadWeight, GuardMightWeight, MinGuard, MinRatio, MaxRatio;
+        public double MoraleBase, MoraleWeight, MinDamage, BowAdjacent, CritBase, CritPerMight, CritDamage, MoraleLoss, CritMoraleLoss;
+    }
+
+    public sealed class StanceRules
+    {
+        public double CounterCounter, HoldCounter, HoldDamage, YieldDamage;
+    }
+
+    public sealed class SiegeRules
+    {
+        public double Scale, MinTroops, StatBase, LeadWeight, MightWeight, StatScale, MinDamage, TroopsDamage, MinTroopsDamage;
+        public double CounterScale, CounterMaxTroops, MinCounter, CapturedDefense;
+    }
+
+    public sealed class ConfuseRules
+    {
+        public double MoraleCost, MinMoraleCost, Range, Base, PerIntel, HoldBonus, Min, Max;
+        /// <summary>맡긴 부대가 싸우기 전에 계략을 쓸 만하다고 보는 확률</summary>
+        public double AutoMin;
+    }
+
+    public sealed class TurnRules
+    {
+        public double TroopsPerFood, MinFood, StarveLoss, MinStarveLoss, StarveMorale, CastleRepair;
+    }
+
+    public sealed class JudgeRules
+    {
+        /// <summary>무너진 부대를 보고 기력이 바뀌는 거리</summary>
+        public double FallenRadius;
+        /// <summary>신중이 병력을 견주는 거리</summary>
+        public double ThreatRadius;
+        /// <summary>의심이 낯선 적을 살피는 거리</summary>
+        public double WatchRadius;
+        public double BluffIntel, BluffPerIntel;
+    }
+
+    /// <summary>전투 수치 (규칙서 17장). 원본은 rules.json이다.</summary>
+    public sealed class Rules
+    {
+        public IReadOnlyDictionary<Aptitude, double> Aptitude { get; private set; }
+        /// <summary>공격하는 병과 → 맞는 병과 → 피해 배율</summary>
+        public IReadOnlyDictionary<Branch, Dictionary<Branch, double>> Matchup { get; private set; }
+        /// <summary>서 있는 지형에 따라 받는 피해의 배율</summary>
+        public IReadOnlyDictionary<Terrain, double> Terrain { get; private set; }
+        public AttackRules Attack { get; private set; }
+        public StanceRules Stance { get; private set; }
+        public SiegeRules Siege { get; private set; }
+        public ConfuseRules Confuse { get; private set; }
+        public TurnRules Turn { get; private set; }
+        public JudgeRules Judge { get; private set; }
+
+        public static Rules Read(JsonValue json) => new Rules
+        {
+            Aptitude = GameData.ReadTable<Aptitude, double>(json["aptitude"], v => v.AsDouble),
+            Matchup = GameData.ReadTable<Branch, Dictionary<Branch, double>>(
+                json["matchup"], row => GameData.ReadTable<Branch, double>(row, v => v.AsDouble)),
+            Terrain = GameData.ReadTable<Terrain, double>(json["terrain"], v => v.AsDouble),
+            Attack = Numbers<AttackRules>(json["attack"]),
+            Stance = Numbers<StanceRules>(json["stance"]),
+            Siege = Numbers<SiegeRules>(json["siege"]),
+            Confuse = Numbers<ConfuseRules>(json["confuse"]),
+            Turn = Numbers<TurnRules>(json["turn"]),
+            Judge = Numbers<JudgeRules>(json["judge"]),
+        };
+
+        /// <summary>이름이 같은 값을 모두 채운다. 빠진 값이 있으면 오류가 난다.</summary>
+        private static T Numbers<T>(JsonValue json) where T : new()
+        {
+            object target = new T();
+            foreach (FieldInfo field in typeof(T).GetFields())
+                field.SetValue(target, json[char.ToLowerInvariant(field.Name[0]) + field.Name.Substring(1)].AsDouble);
+            return (T)target;
+        }
+
+        /// <summary>0.5에서 올리는 반올림</summary>
+        public static int Round(double value) => (int)Math.Floor(value + .5);
+    }
+}

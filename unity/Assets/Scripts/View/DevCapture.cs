@@ -2,20 +2,27 @@ using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
+using Sam11.Core;
 using UnityEngine;
+using UnityEngine.InputSystem;
+using UnityEngine.InputSystem.LowLevel;
 
 namespace Sam11.View
 {
     /// <summary>
-    /// 개발용. 실행할 때 준 인자대로 화면을 찍고 초당 프레임 수를 잰 뒤 끝낸다.
-    /// -shot 저장경로 -view x,z,회전,거리 -select 장수 -density 배율 -size 가로x세로 -seconds 초
+    /// 개발용. 실행할 때 준 인자대로 마우스와 글쇠를 흉내 내 조작하고, 화면을 찍고, 초당 프레임 수를 잰 뒤 끝낸다.
+    /// -shot 저장경로 -size 가로x세로 -density 배율 -seed 시드
+    /// -do "할 일; 할 일": look 열,행,회전,거리 | unit 장수 | cell 열,행 | press 단추 | key 글쇠 | idle | wait 초 | fps 초 | shot 이름
     /// </summary>
     public sealed class DevCapture : MonoBehaviour
     {
+        private Battlefield _field;
+
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
         private static void Begin()
         {
             if (Value("-density") is string density) Battlefield.Density = float.Parse(density);
+            if (Value("-seed") is string seed) Battlefield.Seed = uint.Parse(seed);
             if (Value("-size") is string size)
             {
                 int[] wh = size.Split('x').Select(int.Parse).ToArray();
@@ -34,36 +41,95 @@ namespace Sam11.View
         private IEnumerator Start()
         {
             yield return null;
-            var field = FindFirstObjectByType<Battlefield>();
             QualitySettings.vSyncCount = 0;
             Application.targetFrameRate = -1;
-            string shot = Value("-shot");
-            string[] views = (Value("-view") ?? "").Split(new[] { ';' }, StringSplitOptions.RemoveEmptyEntries);
-            if (Value("-select") is string officer) field.SelectByCommander(officer);
-            float seconds = float.Parse(Value("-seconds") ?? "3");
-            for (int i = 0; i < Mathf.Max(1, views.Length); i++)
+            yield return new WaitForSecondsRealtime(1.5f);
+            foreach (string step in (Value("-do") ?? "shot").Split(';').Select(s => s.Trim()).Where(s => s.Length > 0))
             {
-                if (views.Length > 0)
-                {
-                    float[] v = views[i].Split(',').Select(float.Parse).ToArray();
-                    field.Rig.Look(new Vector3(v[0], 0, v[1]), v[2], v[3], true);
-                }
-                yield return new WaitForSecondsRealtime(1.5f);
-                var frames = new List<float>();
-                float end = Time.realtimeSinceStartup + seconds;
-                while (Time.realtimeSinceStartup < end)
-                {
-                    yield return null;
-                    frames.Add(Time.unscaledDeltaTime);
-                }
-                frames.Sort();
-                Debug.Log($"[측정] 시점 {i} 병사 {field.Soldiers} {Screen.width}x{Screen.height} " +
-                          $"평균 {frames.Count / frames.Sum():0.0} FPS, 느린 1% {1 / frames[(int)(frames.Count * .99f)]:0.0} FPS");
-                ScreenCapture.CaptureScreenshot(views.Length > 1 ? shot.Replace(".png", $"_{i}.png") : shot);
-                yield return null;
-                yield return new WaitForSecondsRealtime(.5f);
+                _field = FindFirstObjectByType<Battlefield>();
+                string[] words = step.Split(new[] { ' ' }, 2);
+                yield return Do(words[0], words.Length > 1 ? words[1] : "");
             }
             Application.Quit();
+        }
+
+        private static HexCoord Cell(string text)
+        {
+            int[] at = text.Split(',').Select(int.Parse).ToArray();
+            return Hex.FromOffset(at[0], at[1]);
+        }
+
+        private IEnumerator Do(string what, string with)
+        {
+            switch (what)
+            {
+                case "look":
+                    string[] v = with.Split(',');
+                    _field.Rig.Look(Field.Center(Cell($"{v[0]},{v[1]}")), float.Parse(v[2]), float.Parse(v[3]), true);
+                    yield return new WaitForSecondsRealtime(.6f);
+                    break;
+                case "unit":
+                    yield return Click(OnScreen(_field.Desk.Find(with).Coord));
+                    break;
+                case "cell":
+                    yield return Click(OnScreen(Cell(with)));
+                    break;
+                case "press":
+                    Vector2? button = _field.Hud.ButtonAt(with);
+                    if (button.HasValue) yield return Click(button.Value);
+                    else Debug.LogError($"[조작] 단추가 없다: {with}");
+                    break;
+                case "key":
+                    InputSystem.QueueStateEvent(Keyboard.current, new KeyboardState((Key)Enum.Parse(typeof(Key), with)));
+                    yield return new WaitForSecondsRealtime(.1f);
+                    InputSystem.QueueStateEvent(Keyboard.current, new KeyboardState());
+                    break;
+                case "idle":
+                    while (_field.Desk.Busy) yield return null;
+                    yield return new WaitForSecondsRealtime(.4f);
+                    break;
+                case "wait":
+                    yield return new WaitForSecondsRealtime(float.Parse(with));
+                    break;
+                case "fps":
+                    yield return Measure(float.Parse(with));
+                    break;
+                case "shot":
+                    string path = Value("-shot");
+                    ScreenCapture.CaptureScreenshot(with.Length > 0 ? path.Replace(".png", $"_{with}.png") : path);
+                    yield return null;
+                    yield return null;
+                    break;
+                default:
+                    Debug.LogError($"[조작] 모르는 일: {what}");
+                    break;
+            }
+        }
+
+        private Vector2 OnScreen(HexCoord cell) => _field.Rig.GetComponent<Camera>().WorldToScreenPoint(Field.Center(cell));
+
+        private static IEnumerator Click(Vector2 at)
+        {
+            InputSystem.QueueStateEvent(Mouse.current, new MouseState { position = at });
+            yield return new WaitForSecondsRealtime(.12f);
+            InputSystem.QueueStateEvent(Mouse.current, new MouseState { position = at }.WithButton(MouseButton.Left));
+            yield return new WaitForSecondsRealtime(.08f);
+            InputSystem.QueueStateEvent(Mouse.current, new MouseState { position = at });
+            yield return new WaitForSecondsRealtime(.25f);
+        }
+
+        private IEnumerator Measure(float seconds)
+        {
+            var frames = new List<float>();
+            float end = Time.realtimeSinceStartup + seconds;
+            while (Time.realtimeSinceStartup < end)
+            {
+                yield return null;
+                frames.Add(Time.unscaledDeltaTime);
+            }
+            frames.Sort();
+            Debug.Log($"[측정] 병사 {_field.Director.Soldiers} {Screen.width}x{Screen.height} " +
+                      $"평균 {frames.Count / frames.Sum():0.0} FPS, 느린 1% {1 / frames[(int)(frames.Count * .99f)]:0.0} FPS");
         }
     }
 }
