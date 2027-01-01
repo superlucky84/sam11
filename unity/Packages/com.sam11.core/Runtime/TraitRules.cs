@@ -4,7 +4,6 @@ namespace Sam11.Core
 {
     /// <summary>
     /// 특기가 규칙에 끼어드는 곳. 수치는 traits.json의 params를 쓴다.
-    /// 용돌, 필중, 파진은 전법에만 작용하므로 전법과 함께 넣는다.
     /// </summary>
     internal static class TraitRules
     {
@@ -65,6 +64,35 @@ namespace Sam11.Core
             return effect;
         }
 
+        public struct TacticEffect
+        {
+            public double Power, Crit, Hit;
+            /// <summary>밀려난 부대가 더 잃는 기력</summary>
+            public int PushShock;
+        }
+
+        /// <summary>전법을 쓸 때만 작용하는 특기</summary>
+        public static TacticEffect Tactic(UnitProfile unit)
+        {
+            var effect = new TacticEffect { Power = 1 };
+            foreach (Trait trait in unit.Traits)
+                switch (trait.Id)
+                {
+                    case "valiant_charge" when unit.Branch == Branch.Cavalry:
+                        effect.Power *= Value(trait, "tacticDamageMultiplier");
+                        effect.Crit += Value(trait, "critBonus");
+                        break;
+                    case "tactic_precision":
+                        effect.Hit += Value(trait, "successBonus");
+                        effect.Crit += Value(trait, "critBonus");
+                        break;
+                    case "shock_wave":
+                        effect.PushShock += (int)Value(trait, "extraMoraleDamage");
+                        break;
+                }
+            return effect;
+        }
+
         private static bool IsDesperate(Trait trait, ICombatant unit) =>
             (double)unit.Troops / Math.Max(1, unit.MaxTroops) <= Value(trait, "hpThreshold");
 
@@ -75,6 +103,15 @@ namespace Sam11.Core
                 if (trait.Id == "iron_wall" || trait.Id == "unyielding" && IsDesperate(trait, unit))
                     taken *= Value(trait, "damageTakenMultiplier");
             return taken;
+        }
+
+        /// <summary>굳게 지킬 때 피해 감소율에 더하는 값 (규칙서 RL-225)</summary>
+        public static double HoldGuard(UnitProfile unit)
+        {
+            double bonus = 0;
+            foreach (Trait trait in unit.Traits)
+                if (trait.Id == "iron_wall" || trait.Id == "unyielding") bonus += Value(trait, "holdGuardBonus");
+            return bonus;
         }
 
         public static double MoraleLoss(ICombatant unit)

@@ -19,6 +19,10 @@ namespace Sam11.Core
                 && view.Units.Count(u => !view.IsOwn(u) && Combat.InRange(u, unit.Coord)) >= view.Rules.Focus.AutoFoes;
         }
 
+        /// <summary>지쳤고 가까이에 적이 없으면 쉰다 (규칙서 RL-220).</summary>
+        public static bool WantsRest(FactionView view, KnownUnit unit) => unit.Morale < view.Rules.Rest.AutoBelow
+            && view.Units.All(u => view.IsOwn(u) || Hex.Distance(u.Coord, unit.Coord) > view.Rules.Judge.ThreatRadius);
+
         public static Order ChooseOrder(FactionView view, KnownUnit unit)
         {
             Dictionary<HexCoord, int> costs = Movement.TravelCostField(

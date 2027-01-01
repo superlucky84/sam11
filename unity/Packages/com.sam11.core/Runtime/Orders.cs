@@ -34,15 +34,18 @@ namespace Sam11.Core
         public readonly ActionKind Kind;
         /// <summary>상대 부대나 거점. 대기는 null</summary>
         public readonly string TargetId;
+        /// <summary>공격에 쓰는 전법. 일반 공격이면 null</summary>
+        public readonly string TacticId;
 
-        private UnitAction(ActionKind kind, string targetId)
+        private UnitAction(ActionKind kind, string targetId, string tacticId = null)
         {
             Kind = kind;
             TargetId = targetId;
+            TacticId = tacticId;
         }
 
         public static readonly UnitAction Wait = new UnitAction(ActionKind.Wait, null);
-        public static UnitAction Attack(string unitId) => new UnitAction(ActionKind.Attack, unitId);
+        public static UnitAction Attack(string unitId, string tacticId = null) => new UnitAction(ActionKind.Attack, unitId, tacticId);
         public static UnitAction Siege(string castleId) => new UnitAction(ActionKind.Siege, castleId);
         public static UnitAction Confuse(string unitId) => new UnitAction(ActionKind.Confuse, unitId);
         public static UnitAction Enter(string castleId) => new UnitAction(ActionKind.Enter, castleId);

@@ -16,11 +16,15 @@ namespace Sam11.Core
         public int Morale { get; set; }
         public Composure Composure { get; set; }
         public bool Focused { get; set; }
+        public bool Bound { get; set; }
+        public bool Opened { get; set; }
 
         public int Food, RemainingMove;
         /// <summary>남은 정신력 (규칙서 RL-218)</summary>
         public int Spirit;
         public bool Acted;
+        /// <summary>이번 턴에 싸우거나 계략을 썼는지. 대기는 행동이지만 쉬는 것으로 친다 (규칙서 RL-220).</summary>
+        public bool Worked;
         /// <summary>이번 턴에 이동했으면 이동하기 전의 칸</summary>
         public HexCoord? MovedFrom;
         public Order Order;
@@ -28,12 +32,14 @@ namespace Sam11.Core
         public Officer Commander => Officers[0];
         public string Name => Commander.Name + " 부대";
 
-        public UnitState(UnitSetup setup)
+        public bool Resting => !Worked && !MovedFrom.HasValue && Composure != Composure.Confused;
+
+        public UnitState(UnitSetup setup, IReadOnlyList<Tactic> tactics)
         {
             Id = setup.Id;
             FactionId = setup.FactionId;
             Officers = setup.Deputies.Prepend(setup.Commander).ToList();
-            Profile = new UnitProfile(Officers, setup.Branch);
+            Profile = new UnitProfile(Officers, setup.Branch, tactics);
             MaxTroops = Troops = setup.Troops;
             Morale = setup.Morale;
             Food = setup.Food;
@@ -87,7 +93,7 @@ namespace Sam11.Core
             Rules = data.Rules;
             Scenario = data.Scenario;
             Map = Scenario.Map;
-            Units = Scenario.Units.Select(u => new UnitState(u)).ToList();
+            Units = Scenario.Units.Select(u => new UnitState(u, data.Tactics)).ToList();
             Castles = Scenario.Cities.Select(c => new CastleState(c)).ToList();
             KnownDispositions = Scenario.Factions.ToDictionary(f => f.Id, f => new HashSet<string>());
         }

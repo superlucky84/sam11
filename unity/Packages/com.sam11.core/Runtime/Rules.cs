@@ -30,9 +30,34 @@ namespace Sam11.Core
 
     public sealed class ResponseRules
     {
-        public double CounterCounter, HoldCounter, HoldDamage, YieldHit, YieldDamage;
+        public double CounterCounter, HoldCounter, YieldHit, YieldDamage;
+        /// <summary>굳게 지킬 때의 피해 감소율 (규칙서 RL-225). 집중과 틈이 있으면 그만큼 움직인다.</summary>
+        public double HoldGuard, HoldFocus, HoldOpened, HoldMax;
+        /// <summary>맞받아치는 부대가 전법에 더 다치는 배율</summary>
+        public double CounterTacticDamage;
         /// <summary>이 지력을 넘는 주장은 넘는 만큼 기질대로 대응하지 않는다.</summary>
         public double ReadableIntel, BlurPerIntel;
+    }
+
+    /// <summary>전법 (규칙서 RL-221, RL-222). 전법마다 다른 값은 tactics.json에 있다.</summary>
+    public sealed class TacticRules
+    {
+        /// <summary>밀릴 곳이 없을 때 피해에 곱하는 값</summary>
+        public double CrushDamage;
+        /// <summary>틈이 생긴 부대를 칠 때 명중률에 더하는 값</summary>
+        public double OpenHit;
+        /// <summary>맡긴 부대와 AI가 전법을 견줄 때 보는 효과 하나의 값과 기력 1의 값. 병력 전체를 1로 본다.</summary>
+        public double AutoEffect, AutoPrice;
+    }
+
+    /// <summary>쉬기 (규칙서 RL-220)</summary>
+    public sealed class RestRules
+    {
+        public double Morale;
+        /// <summary>적과 붙어 있을 때 오르는 기력</summary>
+        public double Near;
+        /// <summary>AI는 기력이 이보다 낮고 적이 멀면 쉰다.</summary>
+        public double AutoBelow;
     }
 
     public sealed class SiegeRules
@@ -75,6 +100,8 @@ namespace Sam11.Core
         public HitRules Hit { get; private set; }
         public FocusRules Focus { get; private set; }
         public ResponseRules Response { get; private set; }
+        public TacticRules Tactic { get; private set; }
+        public RestRules Rest { get; private set; }
         public SiegeRules Siege { get; private set; }
         public ConfuseRules Confuse { get; private set; }
         public TurnRules Turn { get; private set; }
@@ -90,6 +117,8 @@ namespace Sam11.Core
             Hit = Numbers<HitRules>(json["hit"]),
             Focus = Numbers<FocusRules>(json["focus"]),
             Response = Numbers<ResponseRules>(json["response"]),
+            Tactic = Numbers<TacticRules>(json["tactic"]),
+            Rest = Numbers<RestRules>(json["rest"]),
             Siege = Numbers<SiegeRules>(json["siege"]),
             Confuse = Numbers<ConfuseRules>(json["confuse"]),
             Turn = Numbers<TurnRules>(json["turn"]),

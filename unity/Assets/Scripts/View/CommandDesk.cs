@@ -27,10 +27,18 @@ namespace Sam11.View
         private IReadOnlyList<AutoStep> _plan;
         private string _selected;
         private HexCoord? _target, _hover;
+        /// <summary>고른 전법. 일반 공격이면 null</summary>
+        private string _way;
+        /// <summary>왼쪽 목록에 거점을 보여 주는 중인지</summary>
+        private bool _places;
 
         private List<Response> _replies;
         private Response _natural;
         private Func<Outcome> _answer;
+
+        private const string ModeKey = "responding";
+        /// <summary>고른 설정을 다음 판에도 쓰게 저장할지. 시험에서는 끈다.</summary>
+        public static bool Remember = true;
 
         /// <summary>사건을 재생하는 동안은 명령을 받지 않는다.</summary>
         public bool Busy { get; private set; }
@@ -49,6 +57,7 @@ namespace Sam11.View
             _director = director;
             _run = run;
             _again = again;
+            if (Remember) _battle.Responding = (Responding)PlayerPrefs.GetInt(ModeKey, (int)Responding.Ask);
             Refresh();
         }
 
@@ -65,6 +74,7 @@ namespace Sam11.View
             {
                 _selected = unit?.Id == _selected ? null : unit?.Id;
                 _target = null;
+                _way = null;
             }
             else if (CanMove(mine) && _view.Reachable(mine).Any(r => r.Coord == cell.Value))
             {
@@ -72,8 +82,20 @@ namespace Sam11.View
                 Do(_battle.Move(mine.Id, cell.Value));
                 return;
             }
-            else _target = _target == cell ? null : cell;
+            else
+            {
+                _target = _target == cell ? null : cell;
+                if (_target.HasValue) _run(Uncover(mine?.Coord ?? cell.Value, cell.Value));
+            }
             Show();
+        }
+
+        /// <summary>카드가 놓인 뒤, 카드에 가린 두 곳이 보이게 시점을 옮긴다.</summary>
+        private IEnumerator Uncover(HexCoord a, HexCoord b)
+        {
+            yield return null;
+            yield return null;
+            if (_target == b) _rig.Uncover(Field.Center(a), Field.Center(b), _hud.FreeArea());
         }
 
         public void TapPlate(string id)
@@ -111,7 +133,16 @@ namespace Sam11.View
             if (Busy) return;
             _selected = unit.Id;
             _target = null;
+            _way = null;
             _rig.Look(Field.Center(unit.Coord));
+            Show();
+        }
+
+        private void Show(KnownCastle castle)
+        {
+            if (Busy) return;
+            _target = castle.Coord;
+            _rig.Look(Field.Center(castle.Coord));
             Show();
         }
 
@@ -137,6 +168,7 @@ namespace Sam11.View
         private IEnumerator Follow(Outcome outcome)
         {
             yield return _director.Play(outcome.Events);
+            UpdateRoster();
             while (outcome.Question != null)
             {
                 Ask(outcome.Question);
@@ -147,6 +179,7 @@ namespace Sam11.View
                 _hud.CloseAsk();
                 _paint.Clear();
                 yield return _director.Play(outcome.Events);
+                UpdateRoster();
             }
         }
 
@@ -156,37 +189,42 @@ namespace Sam11.View
         {
             FactionView view = _battle.ViewFor(_player);
             KnownUnit foe = view.Unit(question.AttackerId), mine = view.Unit(question.DefenderId);
-            IReadOnlyList<AttackForecast> forecasts = view.PreviewAttack(foe, mine);
+            IReadOnlyList<AttackForecast> forecasts = view.PreviewAttack(foe, mine, question.Tactic);
             _replies = forecasts.Select(f => f.Response.Value).ToList();
             _natural = forecasts.OrderByDescending(f => f.Likelihood).First().Response.Value;
             string leader = mine.Commander.Name;
 
             Reply Show(Response response)
             {
-                var reply = new Reply { Title = $"{(int)response + 1}  {Words.Of(response)}", About = Words.About(response), Do = () => Answer(response) };
+                var reply = new Reply { Title = $"{(int)response + 1}  {Words.Of(response)}", About = Words.About(response, question.Tactic), Do = () => Answer(response) };
                 AttackForecast f = forecasts.FirstOrDefault(x => x.Response == response);
                 if (f == null)
                 {
-                    reply.Blocked = response == Response.Counter ? "반격이 닿지 않습니다" : "물러날 칸이 없습니다";
+                    reply.Blocked = response == Response.Counter ? "반격이 닿지 않습니다" : mine.Bound ? "발이 묶였습니다" : "물러날 칸이 없습니다";
                     return reply;
                 }
-                reply.Chance = "맞을 확률 " + Words.Percent(f.HitChance);
-                reply.Risk = f.HitChance > .6 ? Hud.Red : Hud.Gold;
-                reply.Damage = $"맞으면 −{f.Damage:N0}" + (f.Kills ? " (무너짐)" : "");
-                reply.After = response == Response.Yield ? "빗나가면 한 칸 물러남" : "반격 " + Words.Counter(f);
+                // 굳게 지키면 반드시 맞으므로 맞을 확률 대신 피해가 얼마나 줄어드는지 보여 준다 (규칙서 RL-225).
+                bool hold = response == Response.Hold;
+                reply.Chance = !hold ? "맞을 확률 " + Words.Percent(f.HitChance) : f.Guard > 0 ? "피해 −" + Words.Percent(f.Guard) : "피해 안 줄어듦";
+                reply.Risk = hold ? f.Guard > 0 ? Hud.Green : Hud.Red : f.HitChance > .6 ? Hud.Red : Hud.Gold;
+                reply.Damage = (hold ? "반드시 맞음 " : "맞으면 ") + $"−{f.Damage:N0}" + (f.Kills ? " (무너짐)" : "");
+                reply.After = response == Response.Yield ? "빗나가면 한 칸 물러남" : (f.Silenced ? "빗나갈 때만 반격 " : "반격 ") + Words.Counter(f);
+                string effect = string.Join(", ", Words.Effects(f));
+                if (effect.Length > 0) reply.Effect = hold ? effect : "맞으면 " + effect;
                 if (response == _natural) reply.Tag = $"{leader}의 뜻";
                 return reply;
             }
 
             string About(KnownUnit unit, string power, int value) =>
                 $"{unit.Name}: {Words.Of(unit.Profile.Branch)} {unit.Troops:N0} · 기력 {unit.Morale} · {power} {value}";
-            _hud.Ask($"{Korean.Subject(foe.Name)} {Korean.Object(mine.Name)} 공격합니다",
+            _hud.Ask(question.Tactic == null ? $"{Korean.Subject(foe.Name)} {Korean.Object(mine.Name)} 공격합니다"
+                    : $"{Korean.Subject(foe.Name)} {mine.Name}에 {Korean.Object(question.Tactic.Name)} 씁니다!",
                 About(foe, "공격력", Combat.AttackPower(view.Rules, foe)) + "      " + About(mine, "방어력", Combat.DefensePower(view.Rules, mine)),
                 new[] { Response.Counter, Response.Hold, Response.Yield }.Select(Show),
                 new[]
                 {
                     new Choice { Text = $"{leader}의 뜻대로 (Enter)", Do = AnswerNaturally },
-                    new Choice { Text = "이번 턴은 알아서", Do = () => _answer = _battle.LeaveToOfficers },
+                    new Choice { Text = "이번 턴은 장수가 알아서", Do = () => _answer = _battle.LeaveToOfficers },
                 });
             _paint.Clear();
             _paint.Set(foe.Coord, Mark.Target);
@@ -235,6 +273,7 @@ namespace Sam11.View
         private void Act(UnitAction action)
         {
             _target = null;
+            _way = null;
             Do(_battle.Act(_selected, action));
         }
 
@@ -290,13 +329,50 @@ namespace Sam11.View
             KnownUnit mine = Selected;
             _hud.ShowCards(mine == null ? null : OwnCard(mine), _target.HasValue ? TargetCard(mine, _target.Value) : null);
             ShowTurn();
+            ShowRoster();
         }
+
+        /// <summary>왼쪽 목록. 이번 턴에 할 일을 마친 부대는 흐리게 보인다 (RQ-32).</summary>
+        private void ShowRoster()
+        {
+            Choice Tab(string name, bool places) => new Choice { Text = name, Chosen = _places == places, Do = () =>
+            {
+                _places = places;
+                if (!Busy) Show();
+            } };
+            List<KnownUnit> units = _view.Units.Where(u => u.Own != null).ToList();
+            int left = units.Count(u => !Finished(u));
+            IEnumerable<Entry> entries = _places
+                ? _view.Castles.Select(c => new Entry
+                {
+                    Name = c.Name, Text = $"수비병 {c.Troops:N0} · 성벽 {c.Defense:N0}", Accent = ColorOf(c.FactionId),
+                    Tag = _scenario.Factions.First(f => f.Id == c.FactionId).Name, TagColor = ColorOf(c.FactionId), Do = () => Show(c),
+                })
+                : units.Select(u => new Entry
+                {
+                    Face = Art.Portrait(u.Commander.PortraitKey), Name = u.Commander.Name, Accent = ColorOf(u.FactionId),
+                    Text = $"{Words.Of(u.Profile.Branch)} {u.Troops:N0} · 기력 {u.Morale}", Done = Finished(u), Chosen = u.Id == _selected,
+                    Tag = u.Composure == Composure.Confused ? "혼란" : u.Own.Acted ? "완료" : u.Bound ? "묶임" : u.Own.Moved ? "이동함" : u.Own.Order != null ? "자동" : null,
+                    TagColor = u.Composure == Composure.Confused || u.Bound ? Hud.Red : u.Own.Order != null && !u.Own.Moved ? Hud.Green : Hud.Dim,
+                    Do = () => Pick(u),
+                });
+            _hud.ShowRoster(new[] { Tab($"부대 {left}/{units.Count}", false), Tab($"거점 {_view.Castles.Count}", true) }, entries);
+        }
+
+        /// <summary>재생이 이어지는 동안에도 목록은 지금 병력과 기력을 보여 준다.</summary>
+        private void UpdateRoster()
+        {
+            _view = _battle.ViewFor(_player);
+            ShowRoster();
+        }
+
+        private static bool Finished(KnownUnit unit) => unit.Own.Acted || unit.Composure == Composure.Confused;
 
         private void Clear()
         {
             _paint.Clear();
             _hud.ShowCards();
-            _hud.ShowTurn("진행 중", new (string, string, Color, Action)[0], "빨리 넘기기", () => Time.timeScale = 4);
+            _hud.ShowTurn("진행 중", new (string, string, Color, Action)[0], new List<Choice>(), "빨리 넘기기", () => Time.timeScale = 4);
         }
 
         private void Paint()
@@ -309,11 +385,18 @@ namespace Sam11.View
             {
                 if (CanMove(mine)) foreach (ReachableHex reach in _view.Reachable(mine)) _paint.Set(reach.Coord, Mark.Move);
                 if (!mine.Own.Acted)
-                    foreach (KnownUnit enemy in _view.Units.Where(u => u.Own == null && _view.SpotAgainst(mine, u).HasValue)) _paint.Set(enemy.Coord, Mark.Target);
+                    foreach (KnownUnit enemy in _view.Units.Where(u => u.Own == null && _view.SpotAgainst(mine, u, Way(mine)).HasValue)) _paint.Set(enemy.Coord, Mark.Target);
                 _paint.Set(mine.Coord, Mark.Select);
             }
-            if (mine != null && !mine.Own.Acted && _target.HasValue && SpotFor(mine, _target.Value) is HexCoord spot && spot != mine.Coord)
-                _paint.Set(spot, Mark.Plan);
+            if (mine != null && !mine.Own.Acted && _target.HasValue && SpotFor(mine, _target.Value) is HexCoord spot)
+            {
+                if (spot != mine.Coord) _paint.Set(spot, Mark.Plan);
+                // 전법으로 밀어낼 칸을 미리 보여 준다.
+                FactionView there = _view.WithUnitAt(mine.Id, spot);
+                KnownUnit foe = there.UnitOn(_target.Value);
+                HexCoord? pushed = foe == null ? null : there.PreviewAttack(there.Unit(mine.Id), foe, Way(mine)).Select(f => f.PushTo).FirstOrDefault(c => c.HasValue);
+                if (pushed.HasValue) _paint.Set(pushed.Value, Mark.Hover);
+            }
             if (_target.HasValue) _paint.Set(_target.Value, _view.UnitOn(_target.Value) != null ? Mark.Target : Mark.Hover);
             if (_hover.HasValue && _hover != mine?.Coord && _hover != _target) _paint.Set(_hover.Value, Mark.Hover);
         }
@@ -331,14 +414,26 @@ namespace Sam11.View
                 : (u.Commander.Name, "혼란에 빠져 이번 턴을 쉽니다", Hud.Red, () => Pick(u))).ToList();
             List<string> idle = units.Where(u => u.Own.Duty == Duty.Idle).Select(u => u.Commander.Name).ToList();
             if (idle.Count > 0) rows.Add(("제자리", string.Join(", ", idle), Hud.Gold, Next));
-            _hud.ShowTurn(heading, rows, "진행", EndTurn);
+            List<Choice> modes = Enum.GetValues(typeof(Responding)).Cast<Responding>().Select(mode => new Choice
+            {
+                Text = Words.Of(mode), Chosen = _battle.Responding == mode, Do = () =>
+                {
+                    _battle.Responding = mode;
+                    if (Remember) PlayerPrefs.SetInt(ModeKey, (int)mode);
+                    Show();
+                },
+            }).ToList();
+            _hud.ShowTurn(heading, rows, modes, "진행", EndTurn);
         }
+
+        /// <summary>고른 전법. 일반 공격이거나 지금은 쓸 수 없으면 null</summary>
+        private Tactic Way(KnownUnit mine) => mine.Profile.Tactics.FirstOrDefault(t => t.Id == _way && Combat.TacticError(mine, t) == null);
 
         /// <summary>그 칸의 적이나 적 성을 이번 턴에 칠 수 있는 자리</summary>
         private HexCoord? SpotFor(KnownUnit mine, HexCoord cell)
         {
             KnownUnit enemy = _view.UnitOn(cell);
-            if (enemy != null) return enemy.Own == null ? _view.SpotAgainst(mine, enemy) : null;
+            if (enemy != null) return enemy.Own == null ? _view.SpotAgainst(mine, enemy, Way(mine)) : null;
             KnownCastle castle = _view.CastleOn(cell);
             return castle != null && castle.FactionId != _player ? _view.SpotAgainst(mine, castle) : null;
         }
@@ -363,6 +458,7 @@ namespace Sam11.View
                     $"{Words.Of(unit.Profile.Branch)} {unit.Troops:N0} / {unit.MaxTroops:N0}   적성 {unit.Profile.Aptitude}",
                     $"{Stat("통솔", all.Lead, s => s.Lead)}  {Stat("무력", all.Might, s => s.Might)}  {Stat("지력", all.Intel, s => s.Intel)}",
                     $"기질 {Words.Of(leader.Disposition)}" + (leader.Disposition == null ? "" : $"   주로 {Words.Usual(leader.Disposition)}"),
+                    "전법 " + string.Join(", ", unit.Profile.Tactics.Select(t => t.MinMorale > t.MoraleCost ? $"{t.Name}(기력 {t.MinMorale}부터)" : t.Name)),
                 },
             };
             foreach (KnownOfficer officer in unit.Officers)
@@ -376,18 +472,23 @@ namespace Sam11.View
             Card card = UnitCard(unit);
             OwnUnit own = unit.Own;
             bool confused = unit.Composure == Composure.Confused;
+            // 적을 고르는 동안에는 전장이 보이게 줄인다.
+            bool brief = _target.HasValue;
             card.Powers.Add(("정신력", own.Spirit.ToString()));
-            card.Lines.Add($"병량 {own.Food:N0}");
+            card.Lines.Add($"병량 {own.Food:N0}   굳게 지키면 피해 −{Words.Percent(Combat.HoldGuard(_view.Rules, unit))}");
+            if (unit.Bound) card.Lines.Add("발이 묶여 이번 턴은 이동하지 못합니다.");
             if (confused) card.Lines.Add("혼란에 빠져 이번 턴은 명령을 듣지 못합니다.");
             else if (own.Acted) card.Lines.Add("이번 턴의 행동을 마쳤습니다.");
             else if (own.Moved) card.Lines.Add("이동했습니다. 행동을 고르거나 이동을 취소하세요.");
             AutoStep step = _plan.FirstOrDefault(s => s.UnitId == unit.Id);
             if (step != null) card.Lines.Add("→ 진행하면: " + step.Reason);
 
-            card.Lines.Add(own.Order == null ? "공격받으면 그때 확률을 보고 고릅니다." : $"공격받으면 {Korean.Subject(unit.Commander.Name)} 알아서 대응합니다.");
+            card.Lines.Add(_battle.Responding == Responding.Best ? "공격받으면 가장 유리한 대응을 자동으로 고릅니다."
+                : _battle.Responding == Responding.Ask && own.Order == null ? "공격받으면 그때 보고 고릅니다."
+                : $"공격받으면 {Korean.Subject(unit.Commander.Name)} 알아서 대응합니다.");
 
             var acts = new List<Choice>();
-            if (!own.Acted && !confused) acts.Add(new Choice { Text = "대기", Do = () => Act(UnitAction.Wait) });
+            if (!own.Acted && !confused) acts.Add(new Choice { Text = own.Resting ? $"쉬기 (기력 +{Combat.RestGain(_view, unit)})" : "대기", Do = () => Act(UnitAction.Wait) });
             string tired = Combat.FocusError(_view.Rules, unit, own.Spirit);
             acts.Add(new Choice
             {
@@ -397,8 +498,15 @@ namespace Sam11.View
             if (own.Moved && !own.Acted) acts.Add(new Choice { Text = "이동 취소", Do = () => Undo(unit) });
             if (own.Order != null) acts.Add(new Choice { Text = "맡긴 일 취소", Do = () => Order(null) });
             card.Rows.Add((own.Order == null ? null : "맡긴 일: " + _view.Describe(own.Order), acts));
+            if (brief)
+            {
+                card.Face = null;
+                card.Officers.Clear();
+                card.Lines.RemoveRange(1, card.Lines.Count - 1);
+                return card;
+            }
             double change = _view.Rules.Focus.Hit;
-            card.Rows.Add(($"집중하면 다음 내 차례까지 내 명중 +{Words.Percent(change)}, 적의 명중 −{Words.Percent(change)}", new List<Choice>()));
+            card.Rows.Add(($"집중하면 다음 내 차례까지 내 명중 +{Words.Percent(change)}, 적의 명중 −{Words.Percent(change)}. 굳게 지키면 피해도 더 줄어듭니다.", new List<Choice>()));
             return card;
         }
 
@@ -424,18 +532,33 @@ namespace Sam11.View
             string busy = mine.Composure == Composure.Confused ? "혼란에 빠졌습니다." : mine.Own.Acted ? "이미 행동했습니다." : null;
             if (enemy != null)
             {
-                HexCoord? spot = busy == null ? _view.SpotAgainst(mine, enemy) : null;
+                Tactic way = Way(mine);
+                if (busy == null)
+                {
+                    Choice Method(Tactic t) => new Choice
+                    {
+                        Text = t == null ? "보통 공격" : Words.Cost(t, Combat.TacticCost(mine, t)), Chosen = way == t,
+                        Blocked = t == null ? null : Combat.TacticError(mine, t), Do = () =>
+                        {
+                            _way = t?.Id;
+                            Show();
+                        },
+                    };
+                    card.Ways.Add(("공격 방법", mine.Profile.Tactics.Prepend(null).Select(Method).ToList()));
+                    if (way != null) card.Ways.Add((way.Summary, new List<Choice>()));
+                }
+                HexCoord? spot = busy == null ? _view.SpotAgainst(mine, enemy, way) : null;
                 if (spot.HasValue)
                 {
                     FactionView there = _view.WithUnitAt(mine.Id, spot.Value);
-                    IReadOnlyList<AttackForecast> forecasts = there.PreviewAttack(there.Unit(mine.Id), enemy);
+                    IReadOnlyList<AttackForecast> forecasts = there.PreviewAttack(there.Unit(mine.Id), enemy, way);
                     card.Table.AddRange(Words.Table(forecasts));
                     card.Forecast.AddRange(Words.Notes(forecasts));
                 }
                 acts.Add(new Choice
                 {
-                    Text = spot.HasValue && spot != mine.Coord ? "다가가서 공격" : "공격", Strong = true, Blocked = busy ?? (spot.HasValue ? null : "이번 턴에는 닿지 않습니다."),
-                    Do = () => Strike(spot.Value, UnitAction.Attack(enemy.Id)),
+                    Text = (spot.HasValue && spot != mine.Coord ? "다가가서 " : "") + (way?.Name ?? "공격"), Strong = true, Blocked = busy ?? (spot.HasValue ? null : "이번 턴에는 닿지 않습니다."),
+                    Do = () => Strike(spot.Value, UnitAction.Attack(enemy.Id, way?.Id)),
                 });
                 string error = busy ?? Combat.ConfuseError(_view, mine, enemy);
                 ConfuseForecast trick = _view.PreviewConfuse(mine, enemy);

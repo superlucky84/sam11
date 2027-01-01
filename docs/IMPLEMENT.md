@@ -615,7 +615,7 @@ Files:
 
 ## Phase 20 — Unity 첫 전투판: 규칙과 화면을 함께 (진행 중)
 
-Refs: RQ-20, RQ-21, RQ-22, RQ-24, RQ-25, RQ-27, RQ-29, RQ-30, DC-21, DC-22, DC-23, DC-24, DC-25, DC-27, DC-28, DC-30, DC-32, DC-33, DC-34, DC-35, DC-36, DC-37, DC-38, M-21, M-22, M-24, M-25, M-27, M-29, M-30
+Refs: RQ-20, RQ-21, RQ-22, RQ-24, RQ-25, RQ-27, RQ-29, RQ-30, RQ-31, RQ-32, RQ-33, DC-21, DC-22, DC-23, DC-24, DC-25, DC-27, DC-28, DC-30, DC-32, DC-33, DC-34, DC-35, DC-36, DC-37, DC-38, DC-39, DC-40, DC-41, M-21, M-22, M-24, M-25, M-27, M-29, M-30, M-31, M-32, M-33
 
 진입 조건은 Phase 19 완료다. 엔진을 다 만든 뒤 화면을 붙이지 않고, 작은 전투 하나를 규칙과 화면까지 함께 만들어 일찍 해 본다.
 
@@ -624,7 +624,8 @@ Refs: RQ-20, RQ-21, RQ-22, RQ-24, RQ-25, RQ-27, RQ-29, RQ-30, DC-21, DC-22, DC-2
 - [x] Phase 20-2: 실제 상태와 세력이 아는 정보를 나누고, AI와 미리보기가 실제 상태를 읽지 못하게 막는다.
 - [x] Phase 20-3: 사용자가 해 보고 준 의견을 고친다. 창 크기, 지도 끌기와 확대, 부대의 공격력과 방어력, 다가가서 공격(RL-115, RL-116, RL-216, DC-36).
 - [x] Phase 20-4: 명중률을 넣고, 공격받을 때마다 확률을 보고 대응을 고르게 한다. 정신력을 써서 집중한다(RL-209~214, RL-217~219, DC-37, DC-38).
-- [ ] 병과 기본 전법, 장수와 지형이 만드는 전법, 계략, 불, 공성을 데이터 파일 기반으로 구현한다.
+- [x] Phase 20-5: 병과 기본 전법 다섯과 장수 전법 넷, 쉬기를 데이터 파일 기반으로 넣고 맡긴 부대와 AI도 쓰게 한다. 대응을 고르는 세 방식(내가 선택, 장수가 알아서, 자동 선택)을 넣는다굳게 지키기는 맞을 확률 대신 피해 감소율로 바꾸고, 왼쪽에 부대와 거점 목록을 둔다. 혼란·묶임·틈·집중은 움직이는 표식으로 보여 준다(RL-203~205, RL-220~225, RQ-32, RQ-33, DC-39~DC-41).
+- [ ] 지형이 만드는 전법, 계략, 불, 성의 사격을 데이터 파일 기반으로 구현한다.
 - [ ] 병과 숙련과 진화(규칙서 15장)를 기병과 노병에서 시험한다. 노병의 단계별 효과는 만들기 전에 규칙서에 먼저 적는다.
 - [ ] 둑, 언 강, 진창, 불탄 숲을 칸의 상태로 구현한다.
 - [ ] 같은 시드와 명령의 결과가 같은지, 저장과 복원이 같은지 시험한다.
@@ -1019,6 +1020,66 @@ Files:
 - `unity/Packages/com.sam11.core/Tests/BattleTests.cs` (modified)
 - `unity/Packages/com.sam11.core/Tests/CombatTests.cs` (modified)
 - `unity/Packages/com.sam11.core/Tests/TestBattle.cs` (modified)
+
+### Phase 20-5 결과 (2027-01-02)
+
+전법과 쉬기를 넣고, 만드는 동안 사용자가 준 의견(대응을 고르는 세 방식, 굳게 지키기의 피해 감소율, 왼쪽 목록)을 함께 반영했다.
+
+| 하는 일 | 조작 |
+|---|---|
+| 전법 | 내 부대를 고르고 적을 누른 뒤 [공격 방법]에서 전법을 고르면 결과 표가 바뀐다. 기력이 모자라면 이유가 나온다 |
+| 쉬기 | 움직이지 않고 [진행]하거나 [쉬기]. 기력 +15, 적과 붙어 있으면 +5 |
+| 대응을 고르는 방식 | 오른쪽 아래의 [내가 선택], [장수가 알아서], [자동 선택]. 고른 값은 다음 판에도 남는다 |
+| 왼쪽 목록 | [부대]와 [거점]. 누르면 그리로 간다. 행동을 마친 부대는 흐리게 보인다 |
+
+- **전법**: 병과마다 하나, 여포·장료·하후돈·허저에게 장수 전법 하나씩. 모두 `tactics.json`의 효과 조합이다(DC-39). 미뤄 둔 특기 용돌, 필중, 파진도 함께 작동한다.
+- **굳게 지키기**: 반드시 맞는 대신 피해가 25% 줄어든다. 집중하면 20%p, 철벽은 10%p, 불굴은 15%p 더 줄어든다. 장수의 능력은 방어력에 이미 들어 있어 여기에 다시 넣지 않았다. 방어만 올리는 명령을 따로 두지 않고 집중 하나로 둔다.
+- **상태 표식**: 혼란은 머리 위를 도는 별과 두리번거리는 병사, 묶임은 발밑의 쇠사슬, 틈은 붉은 화살표, 집중은 피어오르는 푸른 빛이다. 거짓 명령 계략의 표식은 그 계략을 넣을 때 더한다.
+- **적을 고를 때의 화면**: 내 카드를 줄이고, 두 부대가 카드에 가리면 시점을 옆으로 옮긴다.
+- **균형**: `core-tests/run.sh balance 300`. 조조군이 집중을 쓰며 한 대응만 고집하면 맞받아치기 63%, 지키기 70%, 물러나기 60%다. 장수가 알아서는 58%, 자동 선택은 90%, 집중을 안 쓰면 54%다. 공격의 40%쯤이 전법이다. 내가 선택이면 한 턴에 두세 번 묻는다.
+- 전법이 들어가자 굳게 지키기만 해도 96% 이겼다. 밀려나지 않아 성 앞 자리를 지키는 이득이 컸다. 굳게 지키기의 반격을 줄이고 맞받아치기의 반격을 늘려 맞췄다. 복양성은 성벽 7,500, 수비병 12,000으로 올렸다.
+- **AI끼리는 조조군 36%다.** 사람이 집중과 대응을 고르면 유리해지므로 일부러 그대로 두었다.
+- **확인**: 명령줄 시험 63개, Unity 시험 84개 통과. M4 앱을 가짜 입력으로 움직여 전법의 결과 표와 연출(묶임, 틈), 장수 전법의 안내와 결과 표, 쉬기, 흐려진 목록, 거점 목록, 상태 표식 넷을 눈으로 보았고, 세 방식으로 한 판씩 승패까지 예외 없이 마쳤다. 장수 전법이 맞는 연출과 밀려나는 연출은 눈으로 보지 못했고 명령줄 시험으로만 확인했다.
+- **미검증**: 전법의 재미와 세기, 세 방식 가운데 무엇이 편한지는 사용자 확인 대기. Windows.
+
+Files:
+- `core-tests/Balance.cs` (modified)
+- `docs/DESIGN.md` (modified)
+- `docs/IMPLEMENT.md` (modified)
+- `docs/MANUAL_TEST_CHECKLIST.md` (modified)
+- `docs/REQUIREMENTS.md` (modified)
+- `docs/RULES.md` (modified)
+- `handsoff.md` (modified)
+- `unity/Assets/Art/Resources/Shaders/Mark.shader` (added)
+- `unity/Assets/Art/Resources/Shaders/Mark.shader.meta` (added)
+- `unity/Assets/Scripts/View/CameraRig.cs` (modified)
+- `unity/Assets/Scripts/View/CommandDesk.cs` (modified)
+- `unity/Assets/Scripts/View/DevCapture.cs` (modified)
+- `unity/Assets/Scripts/View/Director.cs` (modified)
+- `unity/Assets/Scripts/View/Hud.cs` (modified)
+- `unity/Assets/Scripts/View/Marks.cs` (added)
+- `unity/Assets/Scripts/View/Marks.cs.meta` (added)
+- `unity/Assets/Scripts/View/Troops.cs` (modified)
+- `unity/Assets/Scripts/View/Words.cs` (modified)
+- `unity/Assets/StreamingAssets/Data/battle-puyang.json` (modified)
+- `unity/Assets/StreamingAssets/Data/rules.json` (modified)
+- `unity/Assets/StreamingAssets/Data/tactics.json` (added)
+- `unity/Assets/StreamingAssets/Data/tactics.json.meta` (added)
+- `unity/Assets/StreamingAssets/Data/traits.json` (modified)
+- `unity/Packages/com.sam11.core/Runtime/AutoPilot.cs` (modified)
+- `unity/Packages/com.sam11.core/Runtime/Battle.cs` (modified)
+- `unity/Packages/com.sam11.core/Runtime/BattleState.cs` (modified)
+- `unity/Packages/com.sam11.core/Runtime/Battlefield.cs` (modified)
+- `unity/Packages/com.sam11.core/Runtime/Combat.cs` (modified)
+- `unity/Packages/com.sam11.core/Runtime/Events.cs` (modified)
+- `unity/Packages/com.sam11.core/Runtime/FactionView.cs` (modified)
+- `unity/Packages/com.sam11.core/Runtime/GameData.cs` (modified)
+- `unity/Packages/com.sam11.core/Runtime/Orders.cs` (modified)
+- `unity/Packages/com.sam11.core/Runtime/Rules.cs` (modified)
+- `unity/Packages/com.sam11.core/Runtime/Strategist.cs` (modified)
+- `unity/Packages/com.sam11.core/Runtime/TraitRules.cs` (modified)
+- `unity/Packages/com.sam11.core/Tests/BattleTests.cs` (modified)
+- `unity/Packages/com.sam11.core/Tests/CombatTests.cs` (modified)
 
 ## Phase 21 — C# 규칙 엔진 2: 거점·내정·인물·작전·외교·AI (예정)
 

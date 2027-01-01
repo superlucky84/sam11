@@ -7,11 +7,16 @@ namespace Sam11.Core
     /// <summary>상대가 한 가지로 대응했을 때의 공격 결과</summary>
     public sealed class AttackForecast
     {
+        /// <summary>일반 공격이면 null</summary>
+        public Tactic Tactic;
         /// <summary>혼란에 빠져 대응하지 못하면 null</summary>
         public Response? Response;
         /// <summary>이 대응이 나올 가능성. 상대의 기질을 모르면 null (규칙서 RL-213)</summary>
         public double? Likelihood;
+        /// <summary>굳게 지키면 늘 1이다.</summary>
         public double HitChance;
+        /// <summary>굳게 지켜 줄어드는 피해의 비율. 피해에 이미 들어 있다 (규칙서 RL-225).</summary>
+        public double Guard;
         /// <summary>맞았을 때의 피해</summary>
         public int Damage;
         public int CritDamage;
@@ -27,10 +32,27 @@ namespace Sam11.Core
         /// <summary>빗나갔을 때 상대가 물러날 칸</summary>
         public HexCoord? YieldTo;
 
+        // 전법이 맞았을 때 생기는 일 (규칙서 RL-222)
+        /// <summary>상대가 밀려날 칸</summary>
+        public HexCoord? PushTo;
+        /// <summary>밀어낸 뒤 공격자가 들어갈 칸</summary>
+        public HexCoord? FollowTo;
+        /// <summary>밀릴 곳이 없어 더 다치는지. 피해에 이미 들어 있다.</summary>
+        public bool Crushed;
+        public bool Binds, Opens;
+        /// <summary>맞은 부대가 더 잃는 기력</summary>
+        public int Shock;
+        /// <summary>맞으면 밀려나 반격이 닿지 않는지</summary>
+        public bool Silenced;
+
         /// <summary>여러 번 싸웠을 때 평균으로 주는 피해</summary>
         public double ExpectedDamage => HitChance * (Damage + CritChance * (CritDamage - Damage));
         /// <summary>여러 번 싸웠을 때 평균으로 받는 반격</summary>
-        public double ExpectedCounter => CounterChance * CounterDamage * (Kills ? 1 - HitChance : 1);
+        public double ExpectedCounter => CounterChance * CounterDamage * (Kills || Silenced ? 1 - HitChance : 1);
+
+        /// <summary>전법의 효과가 몇 개 몫인지. 맡긴 부대와 AI가 어림할 때 쓴다.</summary>
+        internal double Effects => Kills ? 0 : (PushTo.HasValue ? 1 : 0) + (Binds ? 1 : 0) + (Opens ? 1 : 0)
+            + (Shock + (Tactic?.Awe ?? 0)) / 15.0 + ConfuseChance * 3;
     }
 
     public sealed class SiegeForecast
@@ -60,7 +82,7 @@ namespace Sam11.Core
             if (defender.Composure == Composure.Confused) return choices;
             if (InRange(defender, attacker.Coord)) choices.Add(Response.Counter);
             choices.Add(Response.Hold);
-            if (YieldTo(field, attacker, defender).HasValue) choices.Add(Response.Yield);
+            if (!defender.Bound && YieldTo(field, attacker, defender).HasValue) choices.Add(Response.Yield);
             return choices;
         }
 
@@ -90,26 +112,72 @@ namespace Sam11.Core
         public static bool InRange(ICombatant attacker, ICastle castle) =>
             Battlefields.Distance(attacker.Coord, castle) <= attacker.Profile.Range;
 
+        /// <summary>전법에 드는 기력</summary>
+        public static int TacticCost(ICombatant unit, Tactic tactic) => Rules.Round(tactic.MoraleCost * TraitRules.MoraleCost(unit.Profile));
+
+        /// <summary>전법을 쓸 수 없으면 이유, 쓸 수 있으면 null</summary>
+        public static string TacticError(ICombatant unit, Tactic tactic)
+        {
+            int need = tactic.MinMorale > tactic.MoraleCost ? tactic.MinMorale : TacticCost(unit, tactic);
+            return unit.Morale < need ? $"기력이 {need} 있어야 합니다." : null;
+        }
+
+        /// <summary>지금 쉬면 오를 기력 (규칙서 RL-220)</summary>
+        public static int RestGain(IBattlefield field, ICombatant unit)
+        {
+            bool near = field.Units.Any(u => u.FactionId != unit.FactionId && Hex.Distance(u.Coord, unit.Coord) == 1);
+            return Math.Min(100 - unit.Morale, (int)(near ? field.Rules.Rest.Near : field.Rules.Rest.Morale));
+        }
+
         /// <param name="response">혼란에 빠져 대응하지 못하면 null</param>
-        public static AttackForecast Attack(IBattlefield field, ICombatant attacker, ICombatant defender, Response? response)
+        /// <param name="tactic">일반 공격이면 null</param>
+        public static AttackForecast Attack(IBattlefield field, ICombatant attacker, ICombatant defender, Response? response, Tactic tactic = null)
         {
             ResponseRules rules = field.Rules.Response;
-            var forecast = new AttackForecast { Response = response, HitChance = HitChance(field.Rules, attacker, defender, 0) };
+            TraitRules.TacticEffect skill = tactic == null ? new TraitRules.TacticEffect { Power = 1 } : TraitRules.Tactic(attacker.Profile);
+            var forecast = new AttackForecast
+            {
+                Tactic = tactic, Response = response, HitChance = HitChance(field.Rules, attacker, defender, skill.Hit),
+            };
             double taken = 1, counter = 0;
             switch (response)
             {
                 case Response.Counter:
                     counter = rules.CounterCounter;
+                    if (tactic != null) taken = rules.CounterTacticDamage;
                     break;
                 case Response.Hold:
-                    taken = rules.HoldDamage;
+                    forecast.HitChance = 1;
+                    if (tactic?.Pierce != true) forecast.Guard = HoldGuard(field.Rules, defender);
+                    taken = 1 - forecast.Guard;
                     counter = rules.HoldCounter;
                     break;
                 case Response.Yield:
                     forecast.YieldTo = YieldTo(field, attacker, defender);
-                    forecast.HitChance *= rules.YieldHit;
+                    if (tactic?.Chase != true) forecast.HitChance *= rules.YieldHit;
                     taken = rules.YieldDamage;
                     break;
+            }
+
+            if (tactic != null)
+            {
+                taken *= tactic.Power * skill.Power;
+                forecast.Binds = tactic.Bind;
+                forecast.Opens = tactic.Open;
+                forecast.Shock = tactic.Shock;
+                if (tactic.Push && (response != Response.Hold || tactic.Pierce))
+                {
+                    HexCoord behind = defender.Coord * 2 - attacker.Coord;
+                    if (field.IsFree(behind, defender)) forecast.PushTo = behind;
+                    else
+                    {
+                        forecast.Crushed = true;
+                        taken *= field.Rules.Tactic.CrushDamage;
+                    }
+                    if (tactic.Follow && forecast.PushTo.HasValue && Movement.TerrainCost(field.Map[defender.Coord], attacker.Profile.Move) != Movement.Impassable)
+                        forecast.FollowTo = defender.Coord;
+                    forecast.Shock += skill.PushShock;
+                }
             }
 
             double close = attacker.Profile.Branch == Branch.Bow && Hex.Distance(attacker.Coord, defender.Coord) == 1 ? field.Rules.Attack.BowAdjacent : 1;
@@ -119,16 +187,27 @@ namespace Sam11.Core
             forecast.Kills = forecast.Damage >= defender.Troops;
             int might = attacker.Profile.Stats.Might - defender.Profile.Stats.Might;
             forecast.CritChance = Math.Max(.02, Math.Min(.95,
-                field.Rules.Attack.CritBase + Math.Max(0, might * field.Rules.Attack.CritPerMight) + effect.Crit));
+                field.Rules.Attack.CritBase + Math.Max(0, might * field.Rules.Attack.CritPerMight) + effect.Crit + skill.Crit));
             if (defender.Composure == Composure.Steady && !TraitRules.ImmuneToConfusion(defender.Profile))
-                forecast.ConfuseChance = effect.Confuse;
+                forecast.ConfuseChance = Math.Max(effect.Confuse, tactic?.Confuse ?? 0);
             if (counter > 0 && InRange(defender, attacker.Coord))
             {
                 forecast.CounterChance = HitChance(field.Rules, defender, attacker, field.Rules.Hit.Counter);
                 forecast.CounterDamage = Damage(field, defender, attacker, counter,
                     TraitRules.Attack(defender.Profile, attacker.Profile, field.Map[attacker.Coord]).Power);
+                forecast.Silenced = Hex.Distance(forecast.PushTo ?? defender.Coord, forecast.FollowTo ?? attacker.Coord) > defender.Profile.Range;
             }
             return forecast;
+        }
+
+        /// <summary>굳게 지킬 때의 피해 감소율 (규칙서 RL-225)</summary>
+        public static double HoldGuard(Rules rules, ICombatant defender)
+        {
+            ResponseRules r = rules.Response;
+            double guard = r.HoldGuard + TraitRules.HoldGuard(defender.Profile);
+            if (defender.Focused) guard += r.HoldFocus;
+            if (defender.Opened) guard -= r.HoldOpened;
+            return Math.Max(0, Math.Min(r.HoldMax, guard));
         }
 
         private static double HitChance(Rules rules, ICombatant from, ICombatant to, double bonus)
@@ -138,6 +217,7 @@ namespace Sam11.Core
                 + (from.Profile.Stats.Lead - to.Profile.Stats.Lead) * hit.PerLead + (from.Morale - to.Morale) * hit.PerMorale));
             if (from.Focused) chance += rules.Focus.Hit;
             if (to.Focused) chance -= rules.Focus.Hit;
+            if (to.Opened) chance += rules.Tactic.OpenHit;
             return Math.Max(rules.Focus.Min, Math.Min(1, chance));
         }
 

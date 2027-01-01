@@ -17,7 +17,8 @@ namespace Sam11.View
             public string Name, FactionId, Branch;
             public HexCoord Cell;
             public int Facing, MaxTroops;
-            public bool Focused;
+            /// <summary>이름 옆의 글자와 부대 위의 표식으로 보이는 상태</summary>
+            public readonly List<string> States = new List<string>();
         }
 
         private readonly Scenario _scenario;
@@ -26,6 +27,7 @@ namespace Sam11.View
         private readonly CameraRig _rig;
         private readonly Camera _camera;
         private readonly Arrows _arrows = new Arrows();
+        private readonly Marks _marks;
         private readonly Dictionary<string, Actor> _actors = new Dictionary<string, Actor>();
         private readonly List<Squad> _leaving = new List<Squad>();
         private readonly Dictionary<string, Plate> _castlePlates = new Dictionary<string, Plate>();
@@ -39,6 +41,7 @@ namespace Sam11.View
             _hud = hud;
             _rig = rig;
             _camera = camera;
+            _marks = new Marks(ground);
             var motion = new SoldierMotion();
             Material soldier = Art.Load("Soldier"), cloth = Art.Load("Banner");
             soldier.SetTexture("_Bones", motion.Texture);
@@ -47,12 +50,17 @@ namespace Sam11.View
                 Faction faction = scenario.Factions.First(f => f.Id == unit.FactionId);
                 var squad = new Squad(unit, faction, ground, motion, art, soldier, cloth, density);
                 squad.Move(Field.Center(unit.Coord), Field.Yaw(unit.Facing), true);
-                _actors[unit.Id] = new Actor
+                Actor actor = null;
+                _actors[unit.Id] = actor = new Actor
                 {
                     Squad = squad, Name = unit.Commander.Name, FactionId = unit.FactionId, Branch = Words.Of(unit.Branch), Cell = unit.Coord,
                     Facing = unit.Facing, MaxTroops = unit.Troops,
                     Plate = hud.AddPlate(unit.Id, unit.Commander.Name, Field.Parse(faction.AccentColor), Art.Portrait(unit.Commander.PortraitKey),
-                        () => ground.On(squad.Centre.x, squad.Centre.z) + Vector3.up * 7.2f),
+                        () =>
+                        {
+                            Vector3 foot = ground.On(squad.Centre.x, squad.Centre.z);
+                            return foot + Vector3.up * Marks.Clear(actor.States, foot, camera.transform.position);
+                        }),
                 };
             }
             foreach (City city in scenario.Cities)
@@ -69,35 +77,61 @@ namespace Sam11.View
         {
             foreach (KnownUnit unit in view.Units)
             {
-                _actors[unit.Id].Focused = unit.Focused;
+                Actor actor = _actors[unit.Id];
+                actor.States.Clear();
+                if (unit.Composure == Composure.Confused) actor.States.Add(Marks.Confused);
+                if (unit.Focused) actor.States.Add(Marks.Focused);
+                if (unit.Bound) actor.States.Add(Marks.Bound);
+                if (unit.Opened) actor.States.Add(Marks.Opened);
                 string tag = null;
                 Color color = Hud.Dim;
-                if (unit.Composure == Composure.Confused) (tag, color) = ("혼란", Hud.Red);
-                else if (unit.Focused) (tag, color) = ("집중", Hud.Blue);
+                if (actor.States.Count > 0) (tag, color) = Mark(actor);
                 else if (unit.Own != null && view.ActiveFactionId == view.FactionId)
                     (tag, color) = unit.Own.Duty == Duty.Commanded ? ("명령함", Hud.Dim) : unit.Own.Duty == Duty.Auto ? ("자동", Hud.Green) : ("대기", Hud.Gold);
-                _actors[unit.Id].Plate.Show($"{Words.Of(unit.Profile.Branch)} {unit.Troops:N0} · 기력 {unit.Morale}", (float)unit.Troops / unit.MaxTroops, tag, color);
+                actor.Plate.Show($"{Words.Of(unit.Profile.Branch)} {unit.Troops:N0} · 기력 {unit.Morale}", (float)unit.Troops / unit.MaxTroops, tag, color);
             }
             foreach (KnownCastle castle in view.Castles) ShowCastle(castle.Id, castle.Troops, castle.Defense, castle.MaxDefense);
         }
 
-        private void ShowTroops(Actor actor, int troops) =>
-            actor.Plate.Show($"{actor.Branch} {troops:N0}", (float)troops / actor.MaxTroops, actor.Focused ? "집중" : null, Hud.Blue);
+        private static (string, Color) Mark(Actor actor) => actor.States.Count == 0 ? (null, Hud.Dim)
+            : (string.Join("·", actor.States), actor.States.All(s => s == Marks.Focused) ? Hud.Blue : Hud.Red);
+
+        private static void AddState(Actor actor, string state)
+        {
+            if (!actor.States.Contains(state)) actor.States.Add(state);
+            (string tag, Color color) = Mark(actor);
+            actor.Plate.Mark(tag, color);
+        }
+
+        private void ShowTroops(Actor actor, int troops)
+        {
+            (string tag, Color color) = Mark(actor);
+            actor.Plate.Show($"{actor.Branch} {troops:N0}", (float)troops / actor.MaxTroops, tag, color);
+        }
 
         private void ShowCastle(string id, int troops, int defense, int most) =>
             _castlePlates[id].Show($"수비병 {troops:N0} · 성벽 {defense:N0}", (float)defense / most, null, Hud.Dim);
 
         public void Update()
         {
-            foreach (Actor actor in _actors.Values) actor.Squad.Update(Time.deltaTime);
+            foreach (Actor actor in _actors.Values)
+            {
+                actor.Squad.Dazed = actor.States.Contains(Marks.Confused);
+                actor.Squad.Update(Time.deltaTime);
+            }
             foreach (Squad squad in _leaving) squad.Update(Time.deltaTime);
         }
 
         public void Draw(Vector3 eye)
         {
-            foreach (Actor actor in _actors.Values) actor.Squad.Draw(eye);
+            foreach (Actor actor in _actors.Values)
+            {
+                actor.Squad.Draw(eye);
+                foreach (string state in actor.States) _marks.Add(state, _ground.On(actor.Squad.Centre.x, actor.Squad.Centre.z), eye);
+            }
             foreach (Squad squad in _leaving) squad.Draw(eye);
             _arrows.Draw();
+            _marks.Draw();
         }
 
         // ── 재생 ─────────────────────────────
@@ -129,12 +163,17 @@ namespace Sam11.View
                         Actor calm = _actors[focused.UnitId];
                         _rig.Reveal(calm.Squad.Centre, _camera);
                         _hud.Rise(Above(calm), "집중!", Hud.Blue, 26);
-                        calm.Focused = true;
-                        calm.Plate.Mark("집중", Hud.Blue);
+                        AddState(calm, Marks.Focused);
+                        yield return new WaitForSeconds(.6f);
+                        break;
+                    case UnitsRested rested:
+                        foreach (KeyValuePair<string, int> gain in rested.Gains.Where(g => g.Value > 0))
+                            _hud.Rise(Above(_actors[gain.Key]), $"기력 +{gain.Value}", Hud.Green, 15);
                         yield return new WaitForSeconds(.6f);
                         break;
                     case UnitConfused confused:
                         _hud.Rise(Above(_actors[confused.UnitId]), "혼란!", Hud.Red, 26);
+                        AddState(_actors[confused.UnitId], Marks.Confused);
                         yield return new WaitForSeconds(.6f);
                         break;
                     case UnitStarved starved:
@@ -221,6 +260,11 @@ namespace Sam11.View
         {
             Actor a = _actors[e.AttackerId], d = _actors[e.DefenderId];
             Confront(e.AttackerId, e.DefenderId);
+            if (e.Tactic != null)
+            {
+                _hud.Rise(Above(a), e.Tactic.Name + "!", Hud.Gold, e.Tactic.OfficerId == null ? 28 : 38);
+                yield return new WaitForSeconds(.75f);
+            }
             bool near = Hex.Distance(a.Cell, d.Cell) == 1, shoot = a.Branch == Words.Of(Branch.Bow);
             _hud.Rise(Above(d), e.Response.HasValue ? Words.Of(e.Response.Value) : "대응 못 함", Hud.Blue, 18);
             Strike(a, near && !shoot);
@@ -240,6 +284,7 @@ namespace Sam11.View
                 d.Squad.Shrink(e.DefenderTroops);
                 ShowTroops(d, e.DefenderTroops);
                 _hud.Rise(Above(d), (e.Crit ? "회심! " : "") + $"−{e.Damage:N0}", e.Crit ? Hud.Gold : Hud.Red, e.Crit ? 30 : 24);
+                if (e.Tactic != null) yield return Suffer(e, a, d);
             }
             else _hud.Rise(Above(d), "빗나감", Hud.Paper, 26);
             yield return new WaitForSeconds(.45f);
@@ -253,6 +298,39 @@ namespace Sam11.View
             yield return new WaitForSeconds(.75f);
             a.Squad.Pose(Act.Guard, Act.Guard, 0, 0);
             d.Squad.Pose(Act.Guard, Act.Guard, 0, 0);
+        }
+
+        /// <summary>맞은 전법의 효과를 보여 준다.</summary>
+        private IEnumerator Suffer(UnitAttacked e, Actor a, Actor d)
+        {
+            var effects = new List<string>();
+            if (e.PushedTo.HasValue)
+            {
+                effects.Add("밀려남");
+                d.Cell = e.PushedTo.Value;
+                d.Squad.Move(Field.Center(d.Cell), YawTo(Field.Center(d.Cell), a.Squad.Centre));
+            }
+            if (e.FollowedTo.HasValue)
+            {
+                a.Cell = e.FollowedTo.Value;
+                a.Squad.Move(Field.Center(a.Cell), YawTo(Field.Center(a.Cell), Field.Center(d.Cell)));
+            }
+            if (e.Crushed) effects.Add("부딪힘");
+            if (e.Tactic.Bind && e.Bound)
+            {
+                effects.Add("발이 묶임");
+                AddState(d, Marks.Bound);
+            }
+            if (e.Tactic.Open && e.Opened)
+            {
+                effects.Add("틈");
+                AddState(d, Marks.Opened);
+            }
+            if (e.Shock > 0) effects.Add($"기력 −{e.Shock}");
+            if (effects.Count == 0) yield break;
+            yield return new WaitForSeconds(.55f);
+            _hud.Rise(Above(d) + Vector3.down * 3, string.Join(" · ", effects), Hud.Gold, 18);
+            foreach (string id in e.Awed) _hud.Rise(Above(_actors[id]), $"겁먹음 · 기력 −{e.Tactic.Awe}", Hud.Gold, 15);
         }
 
         /// <summary>가까이 붙는 병과는 앞으로 나가 부딪치고, 노병은 제자리에서 쏜다.</summary>
@@ -332,6 +410,7 @@ namespace Sam11.View
             foreach (Actor actor in _actors.Values) actor.Squad.Dispose();
             foreach (Squad squad in _leaving) squad.Dispose();
             _arrows.Dispose();
+            _marks.Dispose();
         }
     }
 }

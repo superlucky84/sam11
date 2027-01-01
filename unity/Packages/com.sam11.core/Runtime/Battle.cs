@@ -4,6 +4,17 @@ using System.Linq;
 
 namespace Sam11.Core
 {
+    /// <summary>사람이 지휘하는 세력이 공격받았을 때 대응을 고르는 방식 (규칙서 RL-224)</summary>
+    public enum Responding
+    {
+        /// <summary>공격받을 때마다 묻는다.</summary>
+        Ask,
+        /// <summary>주장이 기질대로 고른다.</summary>
+        Officer,
+        /// <summary>아는 확률로 계산해 가장 유리한 것을 고른다.</summary>
+        Best,
+    }
+
     /// <summary>
     /// 전장 하나. 명령을 받아 실제 상태를 바꾸고 일어난 일을 사건으로 돌려준다.
     /// 밖에서는 ViewFor로 얻은 세력의 시야만 볼 수 있다 (DC-35).
@@ -33,6 +44,7 @@ namespace Sam11.Core
             _playerId = playerId;
         }
 
+        public Responding Responding { get; set; }
         public string ActiveFactionId => _state.ActiveFactionId;
         public int Turn => _state.Turn;
         /// <summary>아직 끝나지 않았으면 null</summary>
@@ -94,8 +106,9 @@ namespace Sam11.Core
             UnitState attacker = _state.Unit(_question.AttackerId), defender = _state.Unit(_question.DefenderId);
             Response? response = choose(attacker, defender);
             if (!Combat.Choices(_state, attacker, defender).Contains(response.Value)) return Take(_playerId, "지금은 고를 수 없는 대응입니다.");
+            Tactic tactic = _question.Tactic;
             _question = null;
-            Fight(attacker, defender, response);
+            Fight(attacker, defender, response, tactic);
             Continue();
             return Take(_playerId, null);
         }
@@ -137,7 +150,7 @@ namespace Sam11.Core
                 FactionView view = ViewFor(unit.FactionId);
                 KnownUnit known = view.Unit(unit.Id);
                 if (known.Own.Duty == Duty.Confused) return;
-                unit.Order = Strategist.ChooseOrder(view, known);
+                unit.Order = Strategist.WantsRest(view, known) ? null : Strategist.ChooseOrder(view, known);
                 if (Strategist.WantsFocus(view, known)) Concentrate(unit);
                 if (unit.Order == null) return;
             }
@@ -190,7 +203,7 @@ namespace Sam11.Core
 
         private string MoveTo(UnitState unit, HexCoord to)
         {
-            string error = BusyError(unit) ?? (unit.MovedFrom.HasValue ? "이번 턴에 이미 이동했습니다." : null);
+            string error = BusyError(unit) ?? (unit.MovedFrom.HasValue ? "이번 턴에 이미 이동했습니다." : unit.Bound ? "발이 묶여 움직이지 못합니다." : null);
             if (error != null) return error;
             HexPath path = Movement.ReachablePath(unit.Coord, to, unit.RemainingMove, _state.Query(unit));
             if (path == null || path.Steps.Count < 2) return "이번 턴에 갈 수 없는 칸입니다.";
@@ -207,7 +220,7 @@ namespace Sam11.Core
             if (error != null) return error;
             switch (action.Kind)
             {
-                case ActionKind.Attack: return Attack(unit, Enemy(unit, action.TargetId));
+                case ActionKind.Attack: return Attack(unit, Enemy(unit, action.TargetId), action.TacticId);
                 case ActionKind.Confuse: return Confuse(unit, Enemy(unit, action.TargetId));
                 case ActionKind.Siege: return Siege(unit, _state.Castle(action.TargetId));
                 case ActionKind.Enter: return Enter(unit, _state.Castle(action.TargetId));
@@ -223,19 +236,31 @@ namespace Sam11.Core
             return target == null || target.FactionId == unit.FactionId ? null : target;
         }
 
-        private string Attack(UnitState attacker, UnitState defender)
+        private string Attack(UnitState attacker, UnitState defender, string tacticId)
         {
             if (defender == null) return "공격할 적 부대가 없습니다.";
             if (!Combat.InRange(attacker, defender.Coord)) return "공격이 닿지 않는 거리입니다.";
 
-            attacker.Acted = true;
+            Tactic tactic = attacker.Profile.Tactics.FirstOrDefault(t => t.Id == tacticId);
+            if (tactic == null && tacticId != null) return "이 부대가 쓸 수 없는 전법입니다.";
+            string tired = tactic == null ? null : Combat.TacticError(attacker, tactic);
+            if (tired != null) return tired;
+
+            attacker.Acted = attacker.Worked = true;
             Clash(attacker, defender);
+            bool mine = defender.FactionId == _playerId && !_leftToOfficers;
             // 맡긴 일이 있는 부대는 주장이 알아서 대응한다. 고를 것이 하나뿐이면 묻지 않는다.
-            bool ask = defender.FactionId == _playerId && defender.Order == null && !_leftToOfficers
-                && Combat.Choices(_state, attacker, defender).Count > 1;
-            if (ask) _question = new Question(attacker.Id, defender.Id);
-            else Fight(attacker, defender, ChooseResponse(attacker, defender));
+            if (mine && Responding == Responding.Ask && defender.Order == null && Combat.Choices(_state, attacker, defender).Count > 1)
+                _question = new Question(attacker.Id, defender.Id, tactic);
+            else Fight(attacker, defender, mine && Responding == Responding.Best
+                ? BestResponse(attacker, defender, tactic) : ChooseResponse(attacker, defender), tactic);
             return null;
+        }
+
+        private Response? BestResponse(UnitState attacker, UnitState defender, Tactic tactic)
+        {
+            FactionView view = ViewFor(defender.FactionId);
+            return view.BestResponse(view.Unit(attacker.Id), view.Unit(defender.Id), tactic);
         }
 
         /// <summary>주장이 기질에 따라 대응을 고른다 (규칙서 RL-210). 혼란이면 null</summary>
@@ -253,12 +278,13 @@ namespace Sam11.Core
             return Response.Hold;
         }
 
-        private void Fight(UnitState attacker, UnitState defender, Response? response)
+        private void Fight(UnitState attacker, UnitState defender, Response? response, Tactic tactic)
         {
-            AttackForecast odds = Combat.Attack(_state, attacker, defender, response);
+            AttackForecast odds = Combat.Attack(_state, attacker, defender, response, tactic);
+            if (tactic != null) ShiftMorale(attacker, -Combat.TacticCost(attacker, tactic));
             var e = new UnitAttacked
             {
-                AttackerId = attacker.Id, DefenderId = defender.Id, Response = response, Hit = _random.Chance(odds.HitChance),
+                AttackerId = attacker.Id, DefenderId = defender.Id, Tactic = tactic, Response = response, Hit = _random.Chance(odds.HitChance),
             };
             bool confused = false;
             if (e.Hit)
@@ -270,13 +296,14 @@ namespace Sam11.Core
                 defender.Troops -= e.Damage;
                 ShiftMorale(defender, -Rules.Round((e.Crit ? rules.CritMoraleLoss : rules.MoraleLoss) * TraitRules.MoraleLoss(defender)));
                 if (defender.Troops > 0) ShiftMorale(defender, MoraleEvent.EndureHit);
+                if (tactic != null) Apply(tactic, odds, attacker, defender, e);
             }
             else if (odds.YieldTo.HasValue)
             {
                 defender.Coord = odds.YieldTo.Value;
                 e.YieldedTo = odds.YieldTo;
             }
-            e.Countered = defender.Troops > 0 && !confused && odds.CounterDamage > 0;
+            e.Countered = defender.Troops > 0 && !confused && odds.CounterDamage > 0 && !(e.Hit && odds.Silenced);
             if (e.Countered && _random.Chance(odds.CounterChance))
             {
                 e.CounterDamage = Math.Min(attacker.Troops, odds.CounterDamage);
@@ -284,7 +311,8 @@ namespace Sam11.Core
             }
             e.AttackerTroops = attacker.Troops;
             e.DefenderTroops = defender.Troops;
-            string result = e.Hit ? $"공격해{(e.Crit ? " 회심으로" : "")} 피해 {e.Damage:N0}." : "공격했으나 빗나갔습니다.";
+            string way = tactic == null ? "" : Korean.Toward(tactic.Name) + " ";
+            string result = way + (e.Hit ? $"공격해{(e.Crit ? " 회심으로" : "")} 피해 {e.Damage:N0}." : "공격했으나 빗나갔습니다.");
             Emit(e, $"{Korean.Subject(attacker.Name)} {Korean.Object(defender.Name)} {result} ({Describe(e)})");
 
             if (defender.Troops <= 0) Rout(defender, attacker);
@@ -292,7 +320,41 @@ namespace Sam11.Core
             if (attacker.Troops <= 0) Rout(attacker, defender);
         }
 
+        /// <summary>맞은 전법의 효과를 낸다 (규칙서 RL-222).</summary>
+        private void Apply(Tactic tactic, AttackForecast odds, UnitState attacker, UnitState defender, UnitAttacked e)
+        {
+            ShiftMorale(attacker, MoraleEvent.TacticHit);
+            if (tactic.Awe > 0)
+            {
+                List<UnitState> near = _state.Units.Where(u => u != defender && u.FactionId == defender.FactionId
+                    && Hex.Distance(u.Coord, defender.Coord) == 1).ToList();
+                foreach (UnitState unit in near) ShiftMorale(unit, -tactic.Awe);
+                e.Awed = near.Select(u => u.Id).ToList();
+            }
+            if (defender.Troops <= 0) return;
+            e.Shock = -ShiftMorale(defender, -odds.Shock);
+            e.Crushed = odds.Crushed;
+            e.Bound = defender.Bound |= odds.Binds;
+            e.Opened = defender.Opened |= odds.Opens;
+            e.PushedTo = odds.PushTo;
+            e.FollowedTo = odds.FollowTo;
+            if (odds.PushTo.HasValue) defender.Coord = odds.PushTo.Value;
+            if (odds.FollowTo.HasValue) attacker.Coord = odds.FollowTo.Value;
+        }
+
         private static string Describe(UnitAttacked e)
+        {
+            var effects = new List<string> { DescribeResponse(e) };
+            if (e.PushedTo.HasValue) effects.Add("한 칸 밀려남");
+            if (e.Crushed) effects.Add("밀릴 곳이 없어 더 다침");
+            if (e.Tactic != null && e.Tactic.Bind && e.Bound) effects.Add("발이 묶임");
+            if (e.Tactic != null && e.Tactic.Open && e.Opened) effects.Add("틈이 생김");
+            if (e.Shock > 0) effects.Add($"기력 −{e.Shock}");
+            if (e.Awed.Count > 0) effects.Add($"옆의 {e.Awed.Count}부대도 겁먹음");
+            return string.Join(", ", effects);
+        }
+
+        private static string DescribeResponse(UnitAttacked e)
         {
             string counter = !e.Countered ? "" : e.CounterDamage > 0 ? $": 반격 {e.CounterDamage:N0}" : ": 반격 빗나감";
             switch (e.Response)
@@ -325,7 +387,7 @@ namespace Sam11.Core
             if (error != null) return error;
 
             ConfuseForecast forecast = Combat.Confuse(_state, caster, target);
-            caster.Acted = true;
+            caster.Acted = caster.Worked = true;
             Clash(caster, target);
             ShiftMorale(caster, -forecast.MoraleCost);
             bool worked = _random.Chance(forecast.Chance);
@@ -353,7 +415,7 @@ namespace Sam11.Core
             if (castle == null || castle.FactionId == unit.FactionId) return "공격할 거점이 없습니다.";
             if (!Combat.InRange(unit, castle)) return "성벽에 닿지 않는 거리입니다.";
             SiegeForecast result = Combat.Siege(_state, unit, castle);
-            unit.Acted = true;
+            unit.Acted = unit.Worked = true;
             var e = new CastleAttacked
             {
                 AttackerId = unit.Id, CastleId = castle.Id,
@@ -460,8 +522,13 @@ namespace Sam11.Core
         {
             string factionId = ActiveFactionId;
             _leftToOfficers = false;
-            foreach (UnitState unit in _state.Units.Where(u => u.FactionId == factionId))
+            List<UnitState> units = _state.Units.Where(u => u.FactionId == factionId).ToList();
+            Rest(units);
+            foreach (UnitState unit in units)
+            {
                 unit.Composure = unit.Composure == Composure.Confused ? Composure.Alert : Composure.Steady;
+                unit.Bound = false;
+            }
 
             _state.Active = (_state.Active + 1) % _state.Scenario.Factions.Count;
             if (_state.Active == 0)
@@ -476,6 +543,15 @@ namespace Sam11.Core
                 }
             }
             BeginTurn();
+        }
+
+        /// <summary>이동도 행동도 하지 않은 부대는 기력이 오른다 (규칙서 RL-220).</summary>
+        private void Rest(List<UnitState> units)
+        {
+            Dictionary<string, int> gains = units.Where(u => u.Resting).ToDictionary(u => u.Id, u => ShiftMorale(u, Combat.RestGain(_state, u)));
+            List<UnitState> rested = units.Where(u => gains.TryGetValue(u.Id, out int gain) && gain > 0).ToList();
+            if (rested.Count > 0)
+                Emit(new UnitsRested { Gains = gains }, "쉬며 기력을 되찾음: " + string.Join(", ", rested.Select(u => $"{u.Commander.Name} +{gains[u.Id]}")));
         }
 
         /// <param name="expected">미리 보여 준 움직임. 달라지면 기록에 알린다 (규칙서 RL-112).</param>
@@ -516,7 +592,7 @@ namespace Sam11.Core
             }
             foreach (UnitState unit in units)
             {
-                unit.Acted = unit.Focused = false;
+                unit.Acted = unit.Worked = unit.Focused = unit.Opened = false;
                 unit.Spirit = Math.Min(unit.Profile.Stats.Charm, unit.Spirit + (int)_state.Rules.Focus.Regen);
                 unit.MovedFrom = null;
                 unit.RemainingMove = unit.Profile.MoveBudget;

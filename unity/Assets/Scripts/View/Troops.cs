@@ -50,13 +50,24 @@ namespace Sam11.View
         private Act _act = Act.Idle, _front = Act.Idle;
         private int _frontRanks;
         private float _push, _yaw;
-        private bool _settled;
+        private bool _settled, _dazed;
 
         public Vector3 Centre { get; private set; }
         public int Count => _men.Count;
         /// <summary>쓰러진 병사까지 모두 사라졌는지</summary>
         public bool Gone => _men.Count == 0 && _fallen.Count == 0;
         public bool Horse => _branch == Branch.Cavalry;
+        /// <summary>혼란에 빠져 병사들이 제각기 두리번거리는지</summary>
+        public bool Dazed
+        {
+            get => _dazed;
+            set
+            {
+                if (_dazed != value) _settled = false;
+                _dazed = value;
+            }
+        }
+
         /// <summary>초당 미터. 기다리지 않도록 실제 걸음보다 빠르다.</summary>
         public float Speed => Horse ? 36 : 24;
 
@@ -208,7 +219,7 @@ namespace Sam11.View
         {
             float now = Time.timeSinceLevelLoad;
             if (_fallen.RemoveAll(f => f.Until < now) > 0) _settled = false;
-            if (_settled) return;
+            if (_settled && !_dazed) return;
             _settled = true;
 
             _bounds = new Bounds(_ground.On(Centre.x, Centre.z), Vector3.zero);
@@ -223,7 +234,8 @@ namespace Sam11.View
                 float beat = act == Act.March ? .25f * man.Start : man.Start;
                 float rate = clip.Rate * (act == Act.March ? Horse ? 1.5f : 2.1f : .88f + .24f * man.Random);
                 Vector3 p = _ground.On(man.At.x, man.At.y);
-                _data[k++] = new Vector4(p.x, p.y, p.z, man.Yaw + man.Turn * (act == Act.Attack ? 1.6f : 1));
+                _data[k++] = new Vector4(p.x, p.y, p.z, man.Yaw + man.Turn * (act == Act.Attack ? 1.6f : 1)
+                    + (_dazed ? Mathf.Sin(now * (1.1f + man.Random) + man.Random * 40) * 1.5f : 0));
                 _data[k++] = new Vector4(man.Size, man.Random, clip.Start, clip.Frames);
                 _data[k++] = new Vector4(beat, rate, .88f + .24f * (man.Random * 7 % 1), man.Random * 13 % 1);
                 _bounds.Encapsulate(p);

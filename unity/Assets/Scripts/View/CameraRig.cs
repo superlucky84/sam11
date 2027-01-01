@@ -63,6 +63,16 @@ namespace Sam11.View
             if (v.z < 0 || v.x < .2f || v.x > .8f || v.y < .28f || v.y > .82f) Look(place);
         }
 
+        /// <summary>그 자리들이 화면의 빈 곳에 모두 보이지 않으면, 가운데가 빈 곳의 가운데에 오게 나란히 옮긴다.</summary>
+        /// <param name="free">가리는 것이 없는 곳 (화면 비율)</param>
+        public void Uncover(Vector3 a, Vector3 b, Rect free)
+        {
+            bool Seen(Vector3 p) => _camera.WorldToViewportPoint(p) is Vector3 v && v.z > 0 && free.Contains(v);
+            if (Seen(a) && Seen(b)) return;
+            Vector3? now = GroundAt(new Vector2(free.center.x * Screen.width, free.center.y * Screen.height));
+            if (now.HasValue) Look(_focus + (a + b) / 2 - now.Value);
+        }
+
         /// <param name="amount">양수면 가까이 간다.</param>
         /// <param name="at">붙잡을 화면 자리. 없으면 화면 가운데를 본다.</param>
         public void Zoom(float amount, Vector2? at = null)

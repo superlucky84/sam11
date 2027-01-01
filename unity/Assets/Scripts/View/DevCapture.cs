@@ -31,6 +31,7 @@ namespace Sam11.View
                 int[] wh = size.Split('x').Select(int.Parse).ToArray();
                 Screen.SetResolution(wh[0], wh[1], FullScreenMode.Windowed);
             }
+            CommandDesk.Remember = Value("-shot") == null;
             if (Value("-shot") != null) DontDestroyOnLoad(new GameObject("DevCapture").AddComponent<DevCapture>().gameObject);
         }
 

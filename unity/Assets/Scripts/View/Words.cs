@@ -10,14 +10,37 @@ namespace Sam11.View
         private static readonly string[] Branches = { "검병", "창병", "극병", "노병", "기병" };
         private static readonly string[] Terrains = { "평지", "숲", "산", "강", "여울", "길", "성", "관문", "구획" };
         private static readonly string[] Responses = { "맞받아치기", "굳게 지키기", "흘려 물러나기" };
-        private static readonly string[] Meanings = { "다 맞더라도 세게 되친다", "덜 다치고 약하게 되친다", "잘 피하지만 맞으면 크게 다친다" };
+        private static readonly string[] Meanings = { "다 맞더라도 세게 되친다", "맞지만 덜 다치고 버틴다", "잘 피하지만 맞으면 크게 다친다" };
+        private static readonly string[] Modes = { "내가 선택", "장수가 알아서", "자동 선택" };
         private static readonly string[] Decades = { "상순", "중순", "하순" };
 
         public static string Of(Branch branch) => Branches[(int)branch];
         public static string Of(Terrain terrain) => Terrains[(int)terrain];
         public static string Of(Response response) => Responses[(int)response];
-        /// <summary>대응의 얻는 것과 약점 (규칙서 RL-211)</summary>
-        public static string About(Response response) => Meanings[(int)response];
+        /// <summary>대응을 고르는 방식 (규칙서 RL-224)</summary>
+        public static string Of(Responding mode) => Modes[(int)mode];
+
+        /// <summary>대응의 얻는 것과 약점 (규칙서 RL-211). 전법에 막히면 그 이유를 적는다.</summary>
+        public static string About(Response response, Tactic tactic) =>
+            response == Response.Yield && tactic?.Chase == true ? "이 전법은 따라잡는다"
+            : response == Response.Hold && tactic?.Pierce == true ? "이 전법은 지켜도 뚫린다" : Meanings[(int)response];
+
+        /// <summary>전법이 맞으면 생기는 일 (규칙서 RL-222)</summary>
+        public static IEnumerable<string> Effects(AttackForecast f)
+        {
+            if (f.Tactic == null) yield break;
+            if (f.PushTo.HasValue) yield return f.FollowTo.HasValue ? "밀려나고 자리를 뺏김" : "한 칸 밀려남";
+            else if (f.Crushed) yield return "밀릴 곳이 없어 더 다침";
+            else if (f.Tactic.Push) yield return "밀려나지 않음";
+            if (f.Binds) yield return "발이 묶임";
+            if (f.Opens) yield return "틈이 생김";
+            if (f.Shock > 0) yield return $"기력 −{f.Shock}";
+            if (f.Tactic.Awe > 0) yield return $"옆 부대 기력 −{f.Tactic.Awe}";
+            if (f.ConfuseChance > 0) yield return $"혼란 {Percent(f.ConfuseChance)}";
+        }
+
+        public static string Cost(Tactic tactic, int cost) =>
+            tactic.MinMorale > tactic.MoraleCost ? $"{tactic.Name} (기력 {tactic.MinMorale}부터, {cost} 씀)" : $"{tactic.Name} (기력 {cost})";
 
         /// <summary>맡긴 일의 이름 (규칙서 RL-116)</summary>
         public static string Of(OrderKind kind) => kind == OrderKind.Destroy ? "계속 추격하기" : kind == OrderKind.Capture ? "성으로 진격하기"
@@ -49,7 +72,7 @@ namespace Sam11.View
                 yield return new[]
                 {
                     f.Response.HasValue ? Of(f.Response.Value) : "대응 못 함", f.Likelihood.HasValue ? Percent(f.Likelihood.Value) : "?",
-                    Percent(f.HitChance), $"{f.Damage:N0}{(f.Kills ? " 무너짐" : "")}", Counter(f),
+                    Percent(f.HitChance), $"{f.Damage:N0}{(f.Kills ? " 무너짐" : f.Guard > 0 ? $" (−{Percent(f.Guard)})" : "")}", Counter(f),
                 };
         }
 
@@ -59,7 +82,11 @@ namespace Sam11.View
         public static IEnumerable<string> Notes(IReadOnlyList<AttackForecast> forecasts)
         {
             AttackForecast any = forecasts[0];
-            yield return $"맞으면 회심 {Percent(any.CritChance)}" + (any.ConfuseChance > 0 ? $",  혼란 {Percent(any.ConfuseChance)}" : "");
+            yield return $"맞으면 회심 {Percent(any.CritChance)}" + (any.Tactic == null && any.ConfuseChance > 0 ? $",  혼란 {Percent(any.ConfuseChance)}" : "");
+            if (any.Tactic != null)
+                foreach (IGrouping<string, AttackForecast> same in forecasts.GroupBy(f => string.Join(", ", Effects(f))))
+                    yield return (same.Count() == forecasts.Count ? "맞으면 " : string.Join("·", same.Select(f => Of(f.Response.Value))) + "면 ") + same.Key;
+            if (forecasts.Any(f => f.Silenced)) yield return "맞아서 밀려나면 반격하지 못합니다.";
             if (any.Likelihood == null) yield return "적장의 기질을 알아내면 가능성이 보입니다.";
         }
 

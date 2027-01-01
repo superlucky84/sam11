@@ -15,6 +15,10 @@ namespace Sam11.Core
         Composure Composure { get; }
         /// <summary>집중하고 있는지 (규칙서 RL-219)</summary>
         bool Focused { get; }
+        /// <summary>발이 묶여 이동하지도 흘려 물러나지도 못하는지 (규칙서 RL-222)</summary>
+        bool Bound { get; }
+        /// <summary>틈이 생겨 더 잘 맞는지 (규칙서 RL-222)</summary>
+        bool Opened { get; }
     }
 
     public interface ICastle
@@ -48,12 +52,14 @@ namespace Sam11.Core
         public OfficerStats Stats { get; }
         public Aptitude Aptitude { get; }
         public IReadOnlyList<Trait> Traits { get; }
+        /// <summary>쓸 수 있는 전법. 병과의 기본 전법이 맨 앞이다 (규칙서 RL-203).</summary>
+        public IReadOnlyList<Tactic> Tactics { get; }
         public MoveProfile Move { get; }
         public int MoveBudget { get; internal set; }
         public bool IgnoreZoc { get; internal set; }
         public int Range => Branch == Branch.Bow ? 2 : 1;
 
-        public UnitProfile(IReadOnlyList<Officer> officers, Branch branch)
+        public UnitProfile(IReadOnlyList<Officer> officers, Branch branch, IReadOnlyList<Tactic> tactics)
         {
             Branch = branch;
             Stats = new OfficerStats
@@ -66,6 +72,8 @@ namespace Sam11.Core
             };
             Aptitude = officers.Max(o => o.Aptitudes[branch]);
             Traits = officers.Select(o => o.Trait).Distinct().ToList();
+            Tactics = tactics.Where(t => t.Branch == branch && (t.OfficerId == null || officers.Any(o => o.Id == t.OfficerId)))
+                .OrderBy(t => t.OfficerId != null).ToList();
             Move = new MoveProfile(branch);
             MoveBudget = Movement.BaseMove(branch);
             foreach (Trait trait in Traits) TraitRules.ApplyMove(trait, this);

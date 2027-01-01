@@ -42,6 +42,37 @@ namespace Sam11.Core
         public JsonValue Params;
     }
 
+    /// <summary>전법 (규칙서 RL-203, RL-221~223). 정해진 효과를 골라 조합한다 (DC-39).</summary>
+    public sealed class Tactic
+    {
+        public string Id;
+        public string Name;
+        public string Summary;
+        public Branch Branch;
+        /// <summary>이 전법을 만드는 장수. 병과의 기본 전법이면 null</summary>
+        public string OfficerId;
+        public int MoraleCost;
+        /// <summary>기력이 이만큼 있어야 쓴다. 쓰는 기력과 같으면 따로 적지 않는다.</summary>
+        public int MinMorale;
+        /// <summary>일반 공격에 견준 피해</summary>
+        public double Power;
+        /// <summary>한 칸 밀어낸다.</summary>
+        public bool Push;
+        /// <summary>밀어낸 자리로 들어간다.</summary>
+        public bool Follow;
+        public bool Bind;
+        public bool Open;
+        /// <summary>흘려 물러나도 맞을 확률이 줄지 않는다.</summary>
+        public bool Chase;
+        /// <summary>굳게 지켜도 피해가 줄지 않고 밀려난다.</summary>
+        public bool Pierce;
+        /// <summary>맞은 부대가 더 잃는 기력</summary>
+        public int Shock;
+        /// <summary>맞은 부대 옆의 적 부대가 잃는 기력</summary>
+        public int Awe;
+        public double Confuse;
+    }
+
     public sealed class OfficerStats
     {
         public int Lead;
@@ -156,6 +187,7 @@ namespace Sam11.Core
     {
         public IReadOnlyList<Disposition> Dispositions { get; private set; }
         public IReadOnlyList<Trait> Traits { get; private set; }
+        public IReadOnlyList<Tactic> Tactics { get; private set; }
         public Rules Rules { get; private set; }
         public Scenario Scenario { get; private set; }
 
@@ -167,6 +199,7 @@ namespace Sam11.Core
             {
                 Dispositions = JsonValue.Parse(readFile("dispositions.json")).Items.Select(ReadDisposition).ToList(),
                 Traits = JsonValue.Parse(readFile("traits.json")).Items.Select(ReadTrait).ToList(),
+                Tactics = JsonValue.Parse(readFile("tactics.json")).Items.Select(ReadTactic).ToList(),
                 Rules = Rules.Read(JsonValue.Parse(readFile("rules.json"))),
             };
             foreach (Disposition nature in data.Dispositions)
@@ -176,8 +209,14 @@ namespace Sam11.Core
             Dictionary<string, Trait> traits = Index(data.Traits, t => t.Id, "특기", errors);
             List<Officer> officers = JsonValue.Parse(readFile("officers.json")).Items
                 .Select(o => ReadOfficer(o, dispositions, traits, errors)).ToList();
-            data.Scenario = ReadScenario(
-                JsonValue.Parse(readFile(scenarioFile)), Index(officers, o => o.Id, "장수", errors), errors);
+            Dictionary<string, Officer> byId = Index(officers, o => o.Id, "장수", errors);
+            Index(data.Tactics, t => t.Id, "전법", errors);
+            foreach (Branch branch in Enum.GetValues(typeof(Branch)))
+                if (data.Tactics.Count(t => t.Branch == branch && t.OfficerId == null) != 1)
+                    errors.Add($"병과 {branch}: 기본 전법은 하나여야 한다");
+            foreach (Tactic tactic in data.Tactics.Where(t => t.OfficerId != null && !byId.ContainsKey(t.OfficerId)))
+                errors.Add($"전법 {tactic.Id}: 모르는 장수 {tactic.OfficerId}");
+            data.Scenario = ReadScenario(JsonValue.Parse(readFile(scenarioFile)), byId, errors);
             if (errors.Count > 0) throw new FormatException("데이터 오류:\n" + string.Join("\n", errors));
             return data;
         }
@@ -212,6 +251,34 @@ namespace Sam11.Core
             Hooks = json["hooks"].Items.Select(h => h.AsString).ToList(),
             Params = json["params"],
         };
+
+        /// <summary>적지 않은 효과는 없는 것이다.</summary>
+        private static Tactic ReadTactic(JsonValue json)
+        {
+            bool Has(string key) => json.Find(key)?.AsBool ?? false;
+            int Amount(string key) => json.Find(key)?.AsInt ?? 0;
+            int cost = json["moraleCost"].AsInt;
+            return new Tactic
+            {
+                Id = json["id"].AsString,
+                Name = json["name"].AsString,
+                Summary = json["summary"].AsString,
+                Branch = ReadEnum<Branch>(json["branch"]),
+                OfficerId = json.Find("officerId")?.AsString,
+                MoraleCost = cost,
+                MinMorale = json.Find("minMorale")?.AsInt ?? cost,
+                Power = json["power"].AsDouble,
+                Push = Has("push"),
+                Follow = Has("follow"),
+                Bind = Has("bind"),
+                Open = Has("open"),
+                Chase = Has("chase"),
+                Pierce = Has("pierce"),
+                Shock = Amount("shock"),
+                Awe = Amount("awe"),
+                Confuse = json.Find("confuse")?.AsDouble ?? 0,
+            };
+        }
 
         private static Officer ReadOfficer(
             JsonValue json, Dictionary<string, Disposition> dispositions, Dictionary<string, Trait> traits,

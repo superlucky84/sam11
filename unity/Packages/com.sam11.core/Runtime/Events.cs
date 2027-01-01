@@ -24,6 +24,8 @@ namespace Sam11.Core
     {
         public string AttackerId { get; internal set; }
         public string DefenderId { get; internal set; }
+        /// <summary>일반 공격이면 null</summary>
+        public Tactic Tactic { get; internal set; }
         /// <summary>혼란에 빠져 대응하지 못했으면 null</summary>
         public Response? Response { get; internal set; }
         public bool Hit { get; internal set; }
@@ -36,6 +38,18 @@ namespace Sam11.Core
         public int CounterDamage { get; internal set; }
         /// <summary>맞은 부대가 흘려 물러난 칸</summary>
         public HexCoord? YieldedTo { get; internal set; }
+        /// <summary>전법에 맞은 부대가 밀려난 칸</summary>
+        public HexCoord? PushedTo { get; internal set; }
+        /// <summary>밀어낸 부대가 들어간 칸</summary>
+        public HexCoord? FollowedTo { get; internal set; }
+        /// <summary>밀릴 곳이 없어 더 다쳤는지</summary>
+        public bool Crushed { get; internal set; }
+        public bool Bound { get; internal set; }
+        public bool Opened { get; internal set; }
+        /// <summary>전법 때문에 더 잃은 기력</summary>
+        public int Shock { get; internal set; }
+        /// <summary>옆에서 겁에 질려 기력이 떨어진 부대</summary>
+        public IReadOnlyList<string> Awed { get; internal set; } = System.Array.Empty<string>();
         public int AttackerTroops { get; internal set; }
         public int DefenderTroops { get; internal set; }
     }
@@ -68,6 +82,12 @@ namespace Sam11.Core
     public sealed class UnitFocused : BattleEvent
     {
         public string UnitId { get; internal set; }
+    }
+
+    /// <summary>움직이지 않은 부대들이 쉬어 기력이 올랐다 (규칙서 RL-220).</summary>
+    public sealed class UnitsRested : BattleEvent
+    {
+        public IReadOnlyDictionary<string, int> Gains { get; internal set; }
     }
 
     /// <summary>부대가 혼란에 빠졌다.</summary>
@@ -111,11 +131,14 @@ namespace Sam11.Core
     {
         public string AttackerId { get; }
         public string DefenderId { get; }
+        /// <summary>일반 공격이면 null</summary>
+        public Tactic Tactic { get; }
 
-        internal Question(string attackerId, string defenderId)
+        internal Question(string attackerId, string defenderId, Tactic tactic)
         {
             AttackerId = attackerId;
             DefenderId = defenderId;
+            Tactic = tactic;
         }
     }
 

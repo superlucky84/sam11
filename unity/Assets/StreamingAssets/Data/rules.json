@@ -20,9 +20,11 @@
   "hit": { "base": 0.88, "perLead": 0.003, "perMorale": 0.001, "counter": -0.05, "min": 0.5, "max": 0.97 },
   "focus": { "cost": 50, "regen": 5, "hit": 0.3, "min": 0.05, "autoFoes": 1 },
   "response": {
-    "counterCounter": 1.05, "holdCounter": 0.35, "holdDamage": 0.68, "yieldHit": 0.5, "yieldDamage": 1.5,
-    "readableIntel": 50, "blurPerIntel": 0.01
+    "counterCounter": 1.2, "holdCounter": 0.2, "holdGuard": 0.25, "holdFocus": 0.2, "holdOpened": 0.2, "holdMax": 0.8, "yieldHit": 0.5, "yieldDamage": 1.25,
+    "counterTacticDamage": 1.1, "readableIntel": 50, "blurPerIntel": 0.01
   },
+  "tactic": { "crushDamage": 1.25, "openHit": 0.2, "autoEffect": 0.05, "autoPrice": 0.005 },
+  "rest": { "morale": 15, "near": 5, "autoBelow": 40 },
   "siege": {
     "scale": 6.2, "minTroops": 200, "statBase": 0.65, "leadWeight": 0.6, "mightWeight": 0.4, "statScale": 140,
     "minDamage": 90, "troopsDamage": 1.45, "minTroopsDamage": 120,

@@ -212,7 +212,7 @@ namespace Sam11.Core.Tests
                     Assert.AreEqual(mine.Troops - hit.Damage, battle.ViewFor("wei").Unit("wei-1").Troops);
                     Assert.IsFalse(battle.Respond(response).Ok, "이미 대응했다");
                 }
-                Assert.AreEqual(2, seen.Count, "맞기도 하고 빗나가기도 한다");
+                Assert.AreEqual(response == Response.Hold ? 1 : 2, seen.Count, "굳게 지키면 늘 맞고, 나머지는 맞기도 하고 빗나가기도 한다");
             }
         }
 
@@ -332,7 +332,7 @@ namespace Sam11.Core.Tests
             foreach (KnownUnit a in view.Units)
             foreach (KnownUnit d in view.Units.Where(u => u.FactionId != a.FactionId))
             {
-                AttackForecast f = Combat.Attack(view, a, d, Response.Hold);
+                AttackForecast f = Combat.Attack(view, a, d, Response.Counter);
                 Assert.IsTrue(f.HitChance >= rules.Min && f.HitChance <= rules.Max, $"{a.Name} {f.HitChance}");
                 int lead = a.Profile.Stats.Lead - d.Profile.Stats.Lead;
                 if (lead != 0) Assert.AreEqual(lead > 0, f.HitChance > rules.Base, $"{a.Name} → {d.Name}");
@@ -347,7 +347,7 @@ namespace Sam11.Core.Tests
             {
                 FactionView view = battle.ViewFor("wei");
                 KnownUnit mine = view.Unit("wei-1"), foe = view.Unit("lu-1");
-                return (Combat.Attack(view, mine, foe, Response.Hold).HitChance, Combat.Attack(view, foe, mine, Response.Hold).HitChance);
+                return (Combat.Attack(view, mine, foe, Response.Counter).HitChance, Combat.Attack(view, foe, mine, Response.Counter).HitChance);
             }
             (double Mine, double Foe) before = Chances();
             battle.Focus("wei-1").Do();
@@ -365,6 +365,211 @@ namespace Sam11.Core.Tests
             battle.EndTurn().Do();
             Assert.IsFalse(battle.ViewFor("wei").Unit("wei-1").Focused, "내 차례가 오면 풀린다");
             Assert.AreEqual(most - (int)(rules.Cost - rules.Regen), battle.ViewFor("wei").Unit("wei-1").Own.Spirit, "차례마다 조금 돌아온다");
+        }
+
+        [Test]
+        public void 굳게_지키면_늘_맞는_대신_피해가_줄고_집중과_특기로_더_줄어든다()
+        {
+            // 조인은 철벽, 하후돈은 불굴, 이전은 둘 다 없다.
+            string[] units = { "wei-1 li_dian sword 6000 9,7", "wei-2 cao_ren sword 6000 9,6", "wei-3 xiahou_dun sword 6000 9,8", "lu-1 gao_shun spear 6000 8,7" };
+            Battle battle = TestBattle.Start(1, units);
+            ResponseRules rules = battle.ViewFor("wei").Rules.Response;
+            AttackForecast Hold(string id)
+            {
+                FactionView view = battle.ViewFor("wei");
+                return Combat.Attack(view, view.Unit("lu-1"), view.Unit(id), Response.Hold);
+            }
+            void Near(double expected, double actual, string why) => Assert.IsTrue(Math.Abs(expected - actual) < 1e-9, $"{why}: {expected} / {actual}");
+            Assert.AreEqual(1.0, Hold("wei-1").HitChance, "반드시 맞는다");
+            Near(rules.HoldGuard, Hold("wei-1").Guard, "기본");
+            Near(rules.HoldGuard + .1, Hold("wei-2").Guard, "철벽");
+            Near(rules.HoldGuard + .15, Hold("wei-3").Guard, "불굴");
+            int before = Hold("wei-1").Damage;
+            battle.Focus("wei-1").Do();
+            Near(rules.HoldGuard + rules.HoldFocus, Hold("wei-1").Guard, "집중");
+            Assert.IsTrue(Hold("wei-1").Damage < before);
+            battle.EndTurn().Do();
+            battle.Focus("lu-1").Do();
+            Near(rules.HoldGuard + rules.HoldFocus, Hold("wei-1").Guard, "치는 쪽의 집중은 영향이 없다");
+        }
+
+        // ── 전법과 쉬기 ─────────────────────────────────────────
+
+        /// <summary>전법이 맞는 시드를 찾아, 정한 대응으로 받았을 때의 전장과 사건을 돌려준다.</summary>
+        private static (Battle Battle, UnitAttacked Event) Land(string tacticId, Response response, params string[] units)
+        {
+            for (uint seed = 1; seed < 60; seed++)
+            {
+                Battle battle = TestBattle.Start(seed, units, player: "lu");
+                Outcome outcome = battle.Act("wei-1", UnitAction.Attack("lu-1", tacticId)).Do();
+                if (outcome.Question != null)
+                {
+                    Assert.AreEqual(tacticId, outcome.Question.Tactic.Id);
+                    outcome = battle.Respond(response).Do();
+                }
+                UnitAttacked hit = Hit(outcome);
+                if (hit.Hit && !hit.Crit) return (battle, hit);
+            }
+            throw new InvalidOperationException("맞는 시드가 없다");
+        }
+
+        [Test]
+        public void 쇄도는_밀어내고_물러나는_적을_따라잡지만_굳게_지키면_막힌다()
+        {
+            (Battle battle, UnitAttacked hit) = Land("cavalry_surge", Response.Counter, Facing);
+            FactionView view = battle.ViewFor("wei");
+            Assert.AreEqual(TestBattle.At(7, 7), view.Unit("lu-1").Coord, "한 칸 밀려난다");
+            Assert.AreEqual(TestBattle.At(7, 7), hit.PushedTo.Value);
+            Assert.IsFalse(hit.Countered, "밀려나 반격이 닿지 않는다");
+            Assert.AreEqual(80 - 15 + 3, view.Unit("wei-1").Morale, "기력을 쓰고, 통하면 조금 오른다");
+
+            (battle, hit) = Land("cavalry_surge", Response.Hold, Facing);
+            Assert.AreEqual(TestBattle.At(8, 7), battle.ViewFor("wei").Unit("lu-1").Coord, "굳게 지키면 밀리지 않는다");
+            Assert.IsTrue(hit.Countered);
+
+            view = TestBattle.Start(1, Facing).ViewFor("wei");
+            KnownUnit mine = view.Unit("wei-1"), foe = view.Unit("lu-1");
+            double Chance(Tactic tactic, Response response) => view.PreviewAttack(mine, foe, tactic).Single(f => f.Response == response).HitChance;
+            Tactic surge = mine.Profile.Tactics[0];
+            Assert.AreEqual(Chance(null, Response.Counter) / 2, Chance(null, Response.Yield));
+            Assert.AreEqual(Chance(surge, Response.Counter), Chance(surge, Response.Yield), "흘려 물러나도 맞을 확률이 줄지 않는다");
+        }
+
+        [Test]
+        public void 밀릴_곳이_없으면_자리에_남아_더_다친다()
+        {
+            string[] blocked = { Facing[0], Facing[1], "lu-2 cao_xing bow 3000 7,7" };
+            (Battle battle, UnitAttacked hit) = Land("cavalry_surge", Response.Counter, blocked);
+            Assert.IsTrue(hit.Crushed);
+            Assert.AreEqual(TestBattle.At(8, 7), battle.ViewFor("wei").Unit("lu-1").Coord);
+            Assert.IsTrue(hit.Damage > Land("cavalry_surge", Response.Counter, Facing).Event.Damage);
+        }
+
+        [Test]
+        public void 밀어붙이기는_밀어낸_자리를_차지한다()
+        {
+            (Battle battle, UnitAttacked hit) = Land("spear_shove", Response.Counter, "wei-1 yue_jin spear 6000 9,7", "lu-1 gao_shun spear 6000 8,7");
+            Assert.AreEqual(TestBattle.At(8, 7), battle.ViewFor("wei").Unit("wei-1").Coord);
+            Assert.AreEqual(TestBattle.At(7, 7), battle.ViewFor("wei").Unit("lu-1").Coord);
+            Assert.IsTrue(hit.Countered, "다시 붙었으니 반격이 닿는다");
+        }
+
+        [Test]
+        public void 발이_묶이면_다음_차례에_이동하지_못하고_물러나지도_못한다()
+        {
+            (Battle battle, _) = Land("halberd_snare", Response.Hold, "wei-1 cao_ren halberd 6000 9,7", "lu-1 gao_shun spear 6000 8,7");
+            FactionView view = battle.ViewFor("lu");
+            Assert.IsTrue(view.Unit("lu-1").Bound);
+            Assert.IsFalse(Combat.Choices(view, view.Unit("wei-1"), view.Unit("lu-1")).Contains(Response.Yield));
+            battle.EndTurn().Do();
+            view = battle.ViewFor("lu");
+            Assert.IsFalse(view.Unit("lu-1").Own.CanMove);
+            Assert.AreEqual(0, view.Reachable(view.Unit("lu-1")).Count());
+            StringAssert.Contains("묶여", battle.Move("lu-1", TestBattle.At(7, 7)).Error);
+            battle.EndTurn().Do();
+            Assert.IsFalse(battle.ViewFor("lu").Unit("lu-1").Bound, "자기 차례가 끝나면 풀린다");
+        }
+
+        [Test]
+        public void 틈을_벌리면_굳게_지켜도_덜_다치지_않고_뒤따르는_아군이_잘_맞힌다()
+        {
+            string[] units = { "wei-1 xu_chu sword 6000 9,7", "lu-1 gao_shun spear 6000 8,7", "wei-2 xiahou_dun cavalry 6000 8,8" };
+            FactionView before = TestBattle.Start(1, units).ViewFor("wei");
+            double Chance(FactionView v) => Combat.Attack(v, v.Unit("wei-2"), v.Unit("lu-1"), Response.Counter).HitChance;
+            double Guard(FactionView v) => Combat.Attack(v, v.Unit("wei-2"), v.Unit("lu-1"), Response.Hold).Guard;
+            (Battle battle, UnitAttacked hit) = Land("sword_opening", Response.Hold, units);
+            Assert.IsTrue(hit.Damage > Combat.Attack(before, before.Unit("wei-1"), before.Unit("lu-1"), Response.Hold).Damage * 1.3);
+            Assert.IsTrue(Chance(battle.ViewFor("wei")) > Math.Min(.99, Chance(before) + .1));
+            Assert.IsTrue(Guard(battle.ViewFor("wei")) < Guard(before), "틈이 있으면 굳게 지켜도 덜 줄어든다");
+            battle.EndTurn().Do();
+            Assert.IsFalse(battle.ViewFor("wei").Unit("lu-1").Opened, "맞은 부대의 차례가 오면 사라진다");
+        }
+
+        [Test]
+        public void 기세를_꺾으면_기력이_크게_떨어진다()
+        {
+            (Battle battle, UnitAttacked hit) = Land("bow_dread", Response.Hold, "wei-1 xiahou_yuan bow 6000 10,7", "lu-1 gao_shun spear 6000 8,7");
+            Assert.AreEqual(15, hit.Shock);
+            Assert.AreEqual(80 - 5 + 4 - 15, battle.ViewFor("wei").Unit("lu-1").Morale, "맞은 손실, 견수의 버팀, 전법의 효과");
+            Assert.IsFalse(hit.Countered, "두 칸 밖이라 반격하지 못한다");
+        }
+
+        [Test]
+        public void 장수_전법은_그_장수가_있고_기력이_높아야_쓴다()
+        {
+            string[] units = { "wei-1 cao_ren halberd 6000 8,7", "wei-2 xu_chu sword 3000 7,7", "lu-1 lu_bu cavalry 6000 9,7", "lu-2 cao_xing cavalry 6000 12,7" };
+            Battle battle = TestBattle.Start(1, units);
+            battle.EndTurn().Do();
+            FactionView view = battle.ViewFor("lu");
+            Assert.AreEqual("cavalry_surge lu_bu_peerless", string.Join(" ", view.Unit("lu-1").Profile.Tactics.Select(t => t.Id)));
+            Assert.AreEqual("cavalry_surge", string.Join(" ", view.Unit("lu-2").Profile.Tactics.Select(t => t.Id)));
+            StringAssert.Contains("기력이 90", battle.Act("lu-1", UnitAction.Attack("wei-1", "lu_bu_peerless")).Error);
+            Assert.IsFalse(battle.Act("lu-2", UnitAction.Attack("wei-1", "lu_bu_peerless")).Ok);
+            Assert.AreEqual(80, battle.ViewFor("lu").Unit("lu-1").Morale, "못 쓰면 기력도 그대로다");
+            for (int i = 0; i < 4; i++) battle.EndTurn().Do();
+            Assert.AreEqual(90, battle.ViewFor("lu").Unit("lu-1").Morale, "붙어서 두 번 쉬었다");
+            UnitAttacked hit = Hit(battle.Act("lu-1", UnitAction.Attack("wei-1", "lu_bu_peerless")).Do());
+            if (hit.Hit) Assert.AreEqual("wei-2", hit.Awed.Single());
+            Assert.AreEqual(hit.Hit ? 53 : 50, battle.ViewFor("lu").Unit("lu-1").Morale, "40을 쓴다");
+        }
+
+        [Test]
+        public void 전법의_미리보기는_실제_피해와_같다()
+        {
+            foreach (Response response in new[] { Response.Counter, Response.Hold, Response.Yield })
+            {
+                FactionView before = TestBattle.Start(1, Facing).ViewFor("lu");
+                KnownUnit foe = before.Unit("wei-1"), mine = before.Unit("lu-1");
+                AttackForecast f = before.PreviewAttack(foe, mine, foe.Profile.Tactics[0]).Single(x => x.Response == response);
+                UnitAttacked hit = Land("cavalry_surge", response, Facing).Event;
+                Assert.AreEqual(f.Damage, hit.Damage, response.ToString());
+                Assert.AreEqual(f.PushTo, hit.PushedTo, response.ToString());
+                if (hit.CounterDamage > 0) Assert.AreEqual(f.CounterDamage, hit.CounterDamage, response.ToString());
+            }
+        }
+
+        [Test]
+        public void 움직이지_않으면_쉬어_기력이_오르고_이동하면_오르지_않는다()
+        {
+            int Morale(string[] units, Action<Battle> command)
+            {
+                Battle battle = TestBattle.Start(1, units);
+                command(battle);
+                battle.EndTurn().Do();
+                return battle.ViewFor("wei").Unit("wei-1").Morale;
+            }
+            Assert.AreEqual(95, Morale(Apart, b => { }), "명령하지 않아도 쉰다");
+            Assert.AreEqual(95, Morale(Apart, b => b.Act("wei-1", UnitAction.Wait).Do()), "대기해도 쉰다");
+            Assert.AreEqual(95, Morale(Apart, b => b.Focus("wei-1").Do()), "집중은 행동이 아니다");
+            Assert.AreEqual(85, Morale(Facing, b => { }), "적과 붙어 있으면 조금만 오른다");
+            Assert.AreEqual(80, Morale(Apart, b => b.Move("wei-1", TestBattle.At(11, 7)).Do()), "이동만 해도 쉬지 못한다");
+        }
+
+        [Test]
+        public void 대응을_고르는_방식에_따라_묻거나_알아서_고른다()
+        {
+            string[] units = { "wei-1 xiahou_dun cavalry 6000 9,7", "lu-1 lu_bu cavalry 7000 8,7" };
+            (Outcome, FactionView) Strike(uint seed, Responding way)
+            {
+                Battle battle = TestBattle.Start(seed, units, player: "wei");
+                battle.EndTurn().Do();
+                battle.Responding = way;
+                FactionView view = battle.ViewFor("wei");
+                return (battle.Act("lu-1", UnitAction.Attack("wei-1")).Do(), view);
+            }
+            Assert.IsTrue(Strike(1, Responding.Ask).Item1.Question != null);
+            var byOfficer = new HashSet<Response>();
+            for (uint seed = 1; seed <= 40; seed++)
+            {
+                (Outcome outcome, _) = Strike(seed, Responding.Officer);
+                Assert.IsNull(outcome.Question);
+                byOfficer.Add(Hit(outcome).Response.Value);
+                FactionView view;
+                (outcome, view) = Strike(seed, Responding.Best);
+                Assert.IsNull(outcome.Question);
+                Assert.AreEqual(view.BestResponse(view.Unit("lu-1"), view.Unit("wei-1"), null), Hit(outcome).Response, "늘 계산한 대로 고른다");
+            }
+            Assert.IsTrue(byOfficer.Count > 1, "장수는 가끔 다르게 대응한다");
         }
 
         [Test]
@@ -432,7 +637,8 @@ namespace Sam11.Core.Tests
         {
             AutoStep step = Judge(Order.Capture("castle"),
                 "wei-1 xiahou_dun cavalry 6000 12,3", "lu-1 gao_shun spear 3000 12,7", "lu-2 zang_ba spear 9000 15,0");
-            Assert.AreEqual(UnitAction.Attack("lu-1"), step.Action);
+            Assert.AreEqual(ActionKind.Attack, step.Action.Kind);
+            Assert.AreEqual("lu-1", step.Action.TargetId);
             StringAssert.Contains("쫓으려", step.Reason);
         }
 
@@ -441,7 +647,8 @@ namespace Sam11.Core.Tests
         {
             AutoStep step = Judge(Order.Capture("castle"), "wei-1 cao_ren halberd 6000 9,7", "lu-1 gao_shun spear 9000 10,7");
             Assert.IsNull(step.MoveTo);
-            Assert.AreEqual(UnitAction.Attack("lu-1"), step.Action);
+            Assert.AreEqual(ActionKind.Attack, step.Action.Kind);
+            Assert.AreEqual("lu-1", step.Action.TargetId);
             StringAssert.Contains("자리를 지키며", step.Reason);
         }
 

@@ -164,18 +164,16 @@ namespace Sam11.Core
                     : Step($"{_castle.Name}의 성벽을 공격하려 합니다", from, UnitAction.Siege(_castle.Id));
             }
 
-            /// <summary>적을 친다. 기책은 통할 만하면 먼저 혼란에 빠뜨린다.</summary>
+            /// <summary>적을 친다. 기책은 통할 만하면 먼저 혼란에 빠뜨리고, 나머지는 값을 견줘 전법을 섞어 쓴다.</summary>
             private AutoStep Fight(KnownUnit enemy, HexCoord? from, string reason)
             {
-                if (_nature.Trick)
-                {
-                    FactionView view = from.HasValue ? _view.WithUnitAt(_unit.Id, from.Value) : _view;
-                    KnownUnit self = view.Unit(_unit.Id);
-                    if (Combat.ConfuseError(view, self, enemy) == null
-                        && view.PreviewConfuse(self, enemy).Chance >= view.Rules.Confuse.AutoMin)
-                        return Step($"{Korean.Object(enemy.Name)} 계략으로 흔들려 합니다", from, UnitAction.Confuse(enemy.Id));
-                }
-                return Step(reason, from, UnitAction.Attack(enemy.Id));
+                FactionView view = from.HasValue ? _view.WithUnitAt(_unit.Id, from.Value) : _view;
+                KnownUnit self = view.Unit(_unit.Id);
+                if (_nature.Trick && Combat.ConfuseError(view, self, enemy) == null
+                    && view.PreviewConfuse(self, enemy).Chance >= view.Rules.Confuse.AutoMin)
+                    return Step($"{Korean.Object(enemy.Name)} 계략으로 흔들려 합니다", from, UnitAction.Confuse(enemy.Id));
+                Tactic tactic = view.ChooseTactic(self, enemy);
+                return Step(tactic == null ? reason : $"{reason} ({tactic.Name})", from, UnitAction.Attack(enemy.Id, tactic?.Id));
             }
 
             private AutoStep March()
@@ -190,7 +188,7 @@ namespace Sam11.Core
                         .OrderBy(e => Gap(e.Coord)).ThenBy(e => e.Troops).FirstOrDefault();
                     if (inWay != null) return Fight(inWay, to, $"길을 막는 {inWay.Name}와 싸우려 합니다");
                 }
-                return Step(to.HasValue ? GoalReason() : "길이 막혀 제자리에 있으려 합니다", to);
+                return Step(to.HasValue ? GoalReason() : _unit.Bound ? "발이 묶여 제자리에 있으려 합니다" : "길이 막혀 제자리에 있으려 합니다", to);
             }
 
             private string GoalReason()

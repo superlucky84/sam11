@@ -49,6 +49,8 @@ namespace Sam11.Core
         public Duty Duty { get; }
         /// <summary>이번 턴에 아직 움직일 수 있는지</summary>
         public bool CanMove { get; }
+        /// <summary>이대로 차례를 마치면 쉬는 것인지 (규칙서 RL-220)</summary>
+        public bool Resting { get; }
 
         internal OwnUnit(UnitState unit)
         {
@@ -61,7 +63,8 @@ namespace Sam11.Core
             Duty = Acted || Moved ? Duty.Commanded
                 : unit.Composure == Composure.Confused ? Duty.Confused
                 : Order != null ? Duty.Auto : Duty.Idle;
-            CanMove = !Moved && !Acted && unit.Composure != Composure.Confused;
+            CanMove = !Moved && !Acted && !unit.Bound && unit.Composure != Composure.Confused;
+            Resting = unit.Resting;
         }
     }
 
@@ -77,6 +80,8 @@ namespace Sam11.Core
         public int Morale { get; }
         public Composure Composure { get; }
         public bool Focused { get; }
+        public bool Bound { get; }
+        public bool Opened { get; }
         /// <summary>적 부대면 null</summary>
         public OwnUnit Own { get; }
 
@@ -96,6 +101,8 @@ namespace Sam11.Core
             Morale = unit.Morale;
             Composure = unit.Composure;
             Focused = unit.Focused;
+            Bound = unit.Bound;
+            Opened = unit.Opened;
             Own = own ? new OwnUnit(unit) : null;
         }
 
@@ -110,6 +117,8 @@ namespace Sam11.Core
             Morale = unit.Morale;
             Composure = unit.Composure;
             Focused = unit.Focused;
+            Bound = unit.Bound;
+            Opened = unit.Opened;
             Own = unit.Own;
             Coord = coord;
         }
@@ -198,18 +207,19 @@ namespace Sam11.Core
 
         /// <summary>이번 턴에 더 갈 수 있는 칸 (제자리는 빼고)</summary>
         public IEnumerable<ReachableHex> Reachable(KnownUnit unit) =>
-            Movement.Reachable(unit.Coord, unit.Own?.RemainingMove ?? unit.Profile.MoveBudget, this.Query(unit)).Values
+            Movement.Reachable(unit.Coord, unit.Bound ? 0 : unit.Own?.RemainingMove ?? unit.Profile.MoveBudget, this.Query(unit)).Values
                 .Where(r => r.CanEndHere && r.Coord != unit.Coord);
 
         /// <summary>
         /// 이번 턴에 그 적을 칠 수 있는 자리 (규칙서 RL-115). 지금 닿으면 제자리, 닿을 수 없으면 null이다.
         /// 평균으로 주는 피해에서 받는 반격을 뺀 값이 큰 곳, 다른 적과 덜 맞닿는 곳, 가까운 곳 순으로 고른다.
         /// </summary>
-        public HexCoord? SpotAgainst(KnownUnit unit, KnownUnit enemy) => Combat.InRange(unit, enemy.Coord) ? unit.Coord
+        /// <param name="tactic">일반 공격이면 null</param>
+        public HexCoord? SpotAgainst(KnownUnit unit, KnownUnit enemy, Tactic tactic = null) => Combat.InRange(unit, enemy.Coord) ? unit.Coord
             : Spots(unit, c => Hex.Distance(c, enemy.Coord) <= unit.Profile.Range, c =>
             {
                 FactionView view = WithUnitAt(unit.Id, c);
-                return Combat.Average(view.PreviewAttack(view.Unit(unit.Id), enemy), f => f.ExpectedDamage - f.ExpectedCounter);
+                return Combat.Average(view.PreviewAttack(view.Unit(unit.Id), enemy, tactic), f => f.ExpectedDamage - f.ExpectedCounter);
             });
 
         /// <summary>이번 턴에 그 거점을 칠 수 있는 자리 (규칙서 RL-115)</summary>
@@ -228,7 +238,8 @@ namespace Sam11.Core
         /// 상대가 할 수 있는 대응마다 하나씩, 혼란이면 하나의 결과를 보여 준다 (규칙서 RL-213).
         /// 맞는 쪽이 내 부대면 내가 고를 대응의 결과가 된다.
         /// </summary>
-        public IReadOnlyList<AttackForecast> PreviewAttack(KnownUnit attacker, KnownUnit defender)
+        /// <param name="tactic">일반 공격이면 null</param>
+        public IReadOnlyList<AttackForecast> PreviewAttack(KnownUnit attacker, KnownUnit defender, Tactic tactic = null)
         {
             IReadOnlyList<Response> choices = Combat.Choices(this, attacker, defender);
             KnownOfficer leader = defender.Commander;
@@ -236,11 +247,29 @@ namespace Sam11.Core
                 : Combat.Likelihood(this, attacker, defender, leader.Disposition, leader.Stats.Intel);
             return choices.Cast<Response?>().DefaultIfEmpty(null).Select(r =>
             {
-                AttackForecast forecast = Combat.Attack(this, attacker, defender, r);
+                AttackForecast forecast = Combat.Attack(this, attacker, defender, r, tactic);
                 forecast.Likelihood = r.HasValue ? odds?[r.Value] : 1;
                 return forecast;
             }).ToList();
         }
+
+        /// <summary>그 결과가 공격자에게 얼마나 좋은지 어림한다. 부대 하나의 병력 전체를 1로 본다.</summary>
+        private double Gain(KnownUnit attacker, KnownUnit defender, AttackForecast f) =>
+            Math.Min(1, f.ExpectedDamage / defender.Troops) + (f.Kills ? f.HitChance * .5 : 0)
+            - Math.Min(1, f.ExpectedCounter / attacker.Troops) - (f.CounterDamage >= attacker.Troops ? f.CounterChance * .5 : 0)
+            + f.HitChance * f.Effects * Rules.Tactic.AutoEffect;
+
+        /// <summary>맡긴 부대와 AI가 그 적에게 쓸 전법. 기력을 아끼는 편이 나으면 null이고, 그러면 일반 공격을 한다 (규칙서 RL-221).</summary>
+        internal Tactic ChooseTactic(KnownUnit unit, KnownUnit enemy)
+        {
+            double Value(Tactic tactic) => Combat.Average(PreviewAttack(unit, enemy, tactic), f => Gain(unit, enemy, f))
+                - (tactic == null ? 0 : Combat.TacticCost(unit, tactic) * Rules.Tactic.AutoPrice);
+            return unit.Profile.Tactics.Where(t => Combat.TacticError(unit, t) == null).Prepend(null).OrderByDescending(Value).First();
+        }
+
+        /// <summary>지금 아는 것으로 볼 때 맞는 쪽에 가장 유리한 대응 (규칙서 RL-224). 대응하지 못하면 null</summary>
+        public Response? BestResponse(KnownUnit attacker, KnownUnit defender, Tactic tactic) =>
+            PreviewAttack(attacker, defender, tactic).OrderBy(f => Gain(attacker, defender, f)).First().Response;
 
         public ConfuseForecast PreviewConfuse(KnownUnit caster, KnownUnit target) => Combat.Confuse(this, caster, target);
 

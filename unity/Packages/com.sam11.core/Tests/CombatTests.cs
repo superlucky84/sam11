@@ -18,6 +18,8 @@ namespace Sam11.Core.Tests
             public UnitProfile Profile { get; set; }
             public Composure Composure => Composure.Steady;
             public bool Focused => false;
+            public bool Bound => false;
+            public bool Opened => false;
         }
 
         private sealed class Wall : ICastle
@@ -47,7 +49,7 @@ namespace Sam11.Core.Tests
             Dictionary<string, Officer> officers = data.Scenario.Officers.ToDictionary(o => o.Id);
             // 대응의 배율은 웹판의 값으로 되돌려 공식만 견준다. 흘려 물러나기는 규칙이 바뀌어 배율 없이 견준다 (규칙서 RL-211).
             ResponseRules rules = data.Rules.Response;
-            (rules.CounterCounter, rules.HoldCounter, rules.HoldDamage, rules.YieldDamage) = (.8, .3, .65, 1);
+            (rules.CounterCounter, rules.HoldCounter, rules.HoldGuard, rules.YieldDamage) = (.8, .3, .35, 1);
             int index = 0;
             foreach (JsonValue c in TestFiles.ReadGolden("web-v0.5-combat.json")["cases"].Items)
             {
@@ -63,7 +65,7 @@ namespace Sam11.Core.Tests
                     {
                         Id = id, FactionId = faction, Coord = at, Troops = json["troops"].AsInt,
                         MaxTroops = json["maxTroops"].AsInt, Morale = json["morale"].AsInt,
-                        Profile = new UnitProfile(json["officers"].Items.Select(o => officers[o.AsString]).ToList(), branch),
+                        Profile = new UnitProfile(json["officers"].Items.Select(o => officers[o.AsString]).ToList(), branch, data.Tactics),
                     };
                 }
 
@@ -79,10 +81,15 @@ namespace Sam11.Core.Tests
                     AttackForecast actual = Combat.Attack(field, a, d, responses[i]);
                     string at = $"{label}, 대응 {responses[i]}";
                     JsonValue damage = responses[i] == Response.Yield ? results[3] : expected;
-                    Assert.AreEqual(damage["damage"].AsInt, actual.Damage, at);
-                    Assert.AreEqual(damage["critDamage"].AsInt, actual.CritDamage, at);
+                    // 불굴과 철벽이 굳게 지키기를 돕는 것은 새 규칙이다 (규칙서 RL-225).
+                    bool sturdier = responses[i] == Response.Hold && TraitRules.HoldGuard(d.Profile) > 0;
+                    if (!sturdier)
+                    {
+                        Assert.AreEqual(damage["damage"].AsInt, actual.Damage, at);
+                        Assert.AreEqual(damage["critDamage"].AsInt, actual.CritDamage, at);
+                    }
                     Assert.IsTrue(Math.Abs(expected["crit"].AsDouble - actual.CritChance) < 1e-9, at + ": 회심 확률");
-                    if (!actual.Kills) Assert.AreEqual(expected["counter"].AsInt, actual.CounterDamage, at);
+                    if (!actual.Kills && !sturdier) Assert.AreEqual(expected["counter"].AsInt, actual.CounterDamage, at);
                     JsonValue to = expected["yieldTo"];
                     HexCoord? cell = null;
                     if (!to.IsNull)
