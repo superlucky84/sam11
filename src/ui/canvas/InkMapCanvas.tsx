@@ -1,8 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
+  axialToOffset,
   axialToPixel,
   BRANCH_LABELS,
   FACILITY_LABELS,
+  getCityDevelopmentTier,
   getTile,
   getTraitDefinition,
   getUnitDerivedStats,
@@ -24,9 +26,14 @@ import {
   type TerrainType,
   type UnitBranch,
 } from '../../core';
-import type { ActionMode } from '../store';
+import type { ActionMode, VisualBatch } from '../store';
+import { Portrait } from '../components/Portrait';
 
-const HEX_SIZE = 30;
+const HEX_SIZE = 32;
+const Y_TILT = 0.78; // 2.5D oblique foreshortening
+const MIN_ZOOM = 0.42;
+const MAX_ZOOM = 2.4;
+const LOD_TROOPS_ZOOM = 1.1; // Zoom threshold where individual soldier formations appear
 
 const TERRAIN_LABELS: Record<TerrainType, string> = {
   plain: '평지',
@@ -41,15 +48,27 @@ const TERRAIN_LABELS: Record<TerrainType, string> = {
 };
 
 const TERRAIN_COLORS: Record<TerrainType, string> = {
-  plain: '#e8e0cc',
-  plot: '#e1d4b7',
-  road: '#d5c199',
-  forest: '#9eb28f',
-  mountain: '#8a847a',
-  river: '#5a889e',
-  ford: '#9ab7bc',
-  city: '#d7c6a5',
-  gate: '#b7a68d',
+  plain: '#e7dfcb',
+  plot: '#e0d3b6',
+  road: '#d4bf96',
+  forest: '#97ae87',
+  mountain: '#8d867a',
+  river: '#55849c',
+  ford: '#95b4ba',
+  city: '#d4c3a1',
+  gate: '#b09f84',
+};
+
+const TERRAIN_ELEVATION: Record<TerrainType, number> = {
+  river: -4,
+  ford: -1.5,
+  plain: 0,
+  road: 0,
+  plot: 0,
+  forest: 4,
+  gate: 9,
+  city: 7,
+  mountain: 16,
 };
 
 const BRANCH_HANJA: Record<UnitBranch, string> = {
@@ -68,62 +87,146 @@ const FACILITY_HANJA: Record<FacilityType, string> = {
   stable: '廐',
 };
 
-function drawHexPath(ctx: CanvasRenderingContext2D, cx: number, cy: number, radius: number): void {
-  ctx.beginPath();
+function hexToWorld(coord: HexCoord): { x: number; y: number } {
+  const p = axialToPixel(coord, HEX_SIZE);
+  return { x: p.x, y: p.y * Y_TILT };
+}
+
+function worldToHex(wx: number, wy: number): HexCoord {
+  return pixelToAxial(wx, wy / Y_TILT, HEX_SIZE);
+}
+
+function getHexVertices(cx: number, cy: number, radius: number): Array<{ x: number; y: number }> {
+  const pts: Array<{ x: number; y: number }> = [];
   for (let i = 0; i < 6; i += 1) {
     const angle = (Math.PI / 180) * (60 * i - 30);
-    const x = cx + radius * Math.cos(angle);
-    const y = cy + radius * Math.sin(angle);
-    if (i === 0) ctx.moveTo(x, y);
-    else ctx.lineTo(x, y);
+    pts.push({
+      x: cx + radius * Math.cos(angle),
+      y: cy + radius * Math.sin(angle) * Y_TILT,
+    });
   }
+  return pts;
+}
+
+function drawTiltedHexPath(
+  ctx: CanvasRenderingContext2D,
+  cx: number,
+  cy: number,
+  radius: number,
+): void {
+  const pts = getHexVertices(cx, cy, radius);
+  ctx.beginPath();
+  pts.forEach((p, idx) => {
+    if (idx === 0) ctx.moveTo(p.x, p.y);
+    else ctx.lineTo(p.x, p.y);
+  });
   ctx.closePath();
 }
 
-function drawInkMountain(ctx: CanvasRenderingContext2D, cx: number, cy: number, r: number): void {
+/**
+ * Draws extruded 2.5D south-facing cliff/terrace walls beneath an elevated hex.
+ */
+function drawExtrudedCliff(
+  ctx: CanvasRenderingContext2D,
+  cx: number,
+  cy: number,
+  radius: number,
+  elev: number,
+  leftColor: string,
+  rightColor: string,
+): void {
+  const topPts = getHexVertices(cx, cy - elev, radius);
+  const botPts = getHexVertices(cx, cy, radius);
+  // Front-facing edges for pointy-top hex: (0->1) SE, (1->2) S, (2->3) SW
+  const faces: Array<[number, number, string]> = [
+    [0, 1, rightColor],
+    [1, 2, leftColor],
+    [2, 3, leftColor],
+  ];
+  for (const [a, b, fill] of faces) {
+    const ta = topPts[a]!;
+    const tb = topPts[b]!;
+    const ba = botPts[a]!;
+    const bb = botPts[b]!;
+    ctx.beginPath();
+    ctx.moveTo(ta.x, ta.y);
+    ctx.lineTo(tb.x, tb.y);
+    ctx.lineTo(bb.x, bb.y);
+    ctx.lineTo(ba.x, ba.y);
+    ctx.closePath();
+    ctx.fillStyle = fill;
+    ctx.fill();
+  }
+}
+
+function drawInkMountain25D(ctx: CanvasRenderingContext2D, cx: number, cy: number, r: number): void {
   ctx.save();
-  ctx.fillStyle = '#656058';
+  // Tall sumi-e twin mountain peaks rising above the plateau
+  ctx.fillStyle = '#6c665c';
   ctx.beginPath();
-  ctx.moveTo(cx - r * 0.65, cy + r * 0.35);
-  ctx.lineTo(cx - r * 0.15, cy - r * 0.45);
-  ctx.lineTo(cx + r * 0.25, cy + r * 0.35);
+  ctx.moveTo(cx - r * 0.72, cy + r * 0.15);
+  ctx.lineTo(cx - r * 0.18, cy - r * 0.95);
+  ctx.lineTo(cx + r * 0.34, cy + r * 0.18);
   ctx.closePath();
   ctx.fill();
 
-  ctx.fillStyle = '#4f4a43';
+  ctx.fillStyle = '#504a42';
   ctx.beginPath();
-  ctx.moveTo(cx - r * 0.1, cy + r * 0.4);
-  ctx.lineTo(cx + r * 0.3, cy - r * 0.32);
-  ctx.lineTo(cx + r * 0.7, cy + r * 0.4);
+  ctx.moveTo(cx - r * 0.1, cy + r * 0.22);
+  ctx.lineTo(cx + r * 0.3, cy - r * 0.74);
+  ctx.lineTo(cx + r * 0.76, cy + r * 0.22);
   ctx.closePath();
   ctx.fill();
 
-  ctx.strokeStyle = 'rgba(30, 26, 22, 0.55)';
+  // Snow/mist ink highlights on ridge crest
+  ctx.strokeStyle = 'rgba(248, 242, 228, 0.52)';
+  ctx.lineWidth = 1.4;
+  ctx.beginPath();
+  ctx.moveTo(cx - r * 0.18, cy - r * 0.95);
+  ctx.lineTo(cx - r * 0.42, cy - r * 0.4);
+  ctx.moveTo(cx + r * 0.3, cy - r * 0.74);
+  ctx.lineTo(cx + r * 0.12, cy - r * 0.35);
+  ctx.stroke();
+
+  ctx.strokeStyle = 'rgba(28, 24, 20, 0.6)';
   ctx.lineWidth = 1.2;
   ctx.beginPath();
-  ctx.moveTo(cx - r * 0.15, cy - r * 0.45);
-  ctx.lineTo(cx - r * 0.55, cy + r * 0.3);
-  ctx.moveTo(cx + r * 0.3, cy - r * 0.32);
-  ctx.lineTo(cx + r * 0.62, cy + r * 0.36);
+  ctx.moveTo(cx - r * 0.18, cy - r * 0.95);
+  ctx.lineTo(cx + r * 0.18, cy - r * 0.15);
+  ctx.moveTo(cx + r * 0.3, cy - r * 0.74);
+  ctx.lineTo(cx + r * 0.66, cy + r * 0.16);
   ctx.stroke();
   ctx.restore();
 }
 
-function drawInkForest(ctx: CanvasRenderingContext2D, cx: number, cy: number, r: number): void {
+function drawInkForest25D(ctx: CanvasRenderingContext2D, cx: number, cy: number, r: number): void {
   ctx.save();
   const trees = [
-    [-0.3, -0.1, 0.28],
-    [0.24, -0.15, 0.26],
-    [0.0, 0.2, 0.3],
+    [-0.32, -0.14, 0.32],
+    [0.24, -0.18, 0.3],
+    [0.0, 0.12, 0.36],
   ] as const;
   for (const [ox, oy, sz] of trees) {
     const tx = cx + ox * r;
     const ty = cy + oy * r;
-    ctx.fillStyle = 'rgba(42, 74, 46, 0.52)';
+    // Soft ground shadow
+    ctx.fillStyle = 'rgba(30, 42, 28, 0.2)';
     ctx.beginPath();
-    ctx.moveTo(tx, ty - sz * r);
-    ctx.lineTo(tx - sz * 0.75 * r, ty + sz * 0.6 * r);
-    ctx.lineTo(tx + sz * 0.75 * r, ty + sz * 0.6 * r);
+    ctx.ellipse(tx + 3, ty + sz * 0.45 * r, sz * 0.55 * r, sz * 0.24 * r, 0, 0, Math.PI * 2);
+    ctx.fill();
+    // Layered ink pine canopy
+    ctx.fillStyle = '#3e5e41';
+    ctx.beginPath();
+    ctx.moveTo(tx, ty - sz * 1.1 * r);
+    ctx.lineTo(tx - sz * 0.7 * r, ty + sz * 0.45 * r);
+    ctx.lineTo(tx + sz * 0.7 * r, ty + sz * 0.45 * r);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = '#567857';
+    ctx.beginPath();
+    ctx.moveTo(tx, ty - sz * 1.25 * r);
+    ctx.lineTo(tx - sz * 0.52 * r, ty - sz * 0.05 * r);
+    ctx.lineTo(tx + sz * 0.52 * r, ty - sz * 0.05 * r);
     ctx.closePath();
     ctx.fill();
   }
@@ -132,16 +235,287 @@ function drawInkForest(ctx: CanvasRenderingContext2D, cx: number, cy: number, r:
 
 function drawInkWater(ctx: CanvasRenderingContext2D, cx: number, cy: number, r: number, ford: boolean): void {
   ctx.save();
-  ctx.strokeStyle = ford ? 'rgba(248, 242, 228, 0.65)' : 'rgba(232, 244, 248, 0.38)';
+  ctx.strokeStyle = ford ? 'rgba(248, 242, 228, 0.7)' : 'rgba(230, 245, 250, 0.42)';
   ctx.lineWidth = ford ? 1.5 : 1.1;
-  for (const dy of [-0.22, 0.18]) {
+  for (const dy of [-0.18, 0.14]) {
     ctx.beginPath();
     ctx.moveTo(cx - r * 0.42, cy + dy * r);
-    ctx.quadraticCurveTo(cx - r * 0.12, cy + (dy - 0.1) * r, cx + r * 0.12, cy + dy * r);
-    ctx.quadraticCurveTo(cx + r * 0.3, cy + (dy + 0.08) * r, cx + r * 0.44, cy + dy * r);
+    ctx.quadraticCurveTo(cx - r * 0.12, cy + (dy - 0.08) * r, cx + r * 0.12, cy + dy * r);
+    ctx.quadraticCurveTo(cx + r * 0.3, cy + (dy + 0.07) * r, cx + r * 0.44, cy + dy * r);
     ctx.stroke();
   }
   ctx.restore();
+}
+
+/**
+ * Draws evolving 2.5D city citadel architecture scaling with development tier (Lv1 소성 -> Lv2 중성 -> Lv3 대성).
+ */
+function drawEvolvingCastle25D(
+  ctx: CanvasRenderingContext2D,
+  cx: number,
+  cy: number,
+  tier: 1 | 2 | 3,
+  factionColor: string,
+  shortName: string,
+  isSelected: boolean,
+): void {
+  const elev = tier === 3 ? 13 : tier === 2 ? 9 : 6;
+  drawExtrudedCliff(ctx, cx, cy, HEX_SIZE * 0.94, elev, '#6d5e4a', '#514435');
+
+  const topY = cy - elev;
+  drawTiltedHexPath(ctx, cx, topY, HEX_SIZE * 0.94);
+  ctx.fillStyle = factionColor;
+  ctx.fill();
+  ctx.strokeStyle = isSelected ? '#ffd86b' : '#241e18';
+  ctx.lineWidth = isSelected ? 3.2 : 1.6;
+  ctx.stroke();
+
+  if (tier === 1) {
+    // Lv1 소성: wooden palisade & single watchtower
+    ctx.fillStyle = '#a9895b';
+    ctx.fillRect(cx - 12, topY - 6, 24, 10);
+    ctx.fillStyle = '#f5ead4';
+    ctx.fillRect(cx - 6, topY - 14, 12, 12);
+    ctx.fillStyle = '#2d251e';
+    ctx.beginPath();
+    ctx.moveTo(cx - 10, topY - 13);
+    ctx.lineTo(cx, topY - 21);
+    ctx.lineTo(cx + 10, topY - 13);
+    ctx.closePath();
+    ctx.fill();
+  } else if (tier === 2) {
+    // Lv2 중성: crenellated stone wall + twin corner towers + main gatehouse
+    ctx.fillStyle = '#cbb999';
+    ctx.fillRect(cx - 17, topY - 6, 34, 11);
+    ctx.strokeStyle = '#3d3227';
+    ctx.lineWidth = 1.2;
+    ctx.strokeRect(cx - 17, topY - 6, 34, 11);
+    // Corner towers
+    ctx.fillStyle = '#f5ead4';
+    ctx.fillRect(cx - 18, topY - 14, 7, 10);
+    ctx.fillRect(cx + 11, topY - 14, 7, 10);
+    // Center keep
+    ctx.fillRect(cx - 9, topY - 18, 18, 14);
+    ctx.fillStyle = '#25201b';
+    ctx.beginPath();
+    ctx.moveTo(cx - 13, topY - 17);
+    ctx.lineTo(cx, topY - 26);
+    ctx.lineTo(cx + 13, topY - 17);
+    ctx.closePath();
+    ctx.fill();
+  } else {
+    // Lv3 대성: grand double stone ramparts + 3-tier golden-trimmed imperial pagoda + twin towers
+    ctx.fillStyle = '#d4c19e';
+    ctx.fillRect(cx - 20, topY - 5, 40, 12);
+    ctx.strokeStyle = '#3a2f24';
+    ctx.lineWidth = 1.3;
+    ctx.strokeRect(cx - 20, topY - 5, 40, 12);
+    // Twin towers
+    ctx.fillStyle = '#f6ecd7';
+    ctx.fillRect(cx - 21, topY - 16, 8, 12);
+    ctx.fillRect(cx + 13, topY - 16, 8, 12);
+    ctx.fillStyle = '#231e19';
+    ctx.beginPath();
+    ctx.moveTo(cx - 23, topY - 15);
+    ctx.lineTo(cx - 17, topY - 22);
+    ctx.lineTo(cx - 11, topY - 15);
+    ctx.moveTo(cx + 11, topY - 15);
+    ctx.lineTo(cx + 17, topY - 22);
+    ctx.lineTo(cx + 23, topY - 15);
+    ctx.fill();
+    // 3-tier central imperial pagoda
+    ctx.fillStyle = '#f8eed9';
+    ctx.fillRect(cx - 11, topY - 22, 22, 18);
+    ctx.fillRect(cx - 7, topY - 30, 14, 10);
+    for (const [rw, ry] of [
+      [15, topY - 15],
+      [12, topY - 23],
+      [9, topY - 31],
+    ] as const) {
+      ctx.fillStyle = '#241f1a';
+      ctx.beginPath();
+      ctx.moveTo(cx - rw, ry);
+      ctx.lineTo(cx, ry - 7);
+      ctx.lineTo(cx + rw, ry);
+      ctx.closePath();
+      ctx.fill();
+      ctx.strokeStyle = '#d9ae54';
+      ctx.lineWidth = 0.9;
+      ctx.stroke();
+    }
+  }
+
+  // Faction crest seal on citadel wall
+  ctx.fillStyle = '#faf3e3';
+  ctx.fillRect(cx - 6, topY - 5, 12, 10);
+  ctx.fillStyle = factionColor;
+  ctx.font = 'bold 9.5px serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(shortName, cx, topY + 0.5);
+}
+
+/**
+ * Draws zoomed-in LOD soldier formation scaling with unit.troops (2..12 distinct soldiers + banner).
+ */
+function drawSoldierFormationLOD(
+  ctx: CanvasRenderingContext2D,
+  cx: number,
+  cy: number,
+  branch: UnitBranch,
+  troops: number,
+  factionColor: string,
+  accentColor: string,
+  bouncePhase: number,
+  facing: 1 | -1,
+  isSelected: boolean,
+): void {
+  const count = Math.max(2, Math.min(11, Math.ceil(troops / 650)));
+
+  ctx.save();
+  // Soft ground shadow ring
+  ctx.fillStyle = isSelected ? 'rgba(245, 207, 100, 0.32)' : 'rgba(26, 22, 18, 0.22)';
+  ctx.beginPath();
+  ctx.ellipse(cx, cy + 4, 21, 12, 0, 0, Math.PI * 2);
+  ctx.fill();
+  if (isSelected) {
+    ctx.strokeStyle = '#ffd86b';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+  }
+
+  // Staggered formation offsets (front-to-back)
+  const slots: Array<[number, number]> = [
+    [-10, -8], [0, -9], [10, -8],
+    [-14, -2], [-5, -3], [5, -3], [14, -2],
+    [-10, 4], [0, 5], [10, 4], [0, -1],
+  ];
+
+  for (let i = 0; i < count; i += 1) {
+    const [ox, oy] = slots[i]!;
+    const bob = Math.abs(Math.sin(bouncePhase + i * 0.9)) * 2.2;
+    const sx = cx + ox * facing;
+    const sy = cy + oy - bob;
+
+    if (branch === 'cavalry') {
+      // Horse body + legs
+      ctx.fillStyle = i === 0 ? '#8c3b2b' : '#5e4938';
+      ctx.fillRect(sx - 5 * facing, sy - 2, 10 * facing, 4.5);
+      // Rider torso
+      ctx.fillStyle = factionColor;
+      ctx.fillRect(sx - 2, sy - 7, 4.5, 5.5);
+      // Head
+      ctx.fillStyle = '#f1d3ab';
+      ctx.beginPath();
+      ctx.arc(sx + 0.5 * facing, sy - 8.5, 2, 0, Math.PI * 2);
+      ctx.fill();
+      // Cavalry lance
+      ctx.strokeStyle = '#2c251d';
+      ctx.lineWidth = 1.1;
+      ctx.beginPath();
+      ctx.moveTo(sx - 2 * facing, sy - 5);
+      ctx.lineTo(sx + 9 * facing, sy - 11);
+      ctx.stroke();
+    } else {
+      // Infantry body
+      ctx.fillStyle = factionColor;
+      ctx.fillRect(sx - 2.3, sy - 5.5, 4.6, 6);
+      // Head / helmet
+      ctx.fillStyle = i === 0 ? accentColor : '#3a342e';
+      ctx.beginPath();
+      ctx.arc(sx, sy - 7.5, 2.2, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.strokeStyle = '#241e18';
+      ctx.lineWidth = 1.1;
+      if (branch === 'spear') {
+        ctx.beginPath();
+        ctx.moveTo(sx + 2 * facing, sy);
+        ctx.lineTo(sx + 4 * facing, sy - 14);
+        ctx.stroke();
+      } else if (branch === 'halberd') {
+        ctx.beginPath();
+        ctx.moveTo(sx + 2 * facing, sy);
+        ctx.lineTo(sx + 3 * facing, sy - 13);
+        ctx.stroke();
+        ctx.fillStyle = '#d6d2c9';
+        ctx.fillRect(sx + 2 * facing, sy - 12.5, 3 * facing, 2.4);
+      } else if (branch === 'bow') {
+        ctx.beginPath();
+        ctx.arc(sx + 3 * facing, sy - 4.5, 4, -Math.PI * 0.45, Math.PI * 0.45, facing < 0);
+        ctx.stroke();
+      } else {
+        // Sword & round shield
+        ctx.fillStyle = '#c8b694';
+        ctx.beginPath();
+        ctx.arc(sx + 2.6 * facing, sy - 3, 2.3, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+  }
+
+  // Commander battle banner fluttering above formation
+  ctx.strokeStyle = '#2c241b';
+  ctx.lineWidth = 1.4;
+  ctx.beginPath();
+  ctx.moveTo(cx - 12 * facing, cy + 2);
+  ctx.lineTo(cx - 12 * facing, cy - 22);
+  ctx.stroke();
+  ctx.fillStyle = factionColor;
+  ctx.beginPath();
+  ctx.moveTo(cx - 12 * facing, cy - 22);
+  ctx.lineTo(cx - 1 * facing, cy - 18);
+  ctx.lineTo(cx - 12 * facing, cy - 13);
+  ctx.closePath();
+  ctx.fill();
+  ctx.strokeStyle = accentColor;
+  ctx.lineWidth = 0.8;
+  ctx.stroke();
+
+  ctx.restore();
+}
+
+interface MoveAnim {
+  unitId: string;
+  path: Array<{ x: number; y: number }>;
+  startMs: number;
+  msPerHex: number;
+}
+
+interface LungeAnim {
+  attackerId: string;
+  from: { x: number; y: number };
+  to: { x: number; y: number };
+  startMs: number;
+  durationMs: number;
+}
+
+interface Particle {
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  size: number;
+  color: string;
+  birthMs: number;
+  lifeMs: number;
+}
+
+interface FloatingText {
+  x: number;
+  y: number;
+  text: string;
+  color: string;
+  birthMs: number;
+  lifeMs: number;
+}
+
+interface CutinState {
+  officerId: string;
+  leaderName: string;
+  title: string;
+  factionColor: string;
+  expiresAt: number;
 }
 
 interface InkMapCanvasProps {
@@ -151,6 +525,7 @@ interface InkMapCanvasProps {
   actionMode: ActionMode;
   reachableHexes: Map<string, ReachableHexInfo>;
   isPlayerTurn: boolean;
+  visualBatch: VisualBatch | null;
   onSelectCity: (cityId: string | null) => void;
   onSelectUnit: (unitId: string | null) => void;
   onCancelMode: () => void;
@@ -164,6 +539,7 @@ export function InkMapCanvas({
   actionMode,
   reachableHexes,
   isPlayerTurn,
+  visualBatch,
   onSelectCity,
   onSelectUnit,
   onCancelMode,
@@ -173,10 +549,9 @@ export function InkMapCanvas({
   const paperImageRef = useRef<HTMLImageElement | null>(null);
   const [paperLoaded, setPaperLoaded] = useState(false);
 
-  // Camera state centered near central Zhongyuan (Chenliu / Xuchang)
   const [camera, setCamera] = useState<{ x: number; y: number; zoom: number }>({
     x: -720,
-    y: -520,
+    y: -360,
     zoom: 0.96,
   });
   const [isPanning, setIsPanning] = useState(false);
@@ -190,6 +565,22 @@ export function InkMapCanvas({
   }>({ active: false, moved: false, startX: 0, startY: 0, camX: 0, camY: 0 });
 
   const [hoveredCoord, setHoveredCoord] = useState<HexCoord | null>(null);
+  const [cutin, setCutin] = useState<CutinState | null>(null);
+  const [animTick, setAnimTick] = useState(0);
+
+  // Mutable animation pools (zero React re-render per particle)
+  const moveAnimsRef = useRef<MoveAnim[]>([]);
+  const lungeAnimsRef = useRef<LungeAnim[]>([]);
+  const particlesRef = useRef<Particle[]>([]);
+  const floatsRef = useRef<FloatingText[]>([]);
+  const shakeUntilRef = useRef<number>(0);
+
+  // Pre-sort all map tiles back-to-front (row ascending, col ascending) once per map for 2.5D painter's algorithm
+  const sortedTiles = useMemo(() => {
+    return Object.values(state.map.tiles)
+      .map((tile) => ({ tile, off: axialToOffset(tile.coord), world: hexToWorld(tile.coord) }))
+      .sort((a, b) => (a.off.row !== b.off.row ? a.off.row - b.off.row : a.off.col - b.off.col));
+  }, [state.map]);
 
   // Load hanji texture once
   useEffect(() => {
@@ -201,36 +592,199 @@ export function InkMapCanvas({
     };
   }, []);
 
-  // Center map cleanly on initial mount
+  // Center map on initial mount
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
     const rect = canvas.getBoundingClientRect();
-    const centerHex = axialToPixel({ q: 11, r: 11 }, HEX_SIZE);
+    const center = hexToWorld({ q: 11, r: 11 });
     setCamera({
-      x: rect.width * 0.5 - centerHex.x * 0.92,
-      y: rect.height * 0.5 - centerHex.y * 0.92,
-      zoom: 0.92,
+      x: rect.width * 0.5 - center.x * 0.96,
+      y: rect.height * 0.5 - center.y * 0.96,
+      zoom: 0.96,
     });
   }, []);
 
-  // Keyboard shortcuts (Escape cancels mode, WASD/Arrows pan)
+  // Trigger animations when a new VisualBatch arrives from dispatchCommand
+  useEffect(() => {
+    if (!visualBatch || visualBatch.events.length === 0) return;
+    const now = performance.now();
+
+    for (const ev of visualBatch.events) {
+      if (ev.kind === 'move' && ev.path.length >= 2) {
+        const pts = ev.path.map(hexToWorld);
+        moveAnimsRef.current.push({
+          unitId: ev.unitId,
+          path: pts,
+          startMs: now,
+          msPerHex: 165,
+        });
+        // Spawn dust puffs along initial step
+        for (let i = 0; i < 6; i += 1) {
+          particlesRef.current.push({
+            x: pts[0]!.x + (Math.random() - 0.5) * 14,
+            y: pts[0]!.y + 4,
+            vx: (Math.random() - 0.5) * 0.6,
+            vy: -0.35 - Math.random() * 0.4,
+            size: 3 + Math.random() * 3,
+            color: 'rgba(182, 165, 134, 0.75)',
+            birthMs: now,
+            lifeMs: 420 + Math.random() * 240,
+          });
+        }
+      } else if (ev.kind === 'attack') {
+        const from = hexToWorld(ev.attackerCoord);
+        const to = hexToWorld(ev.defenderCoord);
+        lungeAnimsRef.current.push({
+          attackerId: ev.attackerId,
+          from,
+          to,
+          startMs: now,
+          durationMs: 420,
+        });
+        shakeUntilRef.current = now + (ev.crit || ev.tacticId ? 300 : 160);
+
+        // Impact sparks
+        const burstColor = ev.crit ? '#ffd54f' : ev.tacticId ? '#ff7043' : '#f4e4c4';
+        for (let i = 0; i < (ev.crit ? 18 : 11); i += 1) {
+          const angle = (Math.PI * 2 * i) / (ev.crit ? 18 : 11) + Math.random() * 0.3;
+          const speed = 1.2 + Math.random() * 2.1;
+          particlesRef.current.push({
+            x: to.x,
+            y: to.y - 6,
+            vx: Math.cos(angle) * speed,
+            vy: Math.sin(angle) * speed,
+            size: 2.5 + Math.random() * 3,
+            color: burstColor,
+            birthMs: now + 130,
+            lifeMs: 480,
+          });
+        }
+
+        floatsRef.current.push({
+          x: to.x,
+          y: to.y - 18,
+          text: `-${ev.damage.toLocaleString()}${ev.crit ? ' 회심!' : ''}`,
+          color: ev.crit ? '#ffd54f' : '#ff6b4a',
+          birthMs: now + 120,
+          lifeMs: 1200,
+        });
+
+        if (ev.tacticName || ev.crit) {
+          const factionColor = state.factions[ev.attackerFactionId]?.color ?? '#a62c22';
+          setCutin({
+            officerId: ev.leaderOfficerId,
+            leaderName: ev.leaderName,
+            title: ev.tacticName
+              ? `${ev.tacticName}${ev.tacticSucceeded ? '!' : ' (실패)'}`
+              : '회심의 일격!',
+            factionColor,
+            expiresAt: now + 1500,
+          });
+        }
+      } else if (ev.kind === 'siege') {
+        const from = hexToWorld(ev.attackerCoord);
+        const to = hexToWorld(ev.cityCoord);
+        lungeAnimsRef.current.push({
+          attackerId: ev.attackerId,
+          from,
+          to,
+          startMs: now,
+          durationMs: 420,
+        });
+        shakeUntilRef.current = now + (ev.captured ? 420 : 220);
+        floatsRef.current.push({
+          x: to.x,
+          y: to.y - 24,
+          text: ev.captured ? `${ev.cityName} 함락!` : `성벽 -${ev.defenseDamage}`,
+          color: ev.captured ? '#ffd86b' : '#ff9f68',
+          birthMs: now + 120,
+          lifeMs: 1350,
+        });
+      } else if (ev.kind === 'fire') {
+        shakeUntilRef.current = now + 260;
+        for (const c of ev.ignitedCoords) {
+          const wp = hexToWorld(c);
+          for (let i = 0; i < 4; i += 1) {
+            particlesRef.current.push({
+              x: wp.x + (Math.random() - 0.5) * 14,
+              y: wp.y,
+              vx: (Math.random() - 0.5) * 0.8,
+              vy: -1.1 - Math.random() * 1.4,
+              size: 3.5 + Math.random() * 3,
+              color: i % 2 === 0 ? '#ff6d1f' : '#ffd54f',
+              birthMs: now,
+              lifeMs: 650 + Math.random() * 250,
+            });
+          }
+        }
+      }
+    }
+
+    // Kick off animation loop
+    setAnimTick((t) => t + 1);
+  }, [visualBatch, state.factions]);
+
+  // Lightweight rAF loop ONLY while animations or active fires are alive
+  useEffect(() => {
+    let rafId = 0;
+    const step = () => {
+      const now = performance.now();
+      moveAnimsRef.current = moveAnimsRef.current.filter(
+        (m) => now - m.startMs < (m.path.length - 1) * m.msPerHex,
+      );
+      lungeAnimsRef.current = lungeAnimsRef.current.filter(
+        (l) => now - l.startMs < l.durationMs,
+      );
+      particlesRef.current = particlesRef.current.filter(
+        (p) => now - p.birthMs < p.lifeMs,
+      );
+      floatsRef.current = floatsRef.current.filter((f) => now - f.birthMs < f.lifeMs);
+
+      if (cutin && now > cutin.expiresAt) {
+        setCutin(null);
+      }
+
+      const active =
+        moveAnimsRef.current.length > 0 ||
+        lungeAnimsRef.current.length > 0 ||
+        particlesRef.current.length > 0 ||
+        floatsRef.current.length > 0 ||
+        now < shakeUntilRef.current;
+
+      if (active) {
+        setAnimTick((t) => (t + 1) % 100000);
+        rafId = window.requestAnimationFrame(step);
+      }
+    };
+
+    const hasPending =
+      moveAnimsRef.current.length > 0 ||
+      lungeAnimsRef.current.length > 0 ||
+      particlesRef.current.length > 0 ||
+      floatsRef.current.length > 0 ||
+      performance.now() < shakeUntilRef.current;
+
+    if (hasPending) {
+      rafId = window.requestAnimationFrame(step);
+    }
+    return () => {
+      if (rafId) window.cancelAnimationFrame(rafId);
+    };
+  }, [animTick, cutin]);
+
+  // Keyboard shortcuts
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         onCancelMode();
         return;
       }
-      const step = 48;
-      if (e.key === 'ArrowLeft' || e.key === 'a') {
-        setCamera((c) => ({ ...c, x: c.x + step }));
-      } else if (e.key === 'ArrowRight' || e.key === 'd') {
-        setCamera((c) => ({ ...c, x: c.x - step }));
-      } else if (e.key === 'ArrowUp' || e.key === 'w') {
-        setCamera((c) => ({ ...c, y: c.y + step }));
-      } else if (e.key === 'ArrowDown' || e.key === 's') {
-        setCamera((c) => ({ ...c, y: c.y - step }));
-      }
+      const step = 52;
+      if (e.key === 'ArrowLeft' || e.key === 'a') setCamera((c) => ({ ...c, x: c.x + step }));
+      else if (e.key === 'ArrowRight' || e.key === 'd') setCamera((c) => ({ ...c, x: c.x - step }));
+      else if (e.key === 'ArrowUp' || e.key === 'w') setCamera((c) => ({ ...c, y: c.y + step }));
+      else if (e.key === 'ArrowDown' || e.key === 's') setCamera((c) => ({ ...c, y: c.y - step }));
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
@@ -238,7 +792,6 @@ export function InkMapCanvas({
 
   const selectedUnit = selectedUnitId ? state.units[selectedUnitId] : undefined;
 
-  // Live QoL hover previews wired directly to src/core/
   const hoverInfo = useMemo(() => {
     if (!hoveredCoord) return null;
     const tile = getTile(state.map, hoveredCoord);
@@ -298,13 +851,14 @@ export function InkMapCanvas({
     };
   }, [hoveredCoord, state, selectedUnit, isPlayerTurn, actionMode]);
 
-  // Render canvas
+  // Main 2.5D Render Effect
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
 
+    const now = performance.now();
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
     const rect = canvas.getBoundingClientRect();
     const targetW = Math.max(1, Math.floor(rect.width * dpr));
@@ -330,11 +884,25 @@ export function InkMapCanvas({
       }
     }
 
+    // Subtle screen shake during combat impact
+    let shakeX = 0;
+    let shakeY = 0;
+    if (now < shakeUntilRef.current) {
+      shakeX = (Math.random() - 0.5) * 7;
+      shakeY = (Math.random() - 0.5) * 5;
+    }
+
     ctx.save();
-    ctx.translate(camera.x, camera.y);
+    ctx.translate(camera.x + shakeX, camera.y + shakeY);
     ctx.scale(camera.zoom, camera.zoom);
 
-    // Build quick plot lookup for facility rendering
+    // Compute visible world bounds for viewport frustum culling (ready for 4000+ hex full-China scale!)
+    const pad = HEX_SIZE * 3;
+    const minWX = -camera.x / camera.zoom - pad;
+    const maxWX = (rect.width - camera.x) / camera.zoom + pad;
+    const minWY = -camera.y / camera.zoom - pad;
+    const maxWY = (rect.height - camera.y) / camera.zoom + pad;
+
     const plotByKey = new Map<string, { type: FacilityType; level: 1 | 2 | 3; color: string }>();
     for (const city of Object.values(state.cities)) {
       const factionColor = state.factions[city.factionId]?.color ?? '#444';
@@ -354,96 +922,123 @@ export function InkMapCanvas({
     );
     const detonatedTrapSet = new Set(hoverInfo?.firePreview?.detonatedTrapIds ?? []);
 
-    // 2. Draw all 768 hex tiles
-    for (const tile of Object.values(state.map.tiles)) {
-      const { x, y } = axialToPixel(tile.coord, HEX_SIZE);
-      const key = hexKey(tile.coord);
+    // 2. Draw visible tiles in back-to-front painter's order with 2.5D elevation & cliffs!
+    for (const { tile, world } of sortedTiles) {
+      const { x, y } = world;
+      if (x < minWX || x > maxWX || y < minWY || y > maxWY) continue;
 
-      drawHexPath(ctx, x, y, HEX_SIZE - 0.5);
-      ctx.fillStyle = TERRAIN_COLORS[tile.terrain];
-      ctx.fill();
-      ctx.strokeStyle = 'rgba(78, 65, 48, 0.24)';
+      const key = hexKey(tile.coord);
+      const elev = TERRAIN_ELEVATION[tile.terrain];
+
+      // Extruded cliff sides for elevated terrains
+      if (tile.terrain === 'mountain') {
+        drawExtrudedCliff(ctx, x, y, HEX_SIZE - 0.5, elev, '#6d675c', '#544f46');
+      } else if (tile.terrain === 'forest') {
+        drawExtrudedCliff(ctx, x, y, HEX_SIZE - 0.5, elev, '#778d69', '#617554');
+      } else if (tile.terrain === 'gate') {
+        drawExtrudedCliff(ctx, x, y, HEX_SIZE - 0.5, elev, '#7d6e58', '#615543');
+      }
+
+      const drawY = y - Math.max(0, elev);
+
+      // Recessed riverbank shadow for rivers
+      if (tile.terrain === 'river') {
+        drawTiltedHexPath(ctx, x, y, HEX_SIZE - 0.5);
+        ctx.fillStyle = '#3c6275';
+        ctx.fill();
+        drawTiltedHexPath(ctx, x, y + 3.5, HEX_SIZE - 2.2);
+        ctx.fillStyle = TERRAIN_COLORS.river;
+        ctx.fill();
+      } else {
+        drawTiltedHexPath(ctx, x, drawY, HEX_SIZE - 0.5);
+        ctx.fillStyle = TERRAIN_COLORS[tile.terrain];
+        ctx.fill();
+      }
+
+      ctx.strokeStyle = 'rgba(78, 65, 48, 0.22)';
       ctx.lineWidth = 0.85;
       ctx.stroke();
 
       if (tile.terrain === 'mountain') {
-        drawInkMountain(ctx, x, y, HEX_SIZE);
+        drawInkMountain25D(ctx, x, drawY, HEX_SIZE);
       } else if (tile.terrain === 'forest') {
-        drawInkForest(ctx, x, y, HEX_SIZE);
+        drawInkForest25D(ctx, x, drawY, HEX_SIZE);
       } else if (tile.terrain === 'river' || tile.terrain === 'ford') {
-        drawInkWater(ctx, x, y, HEX_SIZE, tile.terrain === 'ford');
+        drawInkWater(ctx, x, y + (tile.terrain === 'river' ? 3 : 0), HEX_SIZE, tile.terrain === 'ford');
       } else if (tile.terrain === 'plot') {
-        // Subtle plot border + built facility emblem
         const fac = plotByKey.get(key);
         if (fac) {
           ctx.save();
-          ctx.fillStyle = 'rgba(252, 247, 234, 0.86)';
+          // Mini 2.5D building block for facility
+          ctx.fillStyle = 'rgba(252, 247, 234, 0.92)';
           ctx.strokeStyle = fac.color;
-          ctx.lineWidth = fac.level >= 2 ? 2 : 1.2;
+          ctx.lineWidth = fac.level >= 2 ? 2.1 : 1.2;
           ctx.beginPath();
-          ctx.arc(x, y, HEX_SIZE * 0.48, 0, Math.PI * 2);
+          ctx.ellipse(x, y - 1, HEX_SIZE * 0.44, HEX_SIZE * 0.34, 0, 0, Math.PI * 2);
           ctx.fill();
           ctx.stroke();
 
           ctx.fillStyle = '#241e18';
-          ctx.font = 'bold 12px serif';
+          ctx.font = 'bold 11.5px serif';
           ctx.textAlign = 'center';
           ctx.textBaseline = 'middle';
-          ctx.fillText(FACILITY_HANJA[fac.type], x, y - 2);
+          ctx.fillText(FACILITY_HANJA[fac.type], x, y - 3);
 
           ctx.fillStyle = fac.level === 3 ? '#a62c22' : '#7a5a18';
-          ctx.font = 'bold 9px sans-serif';
-          ctx.fillText(`Lv${fac.level}`, x, y + 11);
+          ctx.font = 'bold 8.5px sans-serif';
+          ctx.fillText(`Lv${fac.level}`, x, y + 8);
           ctx.restore();
         } else {
           ctx.save();
-          ctx.strokeStyle = 'rgba(130, 108, 76, 0.35)';
+          ctx.strokeStyle = 'rgba(130, 108, 76, 0.34)';
           ctx.setLineDash([3, 3]);
-          drawHexPath(ctx, x, y, HEX_SIZE * 0.72);
+          drawTiltedHexPath(ctx, x, y, HEX_SIZE * 0.7);
           ctx.stroke();
           ctx.restore();
         }
       } else if (tile.terrain === 'gate') {
         ctx.save();
-        ctx.fillStyle = '#5c4d3c';
-        ctx.fillRect(x - 10, y - 8, 20, 14);
+        ctx.fillStyle = '#6a5946';
+        ctx.fillRect(x - 13, drawY - 9, 26, 14);
+        ctx.fillStyle = '#2b241d';
+        ctx.fillRect(x - 4, drawY - 2, 8, 7);
         ctx.fillStyle = '#f5ebd6';
-        ctx.font = 'bold 9px sans-serif';
+        ctx.font = 'bold 9.5px serif';
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
-        ctx.fillText('關', x, y - 1);
+        ctx.fillText('關', x, drawY - 4);
         ctx.restore();
       }
 
       // Reachable hex overlay & ZOC warning rim
       const reach = reachableHexes.get(key);
       if (reach && reach.cost > 0 && reach.canEndHere) {
-        drawHexPath(ctx, x, y, HEX_SIZE - 2.5);
+        drawTiltedHexPath(ctx, x, drawY, HEX_SIZE - 2.5);
         if (reach.stoppedByZoc) {
-          ctx.fillStyle = 'rgba(196, 72, 42, 0.24)';
+          ctx.fillStyle = 'rgba(196, 72, 42, 0.26)';
           ctx.fill();
           ctx.save();
           ctx.strokeStyle = '#b9321c';
-          ctx.lineWidth = 1.8;
+          ctx.lineWidth = 1.9;
           ctx.setLineDash([4, 3]);
           ctx.stroke();
           ctx.restore();
           ctx.fillStyle = '#8f1f14';
           ctx.font = 'bold 8px sans-serif';
           ctx.textAlign = 'center';
-          ctx.fillText('ZOC', x, y + HEX_SIZE * 0.52);
+          ctx.fillText('ZOC', x, drawY + HEX_SIZE * 0.44);
         } else {
           ctx.fillStyle = 'rgba(43, 118, 128, 0.24)';
           ctx.fill();
-          ctx.strokeStyle = 'rgba(35, 96, 108, 0.7)';
+          ctx.strokeStyle = 'rgba(35, 96, 108, 0.72)';
           ctx.lineWidth = 1.3;
           ctx.stroke();
         }
       }
 
-      // Fire targeting / chain detonation QoL preview overlay
+      // Fire chain QoL preview overlay
       if (firePreviewSet.has(key)) {
-        drawHexPath(ctx, x, y, HEX_SIZE - 2);
+        drawTiltedHexPath(ctx, x, drawY, HEX_SIZE - 2);
         ctx.fillStyle = 'rgba(235, 95, 24, 0.42)';
         ctx.fill();
         ctx.strokeStyle = '#c4360c';
@@ -452,11 +1047,11 @@ export function InkMapCanvas({
       }
     }
 
-    // 3. Draw active fires
+    // 3. Active fires
     for (const fire of Object.values(state.fires)) {
-      const { x, y } = axialToPixel(fire.coord, HEX_SIZE);
+      const { x, y } = hexToWorld(fire.coord);
       ctx.save();
-      drawHexPath(ctx, x, y, HEX_SIZE - 3);
+      drawTiltedHexPath(ctx, x, y, HEX_SIZE - 3);
       ctx.fillStyle = fire.intensity >= 2 ? 'rgba(218, 62, 18, 0.42)' : 'rgba(235, 118, 28, 0.34)';
       ctx.fill();
       ctx.fillStyle = '#c8280e';
@@ -467,14 +1062,14 @@ export function InkMapCanvas({
       ctx.restore();
     }
 
-    // 4. Draw placed fire traps
+    // 4. Fire traps
     for (const trap of Object.values(state.fireTraps)) {
-      const { x, y } = axialToPixel(trap.coord, HEX_SIZE);
+      const { x, y } = hexToWorld(trap.coord);
       const willDetonate = detonatedTrapSet.has(trap.id);
       ctx.save();
       ctx.fillStyle = willDetonate ? '#d92814' : trap.kind === 'inferno' ? '#9c2c16' : '#b85b18';
       ctx.beginPath();
-      ctx.arc(x, y, 10, 0, Math.PI * 2);
+      ctx.arc(x, y, 9.5, 0, Math.PI * 2);
       ctx.fill();
       ctx.strokeStyle = willDetonate ? '#ffe27a' : '#f7dec0';
       ctx.lineWidth = willDetonate ? 2.5 : 1.4;
@@ -487,55 +1082,79 @@ export function InkMapCanvas({
       ctx.restore();
     }
 
-    // 5. Draw Cities
-    for (const city of Object.values(state.cities)) {
-      const { x, y } = axialToPixel(city.coord, HEX_SIZE);
+    // 5. Evolving 2.5D Cities (sorted back-to-front)
+    const sortedCities = Object.values(state.cities).sort((a, b) => a.coord.r - b.coord.r);
+    for (const city of sortedCities) {
+      const { x, y } = hexToWorld(city.coord);
       const faction = state.factions[city.factionId]!;
+      const devTier = getCityDevelopmentTier(city);
       const isSelected = city.id === selectedCityId;
 
       ctx.save();
-      drawHexPath(ctx, x, y, HEX_SIZE * 0.94);
-      ctx.fillStyle = faction.color;
-      ctx.fill();
-      ctx.strokeStyle = isSelected ? '#ffd86b' : '#231d17';
-      ctx.lineWidth = isSelected ? 3.2 : 1.8;
-      ctx.stroke();
+      drawEvolvingCastle25D(
+        ctx,
+        x,
+        y,
+        devTier.tier,
+        faction.color,
+        faction.shortName,
+        isSelected,
+      );
 
-      // Inner citadel roof
-      ctx.fillStyle = '#f8f1e2';
-      ctx.fillRect(x - 11, y - 9, 22, 14);
-      ctx.fillStyle = '#241e18';
-      ctx.beginPath();
-      ctx.moveTo(x - 15, y - 7);
-      ctx.lineTo(x, y - 16);
-      ctx.lineTo(x + 15, y - 7);
-      ctx.closePath();
-      ctx.fill();
-
-      ctx.fillStyle = faction.color;
-      ctx.font = 'bold 11px serif';
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.fillText(faction.shortName, x, y - 2);
-
-      // City nameplate & troop pill below hex
-      const label = `${city.name} ${(city.troops / 1000).toFixed(1)}k`;
-      ctx.font = 'bold 11px sans-serif';
+      // City nameplate pill + tier tag
+      const label = `${city.name} Lv${devTier.tier} · ${(city.troops / 1000).toFixed(1)}k`;
+      ctx.font = 'bold 10.5px sans-serif';
       const tw = ctx.measureText(label).width + 12;
-      ctx.fillStyle = 'rgba(28, 24, 20, 0.88)';
-      ctx.fillRect(x - tw / 2, y + 12, tw, 17);
+      ctx.fillStyle = 'rgba(26, 22, 18, 0.9)';
+      ctx.fillRect(x - tw / 2, y + 10, tw, 16);
       ctx.strokeStyle = faction.accentColor;
       ctx.lineWidth = 1;
-      ctx.strokeRect(x - tw / 2, y + 12, tw, 17);
-      ctx.fillStyle = '#f7efe0';
-      ctx.fillText(label, x, y + 20.5);
+      ctx.strokeRect(x - tw / 2, y + 10, tw, 16);
+      ctx.fillStyle = '#f8f0df';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(label, x, y + 18);
       ctx.restore();
     }
 
-    // 6. Draw Field Units
-    for (const unit of Object.values(state.units)) {
-      if (unit.troops <= 0) continue;
-      const { x, y } = axialToPixel(unit.coord, HEX_SIZE);
+    // 6. Field Units with Smooth Path Interpolation, Charge Lunge & Zoom LOD Soldier Formations!
+    const zoomedInLOD = camera.zoom >= LOD_TROOPS_ZOOM;
+    const sortedUnits = Object.values(state.units)
+      .filter((u) => u.troops > 0)
+      .sort((a, b) => a.coord.r - b.coord.r);
+
+    for (const unit of sortedUnits) {
+      let { x, y } = hexToWorld(unit.coord);
+      let bouncePhase = 0;
+      let facing: 1 | -1 = 1;
+
+      // Apply active path march interpolation
+      const moveAnim = moveAnimsRef.current.find((m) => m.unitId === unit.id);
+      if (moveAnim) {
+        const elapsed = Math.max(0, now - moveAnim.startMs);
+        const totalSegs = moveAnim.path.length - 1;
+        const segFloat = Math.min(totalSegs, elapsed / moveAnim.msPerHex);
+        const segIdx = Math.min(totalSegs - 1, Math.floor(segFloat));
+        const t = segFloat - segIdx;
+        const p0 = moveAnim.path[segIdx]!;
+        const p1 = moveAnim.path[segIdx + 1]!;
+        x = p0.x + (p1.x - p0.x) * t;
+        y = p0.y + (p1.y - p0.y) * t - Math.abs(Math.sin(t * Math.PI * 2)) * 4;
+        bouncePhase = elapsed * 0.025;
+        if (p1.x < p0.x) facing = -1;
+      }
+
+      // Apply active combat/charge lunge
+      const lungeAnim = lungeAnimsRef.current.find((l) => l.attackerId === unit.id);
+      if (lungeAnim) {
+        const t = Math.min(1, (now - lungeAnim.startMs) / lungeAnim.durationMs);
+        const thrust = t < 0.45 ? t / 0.45 : (1 - t) / 0.55;
+        const ease = Math.sin(thrust * Math.PI * 0.5);
+        x = lungeAnim.from.x + (lungeAnim.to.x - lungeAnim.from.x) * 0.62 * ease;
+        y = lungeAnim.from.y + (lungeAnim.to.y - lungeAnim.from.y) * 0.62 * ease;
+        if (lungeAnim.to.x < lungeAnim.from.x) facing = -1;
+      }
+
       const faction = state.factions[unit.factionId]!;
       const derived = getUnitDerivedStats(state, unit);
       const isSelected = unit.id === selectedUnitId;
@@ -545,50 +1164,101 @@ export function InkMapCanvas({
         ctx.globalAlpha = 0.72;
       }
 
-      // Shield / banner disc
-      ctx.beginPath();
-      ctx.arc(x, y - 2, 15, 0, Math.PI * 2);
-      ctx.fillStyle = faction.color;
-      ctx.fill();
-      ctx.strokeStyle = isSelected ? '#ffe066' : '#f7f0e2';
-      ctx.lineWidth = isSelected ? 3.2 : 1.8;
-      ctx.stroke();
+      if (zoomedInLOD) {
+        drawSoldierFormationLOD(
+          ctx,
+          x,
+          y,
+          unit.branch,
+          unit.troops,
+          faction.color,
+          faction.accentColor,
+          bouncePhase,
+          facing,
+          isSelected,
+        );
+      } else {
+        // Strategic zoomed-out view: crisp heraldic disc + branch hanja
+        ctx.beginPath();
+        ctx.arc(x, y - 3, 14.5, 0, Math.PI * 2);
+        ctx.fillStyle = faction.color;
+        ctx.fill();
+        ctx.strokeStyle = isSelected ? '#ffe066' : '#f7f0e2';
+        ctx.lineWidth = isSelected ? 3.2 : 1.7;
+        ctx.stroke();
 
-      // Branch hanja emblem
-      ctx.fillStyle = '#fff9ee';
-      ctx.font = 'bold 14px serif';
+        ctx.fillStyle = '#fff9ee';
+        ctx.font = 'bold 13.5px serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(BRANCH_HANJA[unit.branch], x, y - 2.5);
+      }
+
+      // Troop HP bar & commander pill
+      const barW = 36;
+      const ratio = Math.max(0, Math.min(1, unit.troops / unit.maxTroops));
+      const barY = zoomedInLOD ? y + 14 : y + 12;
+      ctx.fillStyle = 'rgba(24, 20, 17, 0.88)';
+      ctx.fillRect(x - barW / 2, barY, barW, 4);
+      ctx.fillStyle = ratio > 0.4 ? '#7fd18b' : '#e66753';
+      ctx.fillRect(x - barW / 2, barY, barW * ratio, 4);
+
+      const tagY = zoomedInLOD ? y - 28 : y - 28;
+      const tag = `${derived.leaderName.slice(0, 2)} ${(unit.troops / 1000).toFixed(1)}k`;
+      ctx.font = 'bold 9.5px sans-serif';
+      const w = ctx.measureText(tag).width + 8;
+      ctx.fillStyle = 'rgba(26, 22, 18, 0.86)';
+      ctx.fillRect(x - w / 2, tagY, w, 13);
+      ctx.fillStyle = '#f8f0df';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      ctx.fillText(BRANCH_HANJA[unit.branch], x, y - 2);
-
-      // Troop bar & commander name pill
-      const barW = 34;
-      const ratio = Math.max(0, Math.min(1, unit.troops / unit.maxTroops));
-      ctx.fillStyle = 'rgba(24, 20, 17, 0.88)';
-      ctx.fillRect(x - barW / 2, y + 13, barW, 4);
-      ctx.fillStyle = ratio > 0.4 ? '#7fd18b' : '#e66753';
-      ctx.fillRect(x - barW / 2, y + 13, barW * ratio, 4);
-
-      const tag = `${derived.leaderName.slice(0, 2)} ${(unit.troops / 1000).toFixed(1)}k`;
-      ctx.font = 'bold 10px sans-serif';
-      const w = ctx.measureText(tag).width + 8;
-      ctx.fillStyle = 'rgba(28, 24, 20, 0.85)';
-      ctx.fillRect(x - w / 2, y - 29, w, 13);
-      ctx.fillStyle = '#f8f0df';
-      ctx.fillText(tag, x, y - 22.5);
+      ctx.fillText(tag, x, tagY + 6.5);
 
       if (unit.confusedTurns > 0) {
         ctx.fillStyle = '#d9381e';
         ctx.font = 'bold 10px sans-serif';
-        ctx.fillText('혼란', x + 16, y - 12);
+        ctx.fillText('혼란', x + 18, y - 10);
       }
       ctx.restore();
     }
 
-    // 7. Draw attack / forced-move preview arrow if hovering a valid target
+    // 7. Particles (dust, sparks, wildfire embers)
+    for (const p of particlesRef.current) {
+      const age = now - p.birthMs;
+      if (age < 0 || age > p.lifeMs) continue;
+      const progress = age / p.lifeMs;
+      const px = p.x + p.vx * (age / 16);
+      const py = p.y + p.vy * (age / 16);
+      ctx.save();
+      ctx.globalAlpha = 1 - progress;
+      ctx.fillStyle = p.color;
+      ctx.beginPath();
+      ctx.arc(px, py, p.size * (1 - progress * 0.4), 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    // 8. Floating damage popups
+    for (const f of floatsRef.current) {
+      const age = now - f.birthMs;
+      if (age < 0 || age > f.lifeMs) continue;
+      const progress = age / f.lifeMs;
+      ctx.save();
+      ctx.globalAlpha = Math.min(1, (1 - progress) * 1.4);
+      ctx.font = 'bold 14px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.strokeStyle = 'rgba(20, 16, 12, 0.9)';
+      ctx.lineWidth = 3.5;
+      ctx.strokeText(f.text, f.x, f.y - progress * 28);
+      ctx.fillStyle = f.color;
+      ctx.fillText(f.text, f.x, f.y - progress * 28);
+      ctx.restore();
+    }
+
+    // 9. Attack / forced-move preview arrow
     if (selectedUnit && hoveredCoord && hoverInfo?.attackPreview?.ok) {
-      const from = axialToPixel(selectedUnit.coord, HEX_SIZE);
-      const to = axialToPixel(hoveredCoord, HEX_SIZE);
+      const from = hexToWorld(selectedUnit.coord);
+      const to = hexToWorld(hoveredCoord);
       ctx.save();
       ctx.strokeStyle = '#c22f1d';
       ctx.lineWidth = 3;
@@ -598,7 +1268,7 @@ export function InkMapCanvas({
       ctx.stroke();
 
       if (hoverInfo.attackPreview.forcedMoveTo) {
-        const pushPx = axialToPixel(hoverInfo.attackPreview.forcedMoveTo, HEX_SIZE);
+        const pushPx = hexToWorld(hoverInfo.attackPreview.forcedMoveTo);
         ctx.strokeStyle = '#d98a18';
         ctx.setLineDash([4, 3]);
         ctx.beginPath();
@@ -609,17 +1279,31 @@ export function InkMapCanvas({
       ctx.restore();
     }
 
-    // 8. Hover hex outline
+    // 10. Hover hex highlight
     if (hoveredCoord && getTile(state.map, hoveredCoord)) {
-      const { x, y } = axialToPixel(hoveredCoord, HEX_SIZE);
-      drawHexPath(ctx, x, y, HEX_SIZE - 1);
-      ctx.strokeStyle = 'rgba(31, 27, 22, 0.72)';
+      const tile = getTile(state.map, hoveredCoord)!;
+      const { x, y } = hexToWorld(hoveredCoord);
+      const elev = Math.max(0, TERRAIN_ELEVATION[tile.terrain]);
+      drawTiltedHexPath(ctx, x, y - elev, HEX_SIZE - 1);
+      ctx.strokeStyle = 'rgba(31, 27, 22, 0.78)';
       ctx.lineWidth = 2;
       ctx.stroke();
     }
 
     ctx.restore();
-  }, [state, camera, paperLoaded, selectedCityId, selectedUnitId, reachableHexes, hoveredCoord, hoverInfo, selectedUnit]);
+  }, [
+    state,
+    sortedTiles,
+    camera,
+    paperLoaded,
+    selectedCityId,
+    selectedUnitId,
+    reachableHexes,
+    hoveredCoord,
+    hoverInfo,
+    selectedUnit,
+    animTick,
+  ]);
 
   const screenToHex = (clientX: number, clientY: number): HexCoord | null => {
     const canvas = canvasRef.current;
@@ -627,7 +1311,7 @@ export function InkMapCanvas({
     const rect = canvas.getBoundingClientRect();
     const worldX = (clientX - rect.left - camera.x) / camera.zoom;
     const worldY = (clientY - rect.top - camera.y) / camera.zoom;
-    const coord = pixelToAxial(worldX, worldY, HEX_SIZE);
+    const coord = worldToHex(worldX, worldY);
     return getTile(state.map, coord) ? coord : null;
   };
 
@@ -641,7 +1325,6 @@ export function InkMapCanvas({
     );
     const clickedCity = tile.cityId ? state.cities[tile.cityId] : undefined;
 
-    // Handle active targeting modes first
     if (selectedUnit && isPlayerTurn && actionMode.kind !== 'idle') {
       if (actionMode.kind === 'move') {
         const reach = reachableHexes.get(key);
@@ -680,7 +1363,6 @@ export function InkMapCanvas({
       }
     }
 
-    // Idle mode: direct click on reachable empty hex moves selected friendly unit
     if (
       selectedUnit &&
       isPlayerTurn &&
@@ -705,7 +1387,7 @@ export function InkMapCanvas({
 
   const modeLabel =
     actionMode.kind === 'move'
-      ? '이동할 헥스를 클릭하세요 (붉은 점선: ZOC 정지)'
+      ? '이동할 헥스를 클릭하세요 (붉은 점선: ZOC 정지 · 이동력 차감)'
       : actionMode.kind === 'attack'
         ? '공격할 적 부대를 클릭하세요'
         : actionMode.kind === 'tactic'
@@ -719,6 +1401,8 @@ export function InkMapCanvas({
                 : actionMode.kind === 'place_trap'
                   ? `${actionMode.trapKind === 'inferno' ? '업화구' : '화구'}를 설치할 인접 헥스를 클릭하세요`
                   : null;
+
+  const cutinOfficer = cutin ? state.officers[cutin.officerId] : undefined;
 
   return (
     <div className="map-stage">
@@ -777,8 +1461,8 @@ export function InkMapCanvas({
           const mx = e.clientX - rect.left;
           const my = e.clientY - rect.top;
           setCamera((c) => {
-            const factor = e.deltaY < 0 ? 1.12 : 0.89;
-            const nextZoom = Math.max(0.55, Math.min(1.85, c.zoom * factor));
+            const factor = e.deltaY < 0 ? 1.14 : 0.88;
+            const nextZoom = Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, c.zoom * factor));
             const scale = nextZoom / c.zoom;
             return {
               zoom: nextZoom,
@@ -789,23 +1473,44 @@ export function InkMapCanvas({
         }}
       />
 
-      {/* Top-left camera controls & targeting banner */}
+      {/* General Tactic / Crit Ink-Wash Cut-in Banner */}
+      {cutin && cutinOfficer && (
+        <div
+          className="cutin-banner"
+          style={{ borderColor: cutin.factionColor }}
+          data-testid="tactic-cutin"
+        >
+          <Portrait officer={cutinOfficer} factionColor={cutin.factionColor} size={64} />
+          <div>
+            <div style={{ fontSize: 12, color: '#e6c57a', fontWeight: 700 }}>
+              {cutin.leaderName} ({cutinOfficer.hanja})
+            </div>
+            <div className="serif-title" style={{ fontSize: 22, fontWeight: 700, color: '#fff6e4' }}>
+              {cutin.title}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Top-left camera controls & LOD zoom indicator */}
       <div className="map-hud-top-left">
         <button
           type="button"
           className="btn"
-          onClick={() => setCamera((c) => ({ ...c, zoom: Math.min(1.85, c.zoom * 1.15) }))}
-          title="확대"
+          data-testid="zoom-in-btn"
+          onClick={() => setCamera((c) => ({ ...c, zoom: Math.min(MAX_ZOOM, c.zoom * 1.22) }))}
+          title="확대 (1.1x 이상 병사 군집 LOD 표시)"
         >
-          ＋
+          ＋ 확대
         </button>
         <button
           type="button"
           className="btn"
-          onClick={() => setCamera((c) => ({ ...c, zoom: Math.max(0.55, c.zoom * 0.87) }))}
-          title="축소"
+          data-testid="zoom-out-btn"
+          onClick={() => setCamera((c) => ({ ...c, zoom: Math.max(MIN_ZOOM, c.zoom * 0.82) }))}
+          title="축소 (전략 광역 뷰)"
         >
-          －
+          － 축소
         </button>
         <button
           type="button"
@@ -814,16 +1519,23 @@ export function InkMapCanvas({
             const canvas = canvasRef.current;
             if (!canvas) return;
             const rect = canvas.getBoundingClientRect();
-            const centerHex = axialToPixel({ q: 11, r: 11 }, HEX_SIZE);
+            const center = hexToWorld({ q: 11, r: 11 });
             setCamera({
-              x: rect.width * 0.5 - centerHex.x * 0.92,
-              y: rect.height * 0.5 - centerHex.y * 0.92,
-              zoom: 0.92,
+              x: rect.width * 0.5 - center.x * 0.96,
+              y: rect.height * 0.5 - center.y * 0.96,
+              zoom: 0.96,
             });
           }}
         >
           중원 중앙
         </button>
+        <span
+          className="floating-card"
+          style={{ padding: '4px 8px', fontSize: 11, fontWeight: 700 }}
+          data-testid="zoom-lod-badge"
+        >
+          {Math.round(camera.zoom * 100)}% · {camera.zoom >= LOD_TROOPS_ZOOM ? '병사 군집 뷰' : '전략 뷰'}
+        </span>
 
         {modeLabel && (
           <div className="mode-banner">

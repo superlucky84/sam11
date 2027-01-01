@@ -294,5 +294,49 @@ describe('Phase 5 — Test Hardening: boundary conditions & clean-original audit
     const hanjiPath = path.resolve(process.cwd(), 'public/assets/textures/hanji-bg.jpg');
     expect(fs.existsSync(hanjiPath)).toBe(true);
     expect(fs.statSync(hanjiPath).size).toBeGreaterThan(5000);
+
+    // v0.2 3-tier evolving castle illustrations
+    for (const file of ['castle_lv1.jpg', 'castle_lv2.jpg', 'castle_lv3.svg']) {
+      const p = path.resolve(process.cwd(), `public/assets/cities/${file}`);
+      expect(fs.existsSync(p), `Missing castle asset: ${p}`).toBe(true);
+      expect(fs.statSync(p).size).toBeGreaterThan(1500);
+    }
+  });
+
+  it('rejects duplicate or already-acted officers in multi-officer domestic commands', () => {
+    let state = createInitialGameState(scenario, { seed: 508, playerFactionId: 'wei' });
+    state.cities['xuchang']!.order = 60;
+
+    // Duplicate officer rejected
+    const dup = dispatchCommand(state, {
+      type: 'patrol',
+      cityId: 'xuchang',
+      officerIds: ['xun_yu', 'xun_yu'],
+    });
+    expect(dup.ok).toBe(false);
+
+    // 4 officers exceeds max 3 rejected
+    const tooMany = dispatchCommand(state, {
+      type: 'patrol',
+      cityId: 'xuchang',
+      officerIds: ['xun_yu', 'cao_cao', 'guo_jia', 'xiahou_dun'],
+    });
+    expect(tooMany.ok).toBe(false);
+
+    // Execute with Xun Yu once -> second action in same turn rejected
+    const first = dispatchCommand(state, {
+      type: 'patrol',
+      cityId: 'xuchang',
+      officerIds: ['xun_yu'],
+    });
+    expect(first.ok).toBe(true);
+    state = first.state;
+
+    const second = dispatchCommand(state, {
+      type: 'train',
+      cityId: 'xuchang',
+      officerIds: ['xun_yu'],
+    });
+    expect(second.ok).toBe(false);
   });
 });

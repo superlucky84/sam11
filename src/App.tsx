@@ -2,8 +2,10 @@ import { useState } from 'react';
 import { InkMapCanvas } from './ui/canvas/InkMapCanvas';
 import { BattleLog } from './ui/components/BattleLog';
 import { CityPanel } from './ui/components/CityPanel';
+import { DomesticModal, type DomesticModalKind } from './ui/components/DomesticModal';
 import { MarchModal } from './ui/components/MarchModal';
 import { NewGameModal } from './ui/components/NewGameModal';
+import { PersonnelModal } from './ui/components/PersonnelModal';
 import { TopBar } from './ui/components/TopBar';
 import { TransportModal } from './ui/components/TransportModal';
 import { UnitPanel } from './ui/components/UnitPanel';
@@ -25,6 +27,7 @@ export function App() {
     fastAi,
     setFastAi,
     toast,
+    visualBatch,
     selectCity,
     selectUnit,
     runCommand,
@@ -33,6 +36,8 @@ export function App() {
     loadGame,
   } = useGameController();
 
+  const [domesticModalKind, setDomesticModalKind] = useState<DomesticModalKind | null>(null);
+  const [showPersonnelModal, setShowPersonnelModal] = useState(false);
   const [showMarchModal, setShowMarchModal] = useState(false);
   const [showTransportModal, setShowTransportModal] = useState(false);
   const [showNewGameModal, setShowNewGameModal] = useState(false);
@@ -67,6 +72,7 @@ export function App() {
           actionMode={actionMode}
           reachableHexes={reachableHexes}
           isPlayerTurn={isPlayerTurn}
+          visualBatch={visualBatch}
           onSelectCity={selectCity}
           onSelectUnit={selectUnit}
           onCancelMode={() => setActionMode({ kind: 'idle' })}
@@ -75,7 +81,6 @@ export function App() {
 
         <aside className="sidebar">
           <div className="sidebar-scroll">
-            {/* Quick switcher for player's cities and active field units */}
             <div className="panel-section" style={{ padding: '8px 10px' }}>
               <div style={{ display: 'flex', gap: 5, flexWrap: 'wrap' }}>
                 {Object.values(state.cities)
@@ -124,7 +129,8 @@ export function App() {
                 state={state}
                 city={selectedCity}
                 isOwnerTurn={isPlayerTurn && selectedCity.factionId === activeFactionId}
-                onCommand={runCommand}
+                onOpenDomestic={(kind) => setDomesticModalKind(kind)}
+                onOpenPersonnel={() => setShowPersonnelModal(true)}
                 onOpenMarch={() => setShowMarchModal(true)}
                 onOpenTransport={() => setShowTransportModal(true)}
               />
@@ -145,6 +151,25 @@ export function App() {
         <div className="toast-banner" role="status" data-testid="toast-banner">
           {toast}
         </div>
+      )}
+
+      {domesticModalKind && selectedCity && (
+        <DomesticModal
+          state={state}
+          city={selectedCity}
+          kind={domesticModalKind}
+          onClose={() => setDomesticModalKind(null)}
+          onConfirm={runCommand}
+        />
+      )}
+
+      {showPersonnelModal && selectedCity && (
+        <PersonnelModal
+          state={state}
+          city={selectedCity}
+          onClose={() => setShowPersonnelModal(false)}
+          onConfirm={runCommand}
+        />
       )}
 
       {showMarchModal && selectedCity && (

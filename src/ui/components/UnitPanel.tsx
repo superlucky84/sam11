@@ -99,10 +99,10 @@ export function UnitPanel({
             <span>지력</span>
             <strong>{derived.stats.intel}</strong>
           </div>
-          <div className="stat-box">
-            <span>이동 / 사거리</span>
+          <div className="stat-box" data-testid="unit-move-stat">
+            <span>잔여 이동력 / 사거리</span>
             <strong>
-              {derived.moveBudget} / {derived.attackRange}칸
+              {unit.remainingMove}/{derived.moveBudget} · {derived.attackRange}칸
             </strong>
           </div>
         </div>
@@ -130,12 +130,12 @@ export function UnitPanel({
             <button
               type="button"
               className={`btn ${actionMode.kind === 'move' ? 'btn-active' : ''}`}
-              disabled={!canAct}
+              disabled={!canAct || unit.remainingMove <= 0}
               onClick={() =>
                 onSetActionMode(actionMode.kind === 'move' ? { kind: 'idle' } : { kind: 'move' })
               }
             >
-              이동 (ZOC 표시)
+              이동 ({unit.remainingMove} 남음)
             </button>
             <button
               type="button"

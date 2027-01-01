@@ -1,29 +1,22 @@
-import { useState } from 'react';
 import {
   AP_COST,
   calculateCityMonthlyYield,
-  FACILITY_BUILD_GOLD,
   FACILITY_LABELS,
+  getCityDevelopmentTier,
   getMergeablePlotPairs,
   getTraitDefinition,
-  MERGE_GOLD_COST,
-  PATROL_GOLD_COST,
-  RECRUIT_GOLD_COST,
-  TRAIN_GOLD_COST,
   type CityState,
-  type FacilityType,
-  type GameCommand,
   type GameState,
 } from '../../core';
+import type { DomesticModalKind } from './DomesticModal';
 import { Portrait } from './Portrait';
-
-const FACILITY_TYPES: FacilityType[] = ['market', 'farm', 'barracks', 'smith', 'stable'];
 
 interface CityPanelProps {
   state: GameState;
   city: CityState;
   isOwnerTurn: boolean;
-  onCommand: (cmd: GameCommand) => void;
+  onOpenDomestic: (kind: DomesticModalKind) => void;
+  onOpenPersonnel: () => void;
   onOpenMarch: () => void;
   onOpenTransport: () => void;
 }
@@ -32,13 +25,14 @@ export function CityPanel({
   state,
   city,
   isOwnerTurn,
-  onCommand,
+  onOpenDomestic,
+  onOpenPersonnel,
   onOpenMarch,
   onOpenTransport,
 }: CityPanelProps) {
-  const [buildType, setBuildType] = useState<FacilityType>('market');
   const faction = state.factions[city.factionId]!;
   const monthly = calculateCityMonthlyYield(state, city);
+  const devTier = getCityDevelopmentTier(city);
   const mergePairs = getMergeablePlotPairs(city);
   const emptyPlots = city.plots.filter((p) => p.facility === null);
   const builtPlots = city.plots.filter((p) => p.facility !== null);
@@ -55,73 +49,137 @@ export function CityPanel({
   ).length;
 
   const canAct = isOwnerTurn && idleOfficersCount > 0;
+  const castleImgSrc =
+    devTier.castleAssetKey === 'castle_lv3'
+      ? '/assets/cities/castle_lv3.svg'
+      : `/assets/cities/${devTier.castleAssetKey}.jpg`;
 
   return (
     <>
-      <div className="panel-section">
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 }}>
-          <div>
-            <h2 className="serif-title" style={{ margin: 0, fontSize: 20 }}>
-              {city.name} <span style={{ fontSize: 14, color: 'var(--ink-muted)' }}>{city.hanja}</span>
-            </h2>
-            <div style={{ fontSize: 12, color: faction.color, fontWeight: 700 }}>{faction.name}</div>
-          </div>
-          <div style={{ textAlign: 'right', fontSize: 11, color: 'var(--ink-secondary)' }}>
-            <div>대기 장수 {idleOfficersCount}/{stationedOfficers.length}명</div>
-            <div>개발 구획 {builtPlots.length}/{city.plots.length}</div>
+      {/* Evolving 3-Tier Castle Visual Header */}
+      <div className="panel-section" style={{ padding: 0, overflow: 'hidden' }}>
+        <div style={{ position: 'relative', height: 128, background: '#e5dac3' }}>
+          <img
+            src={castleImgSrc}
+            alt={`${city.name} ${devTier.label}`}
+            style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }}
+            data-testid="city-castle-art"
+          />
+          <div
+            style={{
+              position: 'absolute',
+              inset: 0,
+              background:
+                'linear-gradient(180deg, rgba(24,20,16,0.12) 0%, rgba(24,20,16,0.78) 100%)',
+              display: 'flex',
+              flexDirection: 'column',
+              justifyContent: 'space-between',
+              padding: '8px 12px',
+              color: '#faf2e1',
+            }}
+          >
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+              <span
+                style={{
+                  padding: '2px 8px',
+                  borderRadius: 4,
+                  fontSize: 11,
+                  fontWeight: 700,
+                  background: faction.color,
+                  border: '1px solid rgba(255,255,255,0.5)',
+                }}
+              >
+                {faction.name}
+              </span>
+              <span
+                style={{
+                  padding: '2px 8px',
+                  borderRadius: 4,
+                  fontSize: 11,
+                  fontWeight: 700,
+                  background: 'rgba(28,23,18,0.82)',
+                  border: '1px solid #d5b473',
+                  color: '#f5d996',
+                }}
+                data-testid="city-tier-badge"
+              >
+                Lv{devTier.tier} {devTier.label}
+              </span>
+            </div>
+
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end' }}>
+              <div>
+                <h2 className="serif-title" style={{ margin: 0, fontSize: 22, color: '#fff8ea' }}>
+                  {city.name}{' '}
+                  <span style={{ fontSize: 14, opacity: 0.8 }}>{city.hanja}</span>
+                </h2>
+              </div>
+              <div style={{ textAlign: 'right', fontSize: 11, opacity: 0.92 }}>
+                <div>
+                  발전도 {devTier.totalFacilityLevels}
+                  {devTier.nextTierAt ? ` / 다음 승급 ${devTier.nextTierAt}` : ' (최고 등급)'}
+                </div>
+                <div>
+                  대기 장수 {idleOfficersCount}/{stationedOfficers.length}명
+                </div>
+              </div>
+            </div>
           </div>
         </div>
 
-        <div className="stat-grid">
-          <div className="stat-box">
-            <span>금 (+{monthly.gold}/월)</span>
-            <strong>{city.gold.toLocaleString()}</strong>
+        <div style={{ padding: '10px 12px' }}>
+          <div className="stat-grid">
+            <div className="stat-box">
+              <span>금 (+{monthly.gold}/월)</span>
+              <strong>{city.gold.toLocaleString()}</strong>
+            </div>
+            <div className="stat-box">
+              <span>병량 (+{monthly.food}/월)</span>
+              <strong>{city.food.toLocaleString()}</strong>
+            </div>
+            <div className="stat-box">
+              <span>수비 병력</span>
+              <strong>{city.troops.toLocaleString()}</strong>
+            </div>
+            <div className="stat-box">
+              <span>성벽 내구</span>
+              <strong>
+                {city.defense}/{city.maxDefense}
+              </strong>
+            </div>
+            <div className="stat-box">
+              <span>기력</span>
+              <strong>{city.morale}</strong>
+            </div>
+            <div className="stat-box">
+              <span>치안</span>
+              <strong>{city.order}</strong>
+            </div>
           </div>
-          <div className="stat-box">
-            <span>병량 (+{monthly.food}/월)</span>
-            <strong>{city.food.toLocaleString()}</strong>
-          </div>
-          <div className="stat-box">
-            <span>수비 병력</span>
-            <strong>{city.troops.toLocaleString()}</strong>
-          </div>
-          <div className="stat-box">
-            <span>성벽 내구</span>
-            <strong>
-              {city.defense}/{city.maxDefense}
-            </strong>
-          </div>
-          <div className="stat-box">
-            <span>기력</span>
-            <strong>{city.morale}</strong>
-          </div>
-          <div className="stat-box">
-            <span>치안</span>
-            <strong>{city.order}</strong>
-          </div>
-        </div>
 
-        <div
-          style={{
-            display: 'flex',
-            gap: 8,
-            flexWrap: 'wrap',
-            marginTop: 8,
-            fontSize: 11,
-            color: 'var(--ink-secondary)',
-          }}
-        >
-          <span>창 {city.weapons.spear.toLocaleString()}</span>
-          <span>극 {city.weapons.halberd.toLocaleString()}</span>
-          <span>노 {city.weapons.bow.toLocaleString()}</span>
-          <span>마 {city.weapons.cavalry.toLocaleString()}</span>
+          <div
+            style={{
+              display: 'flex',
+              gap: 10,
+              flexWrap: 'wrap',
+              marginTop: 7,
+              fontSize: 11.5,
+              color: 'var(--ink-secondary)',
+            }}
+          >
+            <span>창 {city.weapons.spear.toLocaleString()}</span>
+            <span>극 {city.weapons.halberd.toLocaleString()}</span>
+            <span>노 {city.weapons.bow.toLocaleString()}</span>
+            <span>군마 {city.weapons.cavalry.toLocaleString()}</span>
+          </div>
         </div>
       </div>
 
+      {/* Authentic Command Menu (All open Officer-Selection & Comparison Modals) */}
       {isOwnerTurn && (
         <div className="panel-section">
           <h3>
-            <span>군사 · 내정 명령</span>
+            <span>군사 · 정통 내정 · 인사 (장수 직접 선택)</span>
             <span style={{ fontWeight: 400, fontSize: 11 }}>AP {faction.ap}</span>
           </h3>
           <div className="btn-grid">
@@ -132,167 +190,102 @@ export function CityPanel({
               onClick={onOpenMarch}
               data-testid="open-march-btn"
             >
-              부대 출진 (AP {AP_COST.march})
+              ⚔ 부대 출진
             </button>
             <button
               type="button"
               className="btn"
-              disabled={!canAct || faction.ap < AP_COST.recruit || city.gold < RECRUIT_GOLD_COST}
-              onClick={() => onCommand({ type: 'recruit', cityId: city.id })}
+              disabled={!canAct || emptyPlots.length === 0 || faction.ap < AP_COST.buildFacility}
+              onClick={() => onOpenDomestic('build_facility')}
+              data-testid="open-build-modal-btn"
             >
-              모병 ({RECRUIT_GOLD_COST}금)
+              🏗 구획 건설 ({emptyPlots.length}칸)
             </button>
             <button
               type="button"
-              className="btn"
-              disabled={
-                !canAct ||
-                faction.ap < AP_COST.train ||
-                city.gold < TRAIN_GOLD_COST ||
-                city.morale >= 100
-              }
-              onClick={() => onCommand({ type: 'train', cityId: city.id })}
+              className={`btn ${mergePairs.length > 0 ? 'btn-primary' : ''}`}
+              disabled={!canAct || mergePairs.length === 0 || faction.ap < AP_COST.mergeFacilities}
+              onClick={() => onOpenDomestic('merge_facilities')}
+              data-testid="open-merge-modal-btn"
             >
-              훈련 ({TRAIN_GOLD_COST}금)
+              ★ 인접 합병 ({mergePairs.length}쌍)
             </button>
             <button
               type="button"
               className="btn"
-              disabled={
-                !canAct ||
-                faction.ap < AP_COST.patrol ||
-                city.gold < PATROL_GOLD_COST ||
-                city.order >= 100
-              }
-              onClick={() => onCommand({ type: 'patrol', cityId: city.id })}
+              disabled={!canAct || faction.ap < AP_COST.patrol || city.order >= 100}
+              onClick={() => onOpenDomestic('patrol')}
+              data-testid="open-patrol-modal-btn"
             >
-              치안 ({PATROL_GOLD_COST}금)
+              🛡 치안 순찰
             </button>
             <button
               type="button"
               className="btn"
-              style={{ gridColumn: '1 / -1' }}
+              disabled={!canAct || faction.ap < AP_COST.recruit}
+              onClick={() => onOpenDomestic('recruit')}
+              data-testid="open-recruit-modal-btn"
+            >
+              🪖 모병
+            </button>
+            <button
+              type="button"
+              className="btn"
+              disabled={!canAct || faction.ap < AP_COST.train || city.morale >= 100}
+              onClick={() => onOpenDomestic('train')}
+              data-testid="open-train-modal-btn"
+            >
+              🎯 훈련
+            </button>
+            <button
+              type="button"
+              className="btn"
+              disabled={!isOwnerTurn}
+              onClick={onOpenPersonnel}
+              data-testid="open-personnel-modal-btn"
+            >
+              📜 인사 (탐색·포상·전출)
+            </button>
+            <button
+              type="button"
+              className="btn"
               disabled={!canAct || faction.ap < AP_COST.transport || friendlyCitiesCount < 2}
               onClick={onOpenTransport}
             >
-              아군 도시로 물자 수송 (AP {AP_COST.transport})
+              🐎 물자 수송
             </button>
           </div>
         </div>
       )}
 
-      {isOwnerTurn && (
-        <div className="panel-section">
-          <h3>
-            <span>개발 구획 건설 &amp; 인접 흡수 합병</span>
-            <span style={{ fontWeight: 400, fontSize: 11 }}>빈 구획 {emptyPlots.length}칸</span>
-          </h3>
-
-          <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap', marginBottom: 8 }}>
-            {FACILITY_TYPES.map((ft) => (
-              <button
-                key={ft}
-                type="button"
-                className={`btn ${buildType === ft ? 'btn-active' : ''}`}
-                style={{ padding: '4px 7px', fontSize: 11 }}
-                onClick={() => setBuildType(ft)}
-              >
-                {FACILITY_LABELS[ft]} ({FACILITY_BUILD_GOLD[ft]})
-              </button>
+      {/* Built Facilities Breakdown */}
+      <div className="panel-section">
+        <h3>
+          <span>개발 구획 현황</span>
+          <span style={{ fontWeight: 400, fontSize: 11 }}>
+            건설 {builtPlots.length}/{city.plots.length}
+          </span>
+        </h3>
+        {builtPlots.length === 0 ? (
+          <div style={{ fontSize: 12, color: 'var(--ink-muted)' }}>
+            아직 건설된 시설이 없습니다. [구획 건설]로 시장·농장·병영을 세우고 인접 합병으로 성을 발전시켜 보세요.
+          </div>
+        ) : (
+          <div style={{ display: 'flex', gap: 5, flexWrap: 'wrap' }}>
+            {builtPlots.map((p) => (
+              <span key={`${p.coord.q},${p.coord.r}`} className="trait-chip">
+                {FACILITY_LABELS[p.facility!.type]} Lv{p.facility!.level}
+              </span>
             ))}
           </div>
+        )}
+      </div>
 
-          <button
-            type="button"
-            className="btn"
-            style={{ width: '100%', marginBottom: 8 }}
-            disabled={
-              !canAct ||
-              emptyPlots.length === 0 ||
-              faction.ap < AP_COST.buildFacility ||
-              city.gold < FACILITY_BUILD_GOLD[buildType]
-            }
-            data-testid="build-facility-btn"
-            onClick={() => {
-              // Smartly pick an empty plot adjacent to an existing same-type facility to enable absorption merge!
-              const adjacentMatch = emptyPlots.find((ep) =>
-                builtPlots.some(
-                  (bp) =>
-                    bp.facility?.type === buildType &&
-                    bp.facility.level < 3 &&
-                    Math.max(
-                      Math.abs(ep.coord.q - bp.coord.q),
-                      Math.abs(ep.coord.r - bp.coord.r),
-                      Math.abs(-ep.coord.q - ep.coord.r - (-bp.coord.q - bp.coord.r)),
-                    ) === 1,
-                ),
-              );
-              const chosen = adjacentMatch ?? emptyPlots[0];
-              if (chosen) {
-                onCommand({
-                  type: 'build_facility',
-                  cityId: city.id,
-                  plotCoord: chosen.coord,
-                  facilityType: buildType,
-                });
-              }
-            }}
-          >
-            {FACILITY_LABELS[buildType]} Lv1 건설 (인접 우선 · AP {AP_COST.buildFacility})
-          </button>
-
-          {mergePairs.length > 0 && (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 5, marginBottom: 8 }}>
-              <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--cinnabar)' }}>
-                인접 시설 흡수 합병 가능 ({mergePairs.length}쌍)
-              </div>
-              {mergePairs.slice(0, 3).map((pair, idx) => (
-                <div key={idx} className="plot-item" style={{ borderColor: '#c9887a' }}>
-                  <span>
-                    <strong>{FACILITY_LABELS[pair.facilityType]}</strong> → Lv{pair.resultLevel} 합병
-                  </span>
-                  <button
-                    type="button"
-                    className="btn btn-primary"
-                    style={{ padding: '3px 8px', fontSize: 11 }}
-                    disabled={
-                      !canAct ||
-                      faction.ap < AP_COST.mergeFacilities ||
-                      city.gold < MERGE_GOLD_COST
-                    }
-                    data-testid={`merge-facility-btn-${idx}`}
-                    onClick={() =>
-                      onCommand({
-                        type: 'merge_facilities',
-                        cityId: city.id,
-                        targetCoord: pair.target,
-                        sourceCoord: pair.source,
-                      })
-                    }
-                  >
-                    흡수 합병 ({MERGE_GOLD_COST}금)
-                  </button>
-                </div>
-              ))}
-            </div>
-          )}
-
-          {builtPlots.length > 0 && (
-            <div style={{ display: 'flex', gap: 5, flexWrap: 'wrap' }}>
-              {builtPlots.map((p) => (
-                <span key={`${p.coord.q},${p.coord.r}`} className="trait-chip">
-                  {FACILITY_LABELS[p.facility!.type]} Lv{p.facility!.level}
-                </span>
-              ))}
-            </div>
-          )}
-        </div>
-      )}
-
+      {/* Stationed Officers with Large Portraits */}
       <div className="panel-section">
         <h3>
           <span>주둔 장수 ({stationedOfficers.length}명)</span>
-          <span style={{ fontWeight: 400, fontSize: 11 }}>통/무/지/정</span>
+          <span style={{ fontWeight: 400, fontSize: 11 }}>통/무/지/정/매 · 충성</span>
         </h3>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
           {stationedOfficers.map((officer) => {
@@ -303,7 +296,7 @@ export function CityPanel({
                 className="officer-row"
                 style={{ opacity: officer.actedThisTurn || officer.woundedTurns > 0 ? 0.58 : 1 }}
               >
-                <Portrait officer={officer} factionColor={faction.color} size={42} />
+                <Portrait officer={officer} factionColor={faction.color} size={48} />
                 <div style={{ flex: 1, minWidth: 0 }}>
                   <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 4 }}>
                     <strong>
@@ -320,12 +313,15 @@ export function CityPanel({
                   </div>
                   <div style={{ fontSize: 11, color: 'var(--ink-secondary)', marginTop: 2 }}>
                     통{officer.stats.lead} · 무{officer.stats.might} · 지{officer.stats.intel} · 정
-                    {officer.stats.politics}
+                    {officer.stats.politics} · 매{officer.stats.charm}
+                  </div>
+                  <div style={{ fontSize: 10.5, color: 'var(--ink-muted)', marginTop: 1 }}>
+                    충성 {officer.loyalty}
                     {officer.woundedTurns > 0
                       ? ` · 부상(${officer.woundedTurns}턴)`
                       : officer.actedThisTurn
-                        ? ' · 행동완료'
-                        : ''}
+                        ? ' · 이번 턴 행동 완료'
+                        : ' · 명령 대기'}
                   </div>
                 </div>
               </div>

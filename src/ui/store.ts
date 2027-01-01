@@ -7,6 +7,7 @@ import {
   getUnitReachableHexes,
   runAiFactionTurn,
   serializeGameState,
+  type CommandVisualEvent,
   type GameCommand,
   type GameState,
   type TacticId,
@@ -25,6 +26,11 @@ export type ActionMode =
   | { kind: 'cast_confuse' }
   | { kind: 'place_trap'; trapKind: 'orb' | 'inferno' };
 
+export interface VisualBatch {
+  id: number;
+  events: CommandVisualEvent[];
+}
+
 const SCENARIO = loadZhongyuanScenario();
 
 export function useGameController() {
@@ -37,6 +43,7 @@ export function useGameController() {
   const [fastAi, setFastAi] = useState<boolean>(true);
   const [aiRunning, setAiRunning] = useState<boolean>(false);
   const [toast, setToast] = useState<string | null>(null);
+  const [visualBatch, setVisualBatch] = useState<VisualBatch | null>(null);
 
   const showToast = useCallback((message: string) => {
     setToast(message);
@@ -55,7 +62,13 @@ export function useGameController() {
   const reachableHexes = useMemo(() => {
     if (!selectedUnitId || !isPlayerTurn) return new Map();
     const unit = state.units[selectedUnitId];
-    if (!unit || unit.factionId !== activeFactionId || unit.acted || unit.confusedTurns > 0) {
+    if (
+      !unit ||
+      unit.factionId !== activeFactionId ||
+      unit.acted ||
+      unit.confusedTurns > 0 ||
+      unit.remainingMove <= 0
+    ) {
       return new Map();
     }
     if (actionMode.kind !== 'idle' && actionMode.kind !== 'move') {
@@ -67,6 +80,7 @@ export function useGameController() {
   const runCommand = useCallback(
     (command: GameCommand): boolean => {
       let succeeded = false;
+      let emittedVisuals: CommandVisualEvent[] = [];
       setState((prev) => {
         const res = dispatchCommand(prev, command);
         if (!res.ok) {
@@ -74,9 +88,16 @@ export function useGameController() {
           return prev;
         }
         succeeded = true;
+        emittedVisuals = res.visuals;
         return res.state;
       });
       if (succeeded) {
+        if (emittedVisuals.length > 0) {
+          setVisualBatch((prev) => ({
+            id: (prev?.id ?? 0) + 1,
+            events: emittedVisuals,
+          }));
+        }
         if (command.type !== 'move_unit') {
           setActionMode({ kind: 'idle' });
         }
@@ -100,7 +121,7 @@ export function useGameController() {
     }
 
     setAiRunning(true);
-    const delayMs = fastAi ? 30 : 220;
+    const delayMs = fastAi ? 40 : 240;
     const timer = window.setTimeout(() => {
       setState((prev) => {
         if (prev.winnerFactionId !== null) return prev;
@@ -140,6 +161,7 @@ export function useGameController() {
       setSelectedCityId(firstCity?.id ?? null);
       setSelectedUnitId(null);
       setActionMode({ kind: 'idle' });
+      setVisualBatch(null);
       showToast(`${next.factions[playerFactionId]?.name ?? ''} 세력으로 새 게임을 시작했습니다.`);
     },
     [showToast],
@@ -174,10 +196,12 @@ export function useGameController() {
     setSelectedCityId(firstCity?.id ?? null);
     setSelectedUnitId(null);
     setActionMode({ kind: 'idle' });
+    setVisualBatch(null);
     showToast(`저장된 게임(${parsed.state.year}년 ${parsed.state.month}월)을 불러왔습니다.`);
   }, [showToast]);
 
-  const hasSavedGame = typeof window !== 'undefined' && Boolean(window.localStorage.getItem(SAVE_STORAGE_KEY));
+  const hasSavedGame =
+    typeof window !== 'undefined' && Boolean(window.localStorage.getItem(SAVE_STORAGE_KEY));
 
   return {
     state,
@@ -195,6 +219,7 @@ export function useGameController() {
     setFastAi,
     toast,
     showToast,
+    visualBatch,
     selectCity,
     selectUnit,
     runCommand,
