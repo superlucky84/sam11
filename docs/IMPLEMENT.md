@@ -350,6 +350,48 @@ Files:
 - `tests/core/combat.test.ts` (modified)
 - `tests/core/orders.test.ts` (added)
 
+## Phase 14 — v0.4 Three.js 3D 수묵 산수 지형 & HD-2D 전장 렌더러 (완료)
+
+Refs: RQ-19, DC-20, M-19
+
+진입 조건은 Phase 13 완료와 v0.4 문서 확정이다. 기준 시험은 `npm run typecheck && npm test && npm run build` 통과다.
+
+- [x] `three`, `@types/three`를 설치하고 `src/ui/canvas/terrain3d.ts`에 연속 3D 하이트맵 샘플러(산맥 능선 fBm·계곡·하천 침식·도로/도시 평탄화), 수묵 산수 버텍스 컬러 메쉬, 애니메이션 수면 셰이더, `InstancedMesh` 3D 소나무 숲, 발전도별(Lv1~3) 3D 성곽·관문·개발 구획 시설 빌더를 구현했다.
+- [x] `src/ui/canvas/InkMap3DCanvas.tsx`에 팬/줌/회전 3D 카메라, 레이캐스팅 헥스 피킹, 지형 밀착 헥스 격자·이동 범위·ZOC·작전선, HD-2D 부대 병사 군집·주장 초상화 빌보드 스프라이트, 3D 행군/돌격/화염 파티클·피해 팝업·컷인 배너를 구현했다.
+- [x] `src/App.tsx`와 `src/ui/canvas/InkMapCanvas.tsx`에 기본 3D 수묵 산수 렌더러 및 `3D 산수화 / 2D 평면` 즉시 전환(WebGL 미지원 시 자동 폴백)을 연동했다.
+
+종료 조건은 `src/core/` 무변경 상태에서 3D 지형·성곽·부대·초상화·작전선·상호작용이 타입 오류 및 빌드 오류 없이 동작하는 것이다.
+
+`npm run typecheck`, `npm test`(11파일 53테스트 통과), `npm run build` 무오류 통과를 확인했다.
+
+Files:
+- `docs/DESIGN.md` (modified)
+- `docs/REQUIREMENTS.md` (modified)
+- `package-lock.json` (modified)
+- `package.json` (modified)
+- `src/App.tsx` (modified)
+- `src/ui/canvas/InkMap3DCanvas.tsx` (added)
+- `src/ui/canvas/InkMapCanvas.tsx` (modified)
+- `src/ui/canvas/terrain3d.ts` (added)
+
+## Phase 15 — v0.4 Test Hardening & 3D Integration Test (완료)
+
+Refs: RQ-19, DC-20, M-19
+
+진입 조건은 Phase 14 완료다. 기준 시험은 전체 단위 테스트(`npm test`), 저작권/엔진 경계 검증, 실브라우저 WebGL 3D E2E 통과다.
+
+- [x] `tests/core/hardening.test.ts` 및 전체 스위트(`npm test`, 11파일 53테스트)로 `src/core/`의 DOM/Three.js 무의존성과 기존 기능 회귀 없음을 확인했다.
+- [x] 실브라우저(`vite preview`, 1440×900)에서 3D 수묵 산수 지형(연속 산맥 굴곡·계곡 하천·3D 소나무 숲 그림자·3D 성곽), 카메라 확대(`129%~157%`)/회전, 허창 → `수춘 거점 공략` 목표 출진(3D 기병 군집·주장 초상화 빌보드·3D 점선 작전선), `3D ↔ 2D` 전환을 종단 검증하고 문서·체크리스트를 동기화했다.
+
+종료 조건은 M-19 검증 완료(M4 실기 항목은 미검증 표기), `docatlas check --strict` 통과 및 최종 푸시다.
+
+Files:
+- `docs/IMPLEMENT.md` (modified)
+- `docs/MANUAL_TEST_CHECKLIST.md` (modified)
+- `handsoff.md` (modified)
+
+
+
 
 
 

@@ -690,6 +690,7 @@ interface InkMapCanvasProps {
   onSelectUnit: (unitId: string | null) => void;
   onCancelMode: () => void;
   onCommand: (cmd: GameCommand) => void;
+  onSwitchTo3D?: () => void;
 }
 
 export function InkMapCanvas({
@@ -704,6 +705,7 @@ export function InkMapCanvas({
   onSelectUnit,
   onCancelMode,
   onCommand,
+  onSwitchTo3D,
 }: InkMapCanvasProps) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const paperImageRef = useRef<HTMLImageElement | null>(null);
@@ -1792,6 +1794,16 @@ export function InkMapCanvas({
         >
           중원 중앙
         </button>
+        {onSwitchTo3D && (
+          <button
+            type="button"
+            className="btn btn-primary"
+            data-testid="toggle-map-mode-btn"
+            onClick={onSwitchTo3D}
+          >
+            3D 산수화 전환
+          </button>
+        )}
         <span
           className="floating-card"
           style={{ padding: '4px 8px', fontSize: 11, fontWeight: 700 }}

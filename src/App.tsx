@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { InkMap3DCanvas } from './ui/canvas/InkMap3DCanvas';
 import { InkMapCanvas } from './ui/canvas/InkMapCanvas';
 import { BattleLog } from './ui/components/BattleLog';
 import { CityPanel } from './ui/components/CityPanel';
@@ -27,6 +28,7 @@ export function App() {
     fastAi,
     setFastAi,
     toast,
+    showToast,
     visualBatch,
     selectCity,
     selectUnit,
@@ -36,6 +38,7 @@ export function App() {
     loadGame,
   } = useGameController();
 
+  const [mapMode, setMapMode] = useState<'3d' | '2d'>('3d');
   const [domesticModalKind, setDomesticModalKind] = useState<DomesticModalKind | null>(null);
   const [showPersonnelModal, setShowPersonnelModal] = useState(false);
   const [showMarchModal, setShowMarchModal] = useState(false);
@@ -65,19 +68,41 @@ export function App() {
       />
 
       <div className="workspace">
-        <InkMapCanvas
-          state={state}
-          selectedCityId={selectedCityId}
-          selectedUnitId={selectedUnitId}
-          actionMode={actionMode}
-          reachableHexes={reachableHexes}
-          isPlayerTurn={isPlayerTurn}
-          visualBatch={visualBatch}
-          onSelectCity={selectCity}
-          onSelectUnit={selectUnit}
-          onCancelMode={() => setActionMode({ kind: 'idle' })}
-          onCommand={runCommand}
-        />
+        {mapMode === '3d' ? (
+          <InkMap3DCanvas
+            state={state}
+            selectedCityId={selectedCityId}
+            selectedUnitId={selectedUnitId}
+            actionMode={actionMode}
+            reachableHexes={reachableHexes}
+            isPlayerTurn={isPlayerTurn}
+            visualBatch={visualBatch}
+            onSelectCity={selectCity}
+            onSelectUnit={selectUnit}
+            onCancelMode={() => setActionMode({ kind: 'idle' })}
+            onCommand={runCommand}
+            onSwitchTo2D={() => setMapMode('2d')}
+            onFallbackTo2D={() => {
+              setMapMode('2d');
+              showToast('WebGL을 사용할 수 없어 2D 수묵화 지도로 전환했습니다.');
+            }}
+          />
+        ) : (
+          <InkMapCanvas
+            state={state}
+            selectedCityId={selectedCityId}
+            selectedUnitId={selectedUnitId}
+            actionMode={actionMode}
+            reachableHexes={reachableHexes}
+            isPlayerTurn={isPlayerTurn}
+            visualBatch={visualBatch}
+            onSelectCity={selectCity}
+            onSelectUnit={selectUnit}
+            onCancelMode={() => setActionMode({ kind: 'idle' })}
+            onCommand={runCommand}
+            onSwitchTo3D={() => setMapMode('3d')}
+          />
+        )}
 
         <aside className="sidebar">
           <div className="sidebar-scroll">
