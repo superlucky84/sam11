@@ -180,13 +180,19 @@ Files:
 - `docs/IMPLEMENT.md` (modified)
 - `tests/core/hardening.test.ts` (added)
 
-## Phase 6 — Integration Test
+## Phase 6 — Integration Test (완료)
 
 Refs: RQ-1, RQ-2, RQ-3, RQ-4, RQ-5, RQ-6, RQ-7, RQ-8, RQ-9, RQ-10, DC-1, DC-2, DC-3, DC-4, DC-5, DC-6, DC-7, DC-8, M-1, M-2, M-3, M-4, M-5, M-6, M-7, M-8, M-9, M-10
 
 진입 조건은 Phase 5 완료다. 기준 시험은 새 빌드 결과물에서 브라우저 E2E 플레이와 M-1~M-10 수동 검증표 전 항목 확인이다.
 
-- [ ] 내장 브라우저로 새 게임 시작, 구획 합병, 출진, ZOC·전법·화계 연쇄 미리보기 및 실행, AI 턴 진행, 저장/새로고침/불러오기, 승패 조건 동작을 종단 검증한다.
-- [ ] `docs/MANUAL_TEST_CHECKLIST.md`와 `handsoff.md`에 검증 결과, 스크린샷 확인, 잔여 과제(v0.2 후보)를 기록한다.
+- [x] 내장 브라우저(`http://127.0.0.1:4173`, 1440×900)로 새 게임 시작, 시장 Lv1 2회 건설 및 인접 흡수 합병(Lv2), 부대 출진, ZOC·전술 명령·화계 대상 지정, 턴 종료 및 AI 3세력(유비·여포·원술) 내정·합병·출진·공성 진행, 저장/새로고침/불러오기 복원을 종단 검증했다.
+- [x] E2E에서 발견된 `favicon.ico` 404를 `index.html` 인라인 SVG 낙관 아이콘으로 해소하고, `docs/MANUAL_TEST_CHECKLIST.md`와 `handsoff.md`에 검증 결과와 v0.2 잔여 과제를 기록했다.
 
-종료 조건은 M-1~M-10 검증 완료(또는 M4 실기 전용 항목은 미검증 표기)와 최종 푸시다.
+종료 조건은 M-1~M-10 검증 완료(M4 실기 항목은 미검증 표기)와 최종 푸시다.
+
+Files:
+- `docs/IMPLEMENT.md` (modified)
+- `docs/MANUAL_TEST_CHECKLIST.md` (modified)
+- `handsoff.md` (modified)
+- `index.html` (modified)

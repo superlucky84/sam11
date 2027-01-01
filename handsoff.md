@@ -1,27 +1,35 @@
 # sam11 · 개발 인수인계
 
-**Phase 3 완료 · 2026-12-31** — 3단계 계층형 Utility AI(`src/core/ai.ts`)와 5개 시드 × 50턴 헤드리스 AI vs AI 시뮬레이션 검증(3.6초, 건설·흡수 합병·출진·전투·도시 점령·결정론적 재현 100% 통과)을 완료했다.
+**MVP v0.1 전 단계(Phase 0~6) 완료 · 2026-12-31** — 저작권 클린 오리지널 2D 수묵화 헥스 삼국 전략 게임 MVP의 코어 엔진, 30종 특기, 3단계 Utility AI, 2D 수묵화 Canvas/React UI, 대표 장수 AI 수묵화 초상화 12종 + 한지 텍스처, 44개 자동 테스트, 실브라우저 E2E 통합 검증을 모두 완료했다.
 
 ## 완료된 작업
 
-- **Phase 0**: 피벗 초기화 및 4종 정본 문서 확정 (커밋 `977861a`)
-- **Phase 1**: Vite/TS/React/Vitest 스캐폴딩, 헥스·ZOC·A*·RNG 코어 및 오리지널 중원 DB (커밋 `270cf6b`)
-- **Phase 2**: 내정 구획 합병, 5병과 전투/전법/공성, 화계 BFS 연쇄, 특기 30종 엔진 및 34테스트 (커밋 `f972f87`)
-- **Phase 3**:
-  - `src/core/ai.ts`: 세력 전략 → 도시 내정/흡수 합병/출진 → 부대 전술(퇴각·공성·전법·화계·혼란·A* 진군) 3단계 Utility AI 및 헤드리스 시뮬레이션 러너
-  - `src/core/engine.ts`: 불변 `map` 참조 공유 기반 `cloneMutableGameState` 최적화(시뮬레이션 4배 이상 가속)
-  - `tests/core/ai.test.ts`: 5시드 × 50턴 자동 시뮬레이션 및 시드 결정론 검증 (총 8파일 36테스트 통과)
+- **Phase 0** (`977861a`): 피벗 초기화, 기존 `lab/` 제거, Doc-Driven 4종 문서 확정
+- **Phase 1** (`270cf6b`): Vite/TS/React/Vitest 스캐폴딩, Axial 헥스·ZOC·A*·Mulberry32 RNG, 오리지널 중원 32×24·6도시·2관문·4세력·48장수·30특기 DB
+- **Phase 2** (`f972f87`): 10일 턴제·AP·인접 구획 흡수 합병(Lv1→3), 5병과·8종 전법·공성/점령, 화계 및 화구 BFS 연쇄 폭발, 특기 30종 훅 레지스트리, JSON 저장/복원
+- **Phase 3** (`a67d849`): 3단계 계층형 Utility AI 및 5시드 × 50턴 헤드리스 시뮬레이션(3.6초, 건설·합병·출진·전투·도시 점령 검증)
+- **Phase 4** (`474f1aa`): DPR 대응 2D 수묵화 Canvas 맵 렌더러, ZOC/전투/화계 연쇄 실시간 미리보기 HUD, 도시/부대/출진/수송/새 게임 모달, 오리지널 AI 수묵화 초상화 12종 + 한지 배경 텍스처 + 낙관 폴백
+- **Phase 5** (`7a8295a`): 경계 조건 회귀 테스트(AP 0, 병량 고갈, 완전 포위 ZOC, 맵 끝 강제 이동, 3중 화구 연쇄, 통일 승리, 손상 JSON 거부) + 전수 저작권 클린 감사 및 에셋 무결성 검증 (9파일 44테스트 통과)
+- **Phase 6**: 실브라우저(`1440×900`, `vite preview`) E2E 통합 검증 완료 — 초기 로드·초상화 표시·시장 Lv1→Lv2 흡수 합병·부대 출진·ZOC 오버레이·화계 대상 모드·턴 종료 및 AI 3세력 진행·저장/새로고침/불러오기 복원 확인 및 `favicon.ico` 404 해소
 
-## 다음 재개 지점
+## M4 macOS 로컬 실행 방법
 
-- **Phase 4 진행 중**: 대표 장수 12명 AI 수묵화 초상화 + 한지 배경 텍스처 배치 → 2D 수묵화 Canvas 맵 렌더러 & QoL 미리보기 오버레이 & React HUD 구현 → Phase 5(Test Hardening) → Phase 6(Integration Test)
+~~~sh
+git checkout pivot/original-hex-strategy
+git pull
+npm install
+npm run dev
+~~~
 
-## 미결 사항 (TBD) 및 블로커
+브라우저에서 표시되는 로컬 주소(기본 `http://localhost:5173`)를 열면 즉시 플레이할 수 있다.
 
-- **블로커**: 없음
-- **TBD**: 정식 오리지널 게임 타이틀(DC-9), Tauri macOS 패키징 시점(DC-10), Web Audio 효과음/BGM 파이프라인(DC-11)
+## 미검증 사항 및 v0.2 후속 후보
+
+- **미검증**: M4 macOS 실기 브라우저 실행(M-2, M-9 실기 항목)
+- **TBD**: 정식 오리지널 게임 타이틀(DC-9), Tauri macOS 네이티브 앱 패키징(DC-10), Web Audio 효과음/BGM(DC-11)
+- **v0.2 추천 확장**: 나머지 장수 36명 수묵화 초상화 추가 생성, 전법/화염 Canvas 애니메이션 강화, 2D 일기토/설전 및 기교 트리·외교 추가, 42도시 중원 전도 확장
 
 ## 최신 기준 커밋
 
-- Phase 2 커밋: `f972f87`
-- 현재 브랜치: `pivot/original-hex-strategy` (Phase 3 커밋 및 푸시 진행)
+- 브랜치: `pivot/original-hex-strategy`
+- Phase 5 커밋: `7a8295a` (Phase 6 최종 마감 커밋 푸시 예정)
