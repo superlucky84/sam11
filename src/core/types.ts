@@ -144,6 +144,7 @@ export interface UnitState {
   maxTroops: number;
   morale: number; // 기력 (0~100)
   food: number;
+  remainingMove: number; // 이번 턴 잔여 이동력
   acted: boolean;
   confusedTurns: number;
 }
@@ -233,3 +234,51 @@ export interface GameState {
   nextEntityId: number;
   logs: GameLogEntry[];
 }
+
+export type CommandVisualEvent =
+  | {
+      kind: 'move';
+      unitId: string;
+      factionId: string;
+      branch: UnitBranch;
+      leaderName: string;
+      path: HexCoord[];
+      stoppedByZoc: boolean;
+    }
+  | {
+      kind: 'attack';
+      attackerId: string;
+      attackerFactionId: string;
+      attackerBranch: UnitBranch;
+      leaderOfficerId: string;
+      leaderName: string;
+      attackerCoord: HexCoord;
+      defenderCoord: HexCoord;
+      damage: number;
+      counterDamage: number;
+      crit: boolean;
+      tacticId?: string;
+      tacticName?: string;
+      tacticSucceeded: boolean;
+      forcedMoveTo: HexCoord | null;
+    }
+  | {
+      kind: 'siege';
+      attackerId: string;
+      attackerFactionId: string;
+      leaderOfficerId: string;
+      leaderName: string;
+      attackerCoord: HexCoord;
+      cityCoord: HexCoord;
+      cityName: string;
+      defenseDamage: number;
+      troopsDamage: number;
+      captured: boolean;
+    }
+  | {
+      kind: 'fire';
+      origin: HexCoord;
+      ignitedCoords: HexCoord[];
+      detonatedTraps: HexCoord[];
+      factionId: string | null;
+    };

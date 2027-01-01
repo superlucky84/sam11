@@ -34,6 +34,7 @@ describe('core/fire — fire traps, wind spread, BFS chain detonation, and exact
       maxTroops: 4000,
       morale: 90,
       food: 2000,
+      remainingMove: 16,
       acted: false,
       confusedTurns: 0,
     };
@@ -48,6 +49,7 @@ describe('core/fire — fire traps, wind spread, BFS chain detonation, and exact
       maxTroops: 5000,
       morale: 80,
       food: 2000,
+      remainingMove: 16,
       acted: false,
       confusedTurns: 0,
     };
@@ -104,6 +106,7 @@ describe('core/fire — fire traps, wind spread, BFS chain detonation, and exact
       maxTroops: 3000,
       morale: 80,
       food: 1500,
+      remainingMove: 16,
       acted: false,
       confusedTurns: 0,
     };
@@ -118,6 +121,7 @@ describe('core/fire — fire traps, wind spread, BFS chain detonation, and exact
       maxTroops: 4000,
       morale: 80,
       food: 1500,
+      remainingMove: 16,
       acted: false,
       confusedTurns: 0,
     };
@@ -132,6 +136,7 @@ describe('core/fire — fire traps, wind spread, BFS chain detonation, and exact
       maxTroops: 4000,
       morale: 80,
       food: 1500,
+      remainingMove: 16,
       acted: false,
       confusedTurns: 0,
     };
@@ -162,6 +167,7 @@ describe('core/fire — fire traps, wind spread, BFS chain detonation, and exact
       maxTroops: 3000,
       morale: 80,
       food: 1500,
+      remainingMove: 16,
       acted: false,
       confusedTurns: 0,
     };

@@ -56,6 +56,7 @@ function makeUnit(
     maxTroops: 5000,
     morale: 80,
     food: 1000,
+    remainingMove: 16,
     acted: false,
     confusedTurns: 0,
   };

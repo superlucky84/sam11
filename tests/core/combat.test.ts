@@ -69,6 +69,7 @@ describe('core/combat & engine — 5 branches, tactics, siege, capture, and save
       maxTroops: 5000,
       morale: 90,
       food: 2000,
+      remainingMove: 16,
       acted: false,
       confusedTurns: 0,
     };
@@ -83,6 +84,7 @@ describe('core/combat & engine — 5 branches, tactics, siege, capture, and save
       maxTroops: 5000,
       morale: 85,
       food: 2000,
+      remainingMove: 16,
       acted: false,
       confusedTurns: 0,
     };
@@ -129,6 +131,7 @@ describe('core/combat & engine — 5 branches, tactics, siege, capture, and save
       maxTroops: 4500,
       morale: 90,
       food: 2000,
+      remainingMove: 16,
       acted: false,
       confusedTurns: 0,
     };
@@ -144,6 +147,7 @@ describe('core/combat & engine — 5 branches, tactics, siege, capture, and save
       maxTroops: 5000,
       morale: 80,
       food: 2000,
+      remainingMove: 16,
       acted: false,
       confusedTurns: 0,
     };
@@ -180,6 +184,7 @@ describe('core/combat & engine — 5 branches, tactics, siege, capture, and save
       maxTroops: 3000,
       morale: 90,
       food: 2000,
+      remainingMove: 16,
       acted: false,
       confusedTurns: 0,
     };
@@ -194,6 +199,7 @@ describe('core/combat & engine — 5 branches, tactics, siege, capture, and save
       maxTroops: 4000,
       morale: 80,
       food: 2000,
+      remainingMove: 16,
       acted: false,
       confusedTurns: 0,
     };
@@ -208,6 +214,7 @@ describe('core/combat & engine — 5 branches, tactics, siege, capture, and save
       maxTroops: 3000,
       morale: 80,
       food: 2000,
+      remainingMove: 16,
       acted: false,
       confusedTurns: 0,
     };
@@ -222,6 +229,7 @@ describe('core/combat & engine — 5 branches, tactics, siege, capture, and save
       maxTroops: 4000,
       morale: 80,
       food: 2000,
+      remainingMove: 16,
       acted: false,
       confusedTurns: 0,
     };
@@ -264,6 +272,7 @@ describe('core/combat & engine — 5 branches, tactics, siege, capture, and save
       maxTroops: 6000,
       morale: 90,
       food: 3000,
+      remainingMove: 16,
       acted: false,
       confusedTurns: 0,
     };

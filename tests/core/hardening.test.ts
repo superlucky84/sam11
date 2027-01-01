@@ -69,6 +69,7 @@ describe('Phase 5 — Test Hardening: boundary conditions & clean-original audit
       maxTroops: 2000,
       morale: 60,
       food: 0,
+      remainingMove: 16,
       acted: false,
       confusedTurns: 0,
     };
@@ -109,6 +110,7 @@ describe('Phase 5 — Test Hardening: boundary conditions & clean-original audit
       maxTroops: 4000,
       morale: 80,
       food: 1500,
+      remainingMove: 16,
       acted: false,
       confusedTurns: 0,
     };
@@ -126,7 +128,8 @@ describe('Phase 5 — Test Hardening: boundary conditions & clean-original audit
         maxTroops: 2000,
         morale: 80,
         food: 1000,
-        acted: false,
+        remainingMove: 16,
+      acted: false,
         confusedTurns: 0,
       };
     });
@@ -163,6 +166,7 @@ describe('Phase 5 — Test Hardening: boundary conditions & clean-original audit
       maxTroops: 4000,
       morale: 90,
       food: 1500,
+      remainingMove: 16,
       acted: false,
       confusedTurns: 0,
     };
@@ -177,6 +181,7 @@ describe('Phase 5 — Test Hardening: boundary conditions & clean-original audit
       maxTroops: 4000,
       morale: 80,
       food: 1500,
+      remainingMove: 16,
       acted: false,
       confusedTurns: 0,
     };
@@ -236,6 +241,7 @@ describe('Phase 5 — Test Hardening: boundary conditions & clean-original audit
       maxTroops: 6000,
       morale: 95,
       food: 2000,
+      remainingMove: 16,
       acted: false,
       confusedTurns: 0,
     };

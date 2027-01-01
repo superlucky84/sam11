@@ -267,7 +267,13 @@ export function getUnitReachableHexes(
   unitId: string,
 ): Map<string, ReachableHexInfo> {
   const unit = state.units[unitId];
-  if (!unit || unit.troops <= 0 || unit.acted || unit.confusedTurns > 0) {
+  if (
+    !unit ||
+    unit.troops <= 0 ||
+    unit.acted ||
+    unit.confusedTurns > 0 ||
+    unit.remainingMove <= 0
+  ) {
     return new Map();
   }
 
@@ -280,7 +286,7 @@ export function getUnitReachableHexes(
     moverFactionId: unit.factionId,
     moverUnitId: unit.id,
     branch: unit.branch,
-    moveBudget: derived.moveBudget,
+    moveBudget: unit.remainingMove,
     ignoreZoc: moveMods.ignoreZoc,
     ignoreForestPenalty: moveMods.ignoreForestPenalty,
     ignoreFordPenalty: moveMods.ignoreFordPenalty,
@@ -390,6 +396,16 @@ export function marchUnit(
   const unitId = `unit_${state.nextEntityId}`;
   state.nextEntityId += 1;
 
+  const squadTraitIds = Array.from(
+    new Set(
+      params.officerIds
+        .map((oid) => state.officers[oid]?.traitId)
+        .filter((tid): tid is string => Boolean(tid)),
+    ),
+  );
+  const moveMods = evaluateMoveModifiers(squadTraitIds, params.branch);
+  const initialMove = BRANCH_BASE_MOVE[params.branch] + moveMods.moveBudgetBonus;
+
   const unit: UnitState = {
     id: unitId,
     factionId: params.factionId,
@@ -401,6 +417,7 @@ export function marchUnit(
     maxTroops: troops,
     morale: Math.max(40, city.morale),
     food,
+    remainingMove: initialMove,
     acted: false,
     confusedTurns: 0,
   };
@@ -432,7 +449,7 @@ export function moveUnit(
   state: GameState,
   unitId: string,
   destination: HexCoord,
-): { ok: boolean; error?: string; stoppedByZoc?: boolean } {
+): { ok: boolean; error?: string; stoppedByZoc?: boolean; path?: HexCoord[]; cost?: number } {
   const unit = state.units[unitId];
   if (!unit || unit.troops <= 0) {
     return { ok: false, error: '유효하지 않은 부대입니다.' };
@@ -441,7 +458,10 @@ export function moveUnit(
     return { ok: false, error: '이미 행동했거나 혼란 상태인 부대입니다.' };
   }
   if (hexEqual(unit.coord, destination)) {
-    return { ok: true, stoppedByZoc: false };
+    return { ok: true, stoppedByZoc: false, path: [{ ...unit.coord }], cost: 0 };
+  }
+  if (unit.remainingMove <= 0) {
+    return { ok: false, error: '이번 턴의 이동력을 모두 소진했습니다.' };
   }
 
   const derived = getUnitDerivedStats(state, unit);
@@ -453,7 +473,7 @@ export function moveUnit(
     moverFactionId: unit.factionId,
     moverUnitId: unit.id,
     branch: unit.branch,
-    moveBudget: derived.moveBudget,
+    moveBudget: unit.remainingMove,
     ignoreZoc: moveMods.ignoreZoc,
     ignoreForestPenalty: moveMods.ignoreForestPenalty,
     ignoreFordPenalty: moveMods.ignoreFordPenalty,
@@ -462,11 +482,12 @@ export function moveUnit(
   });
 
   if (!path) {
-    return { ok: false, error: '이동할 수 없는 위치입니다.' };
+    return { ok: false, error: '잔여 이동력으로 도달할 수 없는 위치입니다.' };
   }
 
   unit.coord = { ...destination };
-  return { ok: true, stoppedByZoc: path.stoppedByZoc };
+  unit.remainingMove = path.stoppedByZoc ? 0 : Math.max(0, unit.remainingMove - path.cost);
+  return { ok: true, stoppedByZoc: path.stoppedByZoc, path: path.path, cost: path.cost };
 }
 
 export function returnUnitToCity(

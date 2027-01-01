@@ -196,3 +196,80 @@ Files:
 - `docs/MANUAL_TEST_CHECKLIST.md` (modified)
 - `handsoff.md` (modified)
 - `index.html` (modified)
+
+## Phase 7 — v0.2 코어: 잔여 이동력·다인 내정 미리보기·인사·성 발전도 (완료)
+
+Refs: RQ-11, RQ-12, RQ-13, RQ-15, DC-12, DC-13, DC-14, DC-16, M-11, M-12, M-13, M-15
+
+진입 조건은 Phase 6 완료와 v0.2 문서 확정이다. 기준 시험은 `npm run typecheck && npm test` 전체 통과다.
+
+- [x] `UnitState.remainingMove`를 도입해 이동 시 경로 비용 차감, ZOC 정지 시 0 소진, 턴 시작 시 초기화를 구현하고 이동 경로 배열(`CommandVisualEvent`) 반환을 지원한다.
+- [x] 내정 명령(건설·합병·모병·훈련·치안·수송)을 1~3명 장수 지정(`officerIds`)으로 확장하고, UI와 공용인 예상 효과 비교 함수(`previewDomesticAction`)를 구현한다.
+- [x] 인사 명령 3종(`transfer_officer`, `reward_officer`, `search_city`)과 도시 발전도 등급 계산(`getCityDevelopmentTier`)을 구현한다.
+- [x] 잔여 이동력 고갈, 다인 내정 효율 비교, 인사 명령, 성 발전도 등급 단위 테스트(`tests/core/v02-core.test.ts`)를 추가한다.
+
+종료 조건은 기존 44개 테스트 + 신규 Phase 7 단위 테스트 100% 통과다.
+
+`npm run typecheck`, `npm test`(10파일 48테스트 통과)를 확인했다.
+
+Files:
+- `docs/DESIGN.md` (modified)
+- `docs/IMPLEMENT.md` (modified)
+- `docs/MANUAL_TEST_CHECKLIST.md` (modified)
+- `docs/REQUIREMENTS.md` (modified)
+- `src/core/combat.ts` (modified)
+- `src/core/domestic.ts` (modified)
+- `src/core/engine.ts` (modified)
+- `src/core/types.ts` (modified)
+- `tests/core/combat.test.ts` (modified)
+- `tests/core/fire.test.ts` (modified)
+- `tests/core/hardening.test.ts` (modified)
+- `tests/core/hex.test.ts` (modified)
+- `tests/core/v02-core.test.ts` (added)
+
+## Phase 8 — v0.2 정통 내정·인사·출진 UX 전면 개편 & 수묵화 에셋 확충
+
+Refs: RQ-12, RQ-13, RQ-15, RQ-16, DC-13, DC-14, DC-16, DC-17, M-12, M-13, M-15, M-16
+
+진입 조건은 Phase 7 완료다. 기준 시험은 `npm run typecheck && npm run build` 통과 및 전 에셋 무결성 검사 통과다.
+
+- [ ] 내장 AI 이미지 생성으로 3단계 수묵화 성곽 일러스트(`castle_lv1~3.jpg`)와 핵심 장수 12명의 수묵화 초상화(총 24명)를 제작·배치한다.
+- [ ] 자동 실행을 제거하고 장수 1~3명 직접 선택, 능력치 정렬, 큰 초상화, 실시간 예상 효과 비교 미리보기를 갖춘 정통 내정·구획 건설·인사 모달(`DomesticModal.tsx`, `PersonnelModal.tsx`)을 구현한다.
+- [ ] 출진 편성 모달(`MarchModal.tsx`)을 큰 초상화, 능력치/병과적성 정렬, 주장/부장 슬롯, 전투력/이동력/전법 미리보기 UI로 전면 개편하고, 도시 패널(`CityPanel.tsx`)에 발전도별 성곽 일러스트와 구획별 상세 상태를 표시한다.
+
+종료 조건은 모든 도시에서 초상화가 풍부하게 노출되고 내정·인사·출진 전 명령을 장수 선택+비교 UI로 실행할 수 있는 것이다.
+
+## Phase 9 — v0.2 2D 수묵화 줌 LOD 병사 군집, 이동·돌격 애니메이션 & 성장형 성 렌더링
+
+Refs: RQ-14, RQ-15, DC-15, DC-16, M-14, M-15
+
+진입 조건은 Phase 8 완료다. 기준 시험은 `npm run typecheck && npm run build` 통과다.
+
+- [ ] `InkMapCanvas.tsx`에 `requestAnimationFrame` 기반 애니메이션 시스템을 도입해 경로 보간 이동, 행군 바운스, 흙먼지 파티클을 구현한다.
+- [ ] 공격·전법·돌격 시 가속 돌진, 충돌 화면 흔들림, 타격/화염 파티클, 떠오르는 피해 숫자 팝업, 장수 수묵화 컷인 배너를 구현한다.
+- [ ] `camera.zoom >= 1.08`에서 병력 규모에 비례한 병종별 병사 군집(LOD)을 렌더링하고, 발전도(Lv1~3)에 따라 성벽·망루·누각 디테일이 달라지는 성곽 렌더링을 구현한다.
+
+종료 조건은 확대/축소 LOD 전환, 경로 이동 애니메이션, 돌격/전법 연출, 3단계 성곽 외형이 60fps 수준으로 부드럽게 동작하는 것이다.
+
+## Phase 10 — v0.2 Test Hardening
+
+Refs: RQ-11, RQ-12, RQ-13, RQ-14, RQ-15, RQ-16, DC-12, DC-13, DC-14, DC-15, DC-16, DC-17, M-11, M-12, M-13, M-14, M-15, M-16
+
+진입 조건은 Phase 9 완료다. 기준 시험은 전체 단위/AI 50턴 시뮬레이션/경계값 회귀 테스트 통과다.
+
+- [ ] 다중 분할 이동 후 잔여 이동력 초과 차단, ZOC 진입 후 추가 이동 차단, 다인 내정 중복 장수/행동완료 장수 거부, 포상 충성 상한 100, 구버전 세이브 호환(`remainingMove` 마이그레이션) 경계 테스트를 보강한다.
+- [ ] 24종 초상화 + 3단계 성곽 일러스트 파일 무결성 및 전체 `src/` 저작권 클린 감사를 갱신·통과한다.
+
+종료 조건은 모든 자동 테스트와 프로덕션 빌드 무오류 통과다.
+
+## Phase 11 — v0.2 Integration Test
+
+Refs: RQ-11, RQ-12, RQ-13, RQ-14, RQ-15, RQ-16, DC-12, DC-13, DC-14, DC-15, DC-16, DC-17, M-11, M-12, M-13, M-14, M-15, M-16
+
+진입 조건은 Phase 10 완료다. 기준 시험은 새 빌드 결과물(`vite preview`)에서 실브라우저 E2E 검증 통과다.
+
+- [ ] 실브라우저에서 ① 내정 모달 장수 선택·능력치 정렬·예상치 비교 후 실행, ② 출진 모달 큰 초상화·정렬·출진, ③ 부대 이동 후 잔여 이동력 차감 확인 및 이동 애니메이션, ④ 확대 줌 LOD 병사 군집 및 발전도별 성곽 표시, ⑤ 인사 명령(전출/포상/탐색) 및 저장/불러오기를 종단 검증한다.
+- [ ] `docs/MANUAL_TEST_CHECKLIST.md`, `docs/IMPLEMENT.md`, `handsoff.md`에 결과를 기록하고 `docatlas check --strict` 통과 후 푸시한다.
+
+종료 조건은 M-11~M-16 검증 완료(M4 실기 항목은 미검증 표기)와 최종 푸시다.
+

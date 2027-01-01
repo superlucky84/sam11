@@ -3,10 +3,12 @@ import {
   executeCityAttack,
   executeConfuse,
   executeUnitAttack,
+  getUnitDerivedStats,
   handleUnitDestroyed,
   marchUnit,
   moveUnit,
   returnUnitToCity,
+  TACTIC_CATALOG,
   type TacticId,
 } from './combat';
 import {
@@ -15,7 +17,10 @@ import {
   patrolCity,
   processFactionTurnStart,
   recruitTroops,
+  rewardOfficer,
+  searchCity,
   trainTroops,
+  transferOfficers,
   transportResources,
   type TransportPayload,
 } from './domestic';
@@ -30,6 +35,7 @@ import { getTile, hexDistance, WIND_LABELS } from './hex';
 import { createRngState, nextInt } from './rng';
 import type {
   CityState,
+  CommandVisualEvent,
   FacilityType,
   FactionState,
   GameLogEntry,
@@ -206,6 +212,7 @@ export type GameCommand =
       plotCoord: HexCoord;
       facilityType: FacilityType;
       officerId?: string;
+      officerIds?: string[];
     }
   | {
       type: 'merge_facilities';
@@ -213,17 +220,22 @@ export type GameCommand =
       targetCoord: HexCoord;
       sourceCoord: HexCoord;
       officerId?: string;
+      officerIds?: string[];
     }
-  | { type: 'recruit'; cityId: string; officerId?: string }
-  | { type: 'train'; cityId: string; officerId?: string }
-  | { type: 'patrol'; cityId: string; officerId?: string }
+  | { type: 'recruit'; cityId: string; officerId?: string; officerIds?: string[] }
+  | { type: 'train'; cityId: string; officerId?: string; officerIds?: string[] }
+  | { type: 'patrol'; cityId: string; officerId?: string; officerIds?: string[] }
   | {
       type: 'transport';
       fromCityId: string;
       toCityId: string;
       payload: TransportPayload;
       officerId?: string;
+      officerIds?: string[];
     }
+  | { type: 'transfer_officer'; fromCityId: string; toCityId: string; officerIds: string[] }
+  | { type: 'reward_officer'; cityId: string; targetOfficerId: string }
+  | { type: 'search_city'; cityId: string; officerIds?: string[] }
   | {
       type: 'march_unit';
       cityId: string;
@@ -249,6 +261,7 @@ export interface CommandResult {
   state: GameState;
   error?: string;
   events: GameLogEntry[];
+  visuals: CommandVisualEvent[];
 }
 
 function advanceCalendar(state: GameState): void {
@@ -265,7 +278,6 @@ function advanceCalendar(state: GameState): void {
     }
   }
 
-  // Wind shifts slowly (60% stay, 40% shift by -1 or +1 direction)
   const roll = nextInt(state.rngState, 0, 9);
   state.rngState = roll.nextState;
   if (roll.value >= 6) {
@@ -312,7 +324,6 @@ function cloneMutableGameState(state: GameState): GameState {
   return {
     ...state,
     factionOrder: [...state.factionOrder],
-    // state.map is immutable after scenario creation; share by reference for fast simulation
     map: state.map,
     factions: structuredClone(state.factions),
     cities: structuredClone(state.cities),
@@ -335,12 +346,14 @@ export function dispatchCommand(currentState: GameState, command: GameCommand): 
       state: currentState,
       error: '이미 승패가 결정된 게임입니다.',
       events: [],
+      visuals: [],
     };
   }
 
   const next = cloneMutableGameState(currentState);
   const activeFactionId = getActiveFactionId(next);
   const newEvents: GameLogEntry[] = [];
+  const visuals: CommandVisualEvent[] = [];
   const pushLog = (
     category: GameLogEntry['category'],
     factionId: string | null,
@@ -354,6 +367,7 @@ export function dispatchCommand(currentState: GameState, command: GameCommand): 
     state: currentState,
     error: error ?? '명령을 실행할 수 없습니다.',
     events: [],
+    visuals: [],
   });
 
   switch (command.type) {
@@ -366,6 +380,7 @@ export function dispatchCommand(currentState: GameState, command: GameCommand): 
         command.facilityType,
         command.officerId,
         pushLog,
+        command.officerIds,
       );
       if (!res.ok) return fail(res.error);
       break;
@@ -380,25 +395,47 @@ export function dispatchCommand(currentState: GameState, command: GameCommand): 
         command.sourceCoord,
         command.officerId,
         pushLog,
+        command.officerIds,
       );
       if (!res.ok) return fail(res.error);
       break;
     }
 
     case 'recruit': {
-      const res = recruitTroops(next, activeFactionId, command.cityId, command.officerId, pushLog);
+      const res = recruitTroops(
+        next,
+        activeFactionId,
+        command.cityId,
+        command.officerId,
+        pushLog,
+        command.officerIds,
+      );
       if (!res.ok) return fail(res.error);
       break;
     }
 
     case 'train': {
-      const res = trainTroops(next, activeFactionId, command.cityId, command.officerId, pushLog);
+      const res = trainTroops(
+        next,
+        activeFactionId,
+        command.cityId,
+        command.officerId,
+        pushLog,
+        command.officerIds,
+      );
       if (!res.ok) return fail(res.error);
       break;
     }
 
     case 'patrol': {
-      const res = patrolCity(next, activeFactionId, command.cityId, command.officerId, pushLog);
+      const res = patrolCity(
+        next,
+        activeFactionId,
+        command.cityId,
+        command.officerId,
+        pushLog,
+        command.officerIds,
+      );
       if (!res.ok) return fail(res.error);
       break;
     }
@@ -412,7 +449,39 @@ export function dispatchCommand(currentState: GameState, command: GameCommand): 
         command.payload,
         command.officerId,
         pushLog,
+        command.officerIds,
       );
+      if (!res.ok) return fail(res.error);
+      break;
+    }
+
+    case 'transfer_officer': {
+      const res = transferOfficers(
+        next,
+        activeFactionId,
+        command.fromCityId,
+        command.toCityId,
+        command.officerIds,
+        pushLog,
+      );
+      if (!res.ok) return fail(res.error);
+      break;
+    }
+
+    case 'reward_officer': {
+      const res = rewardOfficer(
+        next,
+        activeFactionId,
+        command.cityId,
+        command.targetOfficerId,
+        pushLog,
+      );
+      if (!res.ok) return fail(res.error);
+      break;
+    }
+
+    case 'search_city': {
+      const res = searchCity(next, activeFactionId, command.cityId, command.officerIds, pushLog);
       if (!res.ok) return fail(res.error);
       break;
     }
@@ -440,44 +509,107 @@ export function dispatchCommand(currentState: GameState, command: GameCommand): 
       if (!unit || unit.factionId !== activeFactionId) {
         return fail('현재 턴 세력의 부대가 아닙니다.');
       }
+      const leaderName = next.officers[unit.officerIds[0]!]?.name ?? unit.id;
       const res = moveUnit(next, command.unitId, command.destination);
       if (!res.ok) return fail(res.error);
-      break;
-    }
-
-    case 'attack_unit': {
-      const unit = next.units[command.attackerId];
-      if (!unit || unit.factionId !== activeFactionId) {
-        return fail('현재 턴 세력의 부대가 아닙니다.');
+      if (res.path && res.path.length >= 2) {
+        visuals.push({
+          kind: 'move',
+          unitId: unit.id,
+          factionId: unit.factionId,
+          branch: unit.branch,
+          leaderName,
+          path: res.path,
+          stoppedByZoc: Boolean(res.stoppedByZoc),
+        });
       }
-      const res = executeUnitAttack(next, command.attackerId, command.defenderId, undefined, pushLog);
-      if (!res.ok) return fail(res.error);
       break;
     }
 
+    case 'attack_unit':
     case 'use_tactic': {
-      const unit = next.units[command.attackerId];
-      if (!unit || unit.factionId !== activeFactionId) {
+      const attacker = next.units[command.attackerId];
+      const defender = next.units[command.defenderId];
+      if (!attacker || attacker.factionId !== activeFactionId) {
         return fail('현재 턴 세력의 부대가 아닙니다.');
       }
+      const atkCoordBefore = { ...attacker.coord };
+      const defCoordBefore = defender ? { ...defender.coord } : { ...attacker.coord };
+      const atkTroopsBefore = attacker.troops;
+      const leaderOfficerId = attacker.officerIds[0] ?? '';
+      const leaderName = next.officers[leaderOfficerId]?.name ?? attacker.id;
+      const tacticId = command.type === 'use_tactic' ? command.tacticId : undefined;
+
       const res = executeUnitAttack(
         next,
         command.attackerId,
         command.defenderId,
-        command.tacticId,
+        tacticId,
         pushLog,
       );
       if (!res.ok) return fail(res.error);
+
+      const postAttacker = next.units[command.attackerId];
+      const postDefender = next.units[command.defenderId];
+      const counterDamage = postAttacker
+        ? Math.max(0, atkTroopsBefore - postAttacker.troops)
+        : atkTroopsBefore;
+      const forcedMoveTo =
+        postDefender &&
+        (postDefender.coord.q !== defCoordBefore.q || postDefender.coord.r !== defCoordBefore.r)
+          ? { ...postDefender.coord }
+          : null;
+
+      visuals.push({
+        kind: 'attack',
+        attackerId: command.attackerId,
+        attackerFactionId: activeFactionId,
+        attackerBranch: attacker.branch,
+        leaderOfficerId,
+        leaderName,
+        attackerCoord: atkCoordBefore,
+        defenderCoord: defCoordBefore,
+        damage: res.damageDealt ?? 0,
+        counterDamage,
+        crit: Boolean(res.crit),
+        tacticId,
+        tacticName: tacticId ? TACTIC_CATALOG[tacticId].name : undefined,
+        tacticSucceeded: Boolean(res.tacticSucceeded),
+        forcedMoveTo,
+      });
       break;
     }
 
     case 'attack_city': {
       const unit = next.units[command.attackerId];
+      const city = next.cities[command.cityId];
       if (!unit || unit.factionId !== activeFactionId) {
         return fail('현재 턴 세력의 부대가 아닙니다.');
       }
+      const atkCoord = { ...unit.coord };
+      const cityCoord = city ? { ...city.coord } : atkCoord;
+      const cityName = city?.name ?? command.cityId;
+      const troopsBefore = city?.troops ?? 0;
+      const leaderOfficerId = unit.officerIds[0] ?? '';
+      const leaderName = next.officers[leaderOfficerId]?.name ?? unit.id;
+
       const res = executeCityAttack(next, command.attackerId, command.cityId, pushLog);
       if (!res.ok) return fail(res.error);
+
+      const troopsAfter = next.cities[command.cityId]?.troops ?? 0;
+      visuals.push({
+        kind: 'siege',
+        attackerId: command.attackerId,
+        attackerFactionId: activeFactionId,
+        leaderOfficerId,
+        leaderName,
+        attackerCoord: atkCoord,
+        cityCoord,
+        cityName,
+        defenseDamage: res.defenseDamage ?? 0,
+        troopsDamage: Math.max(0, troopsBefore - troopsAfter),
+        captured: Boolean(res.captured),
+      });
       break;
     }
 
@@ -501,13 +633,25 @@ export function dispatchCommand(currentState: GameState, command: GameCommand): 
       }
       caster.morale -= FIRE_CAST_MORALE_COST;
       caster.acted = true;
-      executeFireIgnite(
+      const trapCoordsBefore = new Map(
+        Object.values(next.fireTraps).map((t) => [t.id, { ...t.coord }]),
+      );
+      const fireResult = executeFireIgnite(
         next,
         command.targetCoord,
         caster,
         pushLog,
         (u, d) => handleUnitDestroyed(next, u, d, pushLog),
       );
+      visuals.push({
+        kind: 'fire',
+        origin: { ...command.targetCoord },
+        ignitedCoords: fireResult.ignitedCoords,
+        detonatedTraps: fireResult.detonatedTrapIds
+          .map((id) => trapCoordsBefore.get(id))
+          .filter((c): c is HexCoord => Boolean(c)),
+        factionId: activeFactionId,
+      });
       break;
     }
 
@@ -552,6 +696,7 @@ export function dispatchCommand(currentState: GameState, command: GameCommand): 
         return fail('현재 턴 세력의 부대가 아닙니다.');
       }
       unit.acted = true;
+      unit.remainingMove = 0;
       break;
     }
 
@@ -567,6 +712,7 @@ export function dispatchCommand(currentState: GameState, command: GameCommand): 
     ok: true,
     state: next,
     events: newEvents,
+    visuals,
   };
 }
 
@@ -574,7 +720,9 @@ export function serializeGameState(state: GameState): string {
   return JSON.stringify(state);
 }
 
-export function deserializeGameState(json: string): { ok: true; state: GameState } | { ok: false; error: string } {
+export function deserializeGameState(
+  json: string,
+): { ok: true; state: GameState } | { ok: false; error: string } {
   let parsed: unknown;
   try {
     parsed = JSON.parse(json);
@@ -608,5 +756,13 @@ export function deserializeGameState(json: string): { ok: true; state: GameState
     return { ok: false, error: '저장 데이터에 필수 게임 상태 필드가 누락되었습니다.' };
   }
 
-  return { ok: true, state: candidate as GameState };
+  const hydrated = candidate as GameState;
+  // Backward-compatible migration for v0.1 saves lacking remainingMove
+  for (const unit of Object.values(hydrated.units)) {
+    if (typeof unit.remainingMove !== 'number') {
+      unit.remainingMove = unit.acted ? 0 : getUnitDerivedStats(hydrated, unit).moveBudget;
+    }
+  }
+
+  return { ok: true, state: hydrated };
 }
