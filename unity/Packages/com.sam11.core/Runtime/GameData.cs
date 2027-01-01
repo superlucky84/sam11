@@ -6,8 +6,8 @@ namespace Sam11.Core
 {
     public enum Aptitude { C, B, A, S }
 
-    /// <summary>공격받을 때의 대응 태세 (규칙서 RL-209)</summary>
-    public enum Stance { Counter, Hold, Yield }
+    /// <summary>공격받았을 때의 대응 (규칙서 RL-209)</summary>
+    public enum Response { Counter, Hold, Yield }
 
     public enum MoraleEvent { DefeatEnemy, AllyFallen, EndureHit, TacticHit }
 
@@ -18,10 +18,10 @@ namespace Sam11.Core
         public string Name;
         public string Hanja;
         public string Summary;
-        /// <summary>병력이 밀리지 않을 때의 대응</summary>
-        public Stance StanceEven;
-        /// <summary>공격자보다 병력이 적을 때의 대응</summary>
-        public Stance StanceOutnumbered;
+        /// <summary>병력이 밀리지 않을 때 각 대응이 나올 가능성. 더하면 1이다.</summary>
+        public IReadOnlyDictionary<Response, double> Even;
+        /// <summary>공격자보다 병력이 적을 때 각 대응이 나올 가능성</summary>
+        public IReadOnlyDictionary<Response, double> Outnumbered;
         public IReadOnlyDictionary<MoraleEvent, int> Morale;
         public bool Chase;
         public bool Stand;
@@ -169,6 +169,9 @@ namespace Sam11.Core
                 Traits = JsonValue.Parse(readFile("traits.json")).Items.Select(ReadTrait).ToList(),
                 Rules = Rules.Read(JsonValue.Parse(readFile("rules.json"))),
             };
+            foreach (Disposition nature in data.Dispositions)
+                if (new[] { nature.Even, nature.Outnumbered }.Any(odds => Math.Abs(odds.Values.Sum() - 1) > 1e-9))
+                    errors.Add($"기질 {nature.Id}: 대응의 가능성을 더하면 1이어야 한다");
             Dictionary<string, Disposition> dispositions = Index(data.Dispositions, d => d.Id, "기질", errors);
             Dictionary<string, Trait> traits = Index(data.Traits, t => t.Id, "특기", errors);
             List<Officer> officers = JsonValue.Parse(readFile("officers.json")).Items
@@ -188,8 +191,8 @@ namespace Sam11.Core
                 Name = json["name"].AsString,
                 Hanja = json["hanja"].AsString,
                 Summary = json["summary"].AsString,
-                StanceEven = ReadEnum<Stance>(json["stance"]["even"]),
-                StanceOutnumbered = ReadEnum<Stance>(json["stance"]["outnumbered"]),
+                Even = ReadTable<Response, double>(json["response"]["even"], v => v.AsDouble),
+                Outnumbered = ReadTable<Response, double>(json["response"]["outnumbered"], v => v.AsDouble),
                 Morale = ReadTable<MoraleEvent, int>(json["morale"], v => v.AsInt),
                 Chase = auto["chase"].AsBool,
                 Stand = auto["stand"].AsBool,

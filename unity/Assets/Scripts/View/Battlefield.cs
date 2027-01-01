@@ -59,7 +59,7 @@ namespace Sam11.View
 
             Hud = new Hud(document, _scenario.Name, amount => rig.Zoom(amount));
             Director = new Director(_scenario, _ground, art, Hud, rig, _camera, Density);
-            Desk = new CommandDesk(new Battle(data, Seed ?? (uint)Environment.TickCount), _scenario, player, Hud, _paint, rig, Director,
+            Desk = new CommandDesk(new Battle(data, Seed ?? (uint)Environment.TickCount, player), _scenario, player, Hud, _paint, rig, Director,
                 StartCoroutine, () => SceneManager.LoadScene(SceneManager.GetActiveScene().buildIndex));
             Hud.Log("내 부대를 누르고 파란 칸이나 적을 누르세요. 명령하지 않은 부대는 맡긴 일을 합니다.", Hud.Dim);
             Hud.Log("끌기 이동, 휠·두 손가락 확대, 오른쪽 끌기 회전, Tab 다음 부대, Enter 진행", Hud.Dim);
@@ -101,6 +101,14 @@ namespace Sam11.View
         {
             Keyboard keys = Keyboard.current;
             if (keys == null) return;
+            if (Desk.Asking)
+            {
+                if (keys.digit1Key.wasPressedThisFrame) Desk.Answer(Response.Counter);
+                if (keys.digit2Key.wasPressedThisFrame) Desk.Answer(Response.Hold);
+                if (keys.digit3Key.wasPressedThisFrame) Desk.Answer(Response.Yield);
+                if (keys.enterKey.wasPressedThisFrame) Desk.AnswerNaturally();
+                return;
+            }
             if (Desk.Busy)
             {
                 if (keys.spaceKey.wasPressedThisFrame) Time.timeScale = 4;

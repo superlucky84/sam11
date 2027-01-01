@@ -10,9 +10,29 @@ namespace Sam11.Core
         public double MoraleBase, MoraleWeight, MinDamage, BowAdjacent, CritBase, CritPerMight, CritDamage, MoraleLoss, CritMoraleLoss;
     }
 
-    public sealed class StanceRules
+    /// <summary>공격이 맞을 확률 (규칙서 RL-217)</summary>
+    public sealed class HitRules
     {
-        public double CounterCounter, HoldCounter, HoldDamage, YieldDamage;
+        public double Base, PerLead, PerMorale, Min, Max;
+        /// <summary>반격일 때 더하는 값</summary>
+        public double Counter;
+    }
+
+    /// <summary>정신력과 집중 (규칙서 RL-218, RL-219)</summary>
+    public sealed class FocusRules
+    {
+        public double Cost, Regen, Hit;
+        /// <summary>집중한 부대를 칠 때의 명중률 아래 한계</summary>
+        public double Min;
+        /// <summary>AI는 자기를 칠 수 있는 적이 이만큼 많을 때만 집중한다.</summary>
+        public double AutoFoes;
+    }
+
+    public sealed class ResponseRules
+    {
+        public double CounterCounter, HoldCounter, HoldDamage, YieldHit, YieldDamage;
+        /// <summary>이 지력을 넘는 주장은 넘는 만큼 기질대로 대응하지 않는다.</summary>
+        public double ReadableIntel, BlurPerIntel;
     }
 
     public sealed class SiegeRules
@@ -23,7 +43,7 @@ namespace Sam11.Core
 
     public sealed class ConfuseRules
     {
-        public double MoraleCost, MinMoraleCost, Range, Base, PerIntel, HoldBonus, Min, Max;
+        public double MoraleCost, MinMoraleCost, Range, Base, PerIntel, Min, Max;
         /// <summary>맡긴 부대가 싸우기 전에 계략을 쓸 만하다고 보는 확률</summary>
         public double AutoMin;
     }
@@ -41,7 +61,6 @@ namespace Sam11.Core
         public double ThreatRadius;
         /// <summary>의심이 낯선 적을 살피는 거리</summary>
         public double WatchRadius;
-        public double BluffIntel, BluffPerIntel;
     }
 
     /// <summary>전투 수치 (규칙서 17장). 원본은 rules.json이다.</summary>
@@ -53,7 +72,9 @@ namespace Sam11.Core
         /// <summary>서 있는 지형에 따라 받는 피해의 배율</summary>
         public IReadOnlyDictionary<Terrain, double> Terrain { get; private set; }
         public AttackRules Attack { get; private set; }
-        public StanceRules Stance { get; private set; }
+        public HitRules Hit { get; private set; }
+        public FocusRules Focus { get; private set; }
+        public ResponseRules Response { get; private set; }
         public SiegeRules Siege { get; private set; }
         public ConfuseRules Confuse { get; private set; }
         public TurnRules Turn { get; private set; }
@@ -66,7 +87,9 @@ namespace Sam11.Core
                 json["matchup"], row => GameData.ReadTable<Branch, double>(row, v => v.AsDouble)),
             Terrain = GameData.ReadTable<Terrain, double>(json["terrain"], v => v.AsDouble),
             Attack = Numbers<AttackRules>(json["attack"]),
-            Stance = Numbers<StanceRules>(json["stance"]),
+            Hit = Numbers<HitRules>(json["hit"]),
+            Focus = Numbers<FocusRules>(json["focus"]),
+            Response = Numbers<ResponseRules>(json["response"]),
             Siege = Numbers<SiegeRules>(json["siege"]),
             Confuse = Numbers<ConfuseRules>(json["confuse"]),
             Turn = Numbers<TurnRules>(json["turn"]),

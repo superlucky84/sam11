@@ -4,21 +4,33 @@ using System.Linq;
 
 namespace Sam11.Core
 {
-    /// <summary>공격받은 부대가 태세로 얻은 결과</summary>
-    public enum StanceEffect { None, Counter, Hold, Yield, YieldBlocked }
-
+    /// <summary>상대가 한 가지로 대응했을 때의 공격 결과</summary>
     public sealed class AttackForecast
     {
-        /// <summary>이 계산에 쓴 상대의 태세. 혼란이면 null</summary>
-        public Stance? Stance;
-        public StanceEffect Effect;
+        /// <summary>혼란에 빠져 대응하지 못하면 null</summary>
+        public Response? Response;
+        /// <summary>이 대응이 나올 가능성. 상대의 기질을 모르면 null (규칙서 RL-213)</summary>
+        public double? Likelihood;
+        public double HitChance;
+        /// <summary>맞았을 때의 피해</summary>
         public int Damage;
         public int CritDamage;
+        /// <summary>맞았을 때 회심일 확률</summary>
         public double CritChance;
-        public int CounterDamage;
+        /// <summary>맞았을 때 혼란에 빠뜨릴 확률</summary>
         public double ConfuseChance;
-        /// <summary>상대가 흘려 물러날 칸</summary>
+        /// <summary>회심이 아니어도 맞으면 무너지는지</summary>
+        public bool Kills;
+        /// <summary>반격하지 못하면 0</summary>
+        public int CounterDamage;
+        public double CounterChance;
+        /// <summary>빗나갔을 때 상대가 물러날 칸</summary>
         public HexCoord? YieldTo;
+
+        /// <summary>여러 번 싸웠을 때 평균으로 주는 피해</summary>
+        public double ExpectedDamage => HitChance * (Damage + CritChance * (CritDamage - Damage));
+        /// <summary>여러 번 싸웠을 때 평균으로 받는 반격</summary>
+        public double ExpectedCounter => CounterChance * CounterDamage * (Kills ? 1 - HitChance : 1);
     }
 
     public sealed class SiegeForecast
@@ -37,13 +49,37 @@ namespace Sam11.Core
 
     /// <summary>
     /// 전투 공식 (규칙서 17장). 난수를 쓰지 않는다.
-    /// 상대의 태세는 부르는 쪽이 준다. 실제 판정은 진짜 태세를, 미리보기는 예상 태세를 넣는다.
+    /// 상대의 대응은 부르는 쪽이 준다. 실제 판정은 정해진 대응을, 미리보기는 나올 수 있는 대응을 모두 넣는다.
     /// </summary>
     public static class Combat
     {
-        /// <summary>태세를 따로 정하지 않은 부대의 대응 (규칙서 RL-210)</summary>
-        public static Stance DefaultStance(Disposition disposition, ICombatant attacker, ICombatant defender) =>
-            defender.Troops < attacker.Troops ? disposition.StanceOutnumbered : disposition.StanceEven;
+        /// <summary>공격받은 부대가 고를 수 있는 대응 (규칙서 RL-212). 혼란이면 비어 있다.</summary>
+        public static IReadOnlyList<Response> Choices(IBattlefield field, ICombatant attacker, ICombatant defender)
+        {
+            var choices = new List<Response>();
+            if (defender.Composure == Composure.Confused) return choices;
+            if (InRange(defender, attacker.Coord)) choices.Add(Response.Counter);
+            choices.Add(Response.Hold);
+            if (YieldTo(field, attacker, defender).HasValue) choices.Add(Response.Yield);
+            return choices;
+        }
+
+        /// <summary>주장에게 맡겼을 때 각 대응이 나올 가능성 (규칙서 RL-210, RL-214)</summary>
+        public static IReadOnlyDictionary<Response, double> Likelihood(
+            IBattlefield field, ICombatant attacker, ICombatant defender, Disposition nature, int intel)
+        {
+            ResponseRules rules = field.Rules.Response;
+            IReadOnlyDictionary<Response, double> usual = defender.Troops < attacker.Troops ? nature.Outnumbered : nature.Even;
+            double blur = Math.Max(0, Math.Min(1, (intel - rules.ReadableIntel) * rules.BlurPerIntel));
+            double Odds(Response r) => usual[r] + (1.0 / usual.Count - usual[r]) * blur;
+            IReadOnlyList<Response> choices = Choices(field, attacker, defender);
+            double total = choices.Sum(Odds);
+            return choices.ToDictionary(r => r, r => Odds(r) / total);
+        }
+
+        /// <summary>나올 수 있는 결과들의 평균. 가능성을 모르면 고르게 나온다고 본다.</summary>
+        public static double Average(IReadOnlyList<AttackForecast> forecasts, Func<AttackForecast, double> value) =>
+            forecasts.Sum(f => value(f) * (f.Likelihood ?? 1.0 / forecasts.Count));
 
         public static bool InRange(ICombatant attacker, HexCoord target)
         {
@@ -54,44 +90,62 @@ namespace Sam11.Core
         public static bool InRange(ICombatant attacker, ICastle castle) =>
             Battlefields.Distance(attacker.Coord, castle) <= attacker.Profile.Range;
 
-        public static AttackForecast Attack(IBattlefield field, ICombatant attacker, ICombatant defender, Stance? stance)
+        /// <param name="response">혼란에 빠져 대응하지 못하면 null</param>
+        public static AttackForecast Attack(IBattlefield field, ICombatant attacker, ICombatant defender, Response? response)
         {
-            StanceRules rules = field.Rules.Stance;
-            var forecast = new AttackForecast { Stance = stance };
+            ResponseRules rules = field.Rules.Response;
+            var forecast = new AttackForecast { Response = response, HitChance = HitChance(field.Rules, attacker, defender, 0) };
             double taken = 1, counter = 0;
-            switch (stance)
+            switch (response)
             {
-                case Stance.Counter:
-                    forecast.Effect = StanceEffect.Counter;
+                case Response.Counter:
                     counter = rules.CounterCounter;
                     break;
-                case Stance.Hold:
-                    forecast.Effect = StanceEffect.Hold;
+                case Response.Hold:
                     taken = rules.HoldDamage;
                     counter = rules.HoldCounter;
                     break;
-                case Stance.Yield:
+                case Response.Yield:
                     forecast.YieldTo = YieldTo(field, attacker, defender);
-                    forecast.Effect = forecast.YieldTo.HasValue ? StanceEffect.Yield : StanceEffect.YieldBlocked;
-                    if (forecast.YieldTo.HasValue) taken = rules.YieldDamage;
+                    forecast.HitChance *= rules.YieldHit;
+                    taken = rules.YieldDamage;
                     break;
             }
 
-            int distance = Hex.Distance(attacker.Coord, defender.Coord);
-            double close = attacker.Profile.Branch == Branch.Bow && distance == 1 ? field.Rules.Attack.BowAdjacent : 1;
+            double close = attacker.Profile.Branch == Branch.Bow && Hex.Distance(attacker.Coord, defender.Coord) == 1 ? field.Rules.Attack.BowAdjacent : 1;
             TraitRules.AttackEffect effect = TraitRules.Attack(attacker.Profile, defender.Profile, field.Map[defender.Coord]);
             forecast.Damage = Damage(field, attacker, defender, close * taken, effect.Power);
             forecast.CritDamage = Rules.Round(forecast.Damage * field.Rules.Attack.CritDamage);
+            forecast.Kills = forecast.Damage >= defender.Troops;
             int might = attacker.Profile.Stats.Might - defender.Profile.Stats.Might;
             forecast.CritChance = Math.Max(.02, Math.Min(.95,
                 field.Rules.Attack.CritBase + Math.Max(0, might * field.Rules.Attack.CritPerMight) + effect.Crit));
             if (defender.Composure == Composure.Steady && !TraitRules.ImmuneToConfusion(defender.Profile))
                 forecast.ConfuseChance = effect.Confuse;
-            if (counter > 0 && defender.Troops > forecast.Damage && distance <= defender.Profile.Range)
+            if (counter > 0 && InRange(defender, attacker.Coord))
+            {
+                forecast.CounterChance = HitChance(field.Rules, defender, attacker, field.Rules.Hit.Counter);
                 forecast.CounterDamage = Damage(field, defender, attacker, counter,
                     TraitRules.Attack(defender.Profile, attacker.Profile, field.Map[attacker.Coord]).Power);
+            }
             return forecast;
         }
+
+        private static double HitChance(Rules rules, ICombatant from, ICombatant to, double bonus)
+        {
+            HitRules hit = rules.Hit;
+            double chance = Math.Max(hit.Min, Math.Min(hit.Max, hit.Base + bonus
+                + (from.Profile.Stats.Lead - to.Profile.Stats.Lead) * hit.PerLead + (from.Morale - to.Morale) * hit.PerMorale));
+            if (from.Focused) chance += rules.Focus.Hit;
+            if (to.Focused) chance -= rules.Focus.Hit;
+            return Math.Max(rules.Focus.Min, Math.Min(1, chance));
+        }
+
+        /// <summary>집중할 수 없으면 이유, 할 수 있으면 null (규칙서 RL-219)</summary>
+        public static string FocusError(Rules rules, ICombatant unit, int spirit) =>
+            unit.Composure == Composure.Confused ? "혼란에 빠져 명령을 듣지 못합니다."
+            : unit.Focused ? "이미 집중하고 있습니다."
+            : spirit < rules.Focus.Cost ? $"정신력이 {rules.Focus.Cost} 있어야 합니다." : null;
 
         private static double Power(AttackRules rules, OfficerStats stats) => stats.Lead * rules.LeadWeight + stats.Might * rules.MightWeight;
 
@@ -170,13 +224,12 @@ namespace Sam11.Core
             (int)field.Rules.Confuse.MinMoraleCost,
             Rules.Round(field.Rules.Confuse.MoraleCost * TraitRules.MoraleCost(caster.Profile)));
 
-        public static ConfuseForecast Confuse(IBattlefield field, ICombatant caster, ICombatant target, Stance? stance)
+        public static ConfuseForecast Confuse(IBattlefield field, ICombatant caster, ICombatant target)
         {
             ConfuseRules rules = field.Rules.Confuse;
             double chance = rules.Base
                 + (caster.Profile.Stats.Intel - target.Profile.Stats.Intel) * rules.PerIntel
-                + TraitRules.StratagemBonus(caster.Profile, target.Profile)
-                + (stance == Stance.Hold ? rules.HoldBonus : 0);
+                + TraitRules.StratagemBonus(caster.Profile, target.Profile);
             return new ConfuseForecast
             {
                 MoraleCost = ConfuseCost(field, caster),

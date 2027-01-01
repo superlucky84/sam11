@@ -24,10 +24,16 @@ namespace Sam11.Core
     {
         public string AttackerId { get; internal set; }
         public string DefenderId { get; internal set; }
+        /// <summary>혼란에 빠져 대응하지 못했으면 null</summary>
+        public Response? Response { get; internal set; }
+        public bool Hit { get; internal set; }
+        /// <summary>빗나갔으면 0</summary>
         public int Damage { get; internal set; }
         public bool Crit { get; internal set; }
+        /// <summary>맞은 부대가 반격했는지</summary>
+        public bool Countered { get; internal set; }
+        /// <summary>반격하지 않았거나 빗나갔으면 0</summary>
         public int CounterDamage { get; internal set; }
-        public StanceEffect Effect { get; internal set; }
         /// <summary>맞은 부대가 흘려 물러난 칸</summary>
         public HexCoord? YieldedTo { get; internal set; }
         public int AttackerTroops { get; internal set; }
@@ -57,6 +63,11 @@ namespace Sam11.Core
         public string CasterId { get; internal set; }
         public string TargetId { get; internal set; }
         public bool Worked { get; internal set; }
+    }
+
+    public sealed class UnitFocused : BattleEvent
+    {
+        public string UnitId { get; internal set; }
     }
 
     /// <summary>부대가 혼란에 빠졌다.</summary>
@@ -95,17 +106,33 @@ namespace Sam11.Core
         public string WinnerId { get; internal set; }
     }
 
+    /// <summary>사람이 지휘하는 부대가 공격받아 대응을 묻는다 (규칙서 RL-209).</summary>
+    public sealed class Question
+    {
+        public string AttackerId { get; }
+        public string DefenderId { get; }
+
+        internal Question(string attackerId, string defenderId)
+        {
+            AttackerId = attackerId;
+            DefenderId = defenderId;
+        }
+    }
+
     /// <summary>명령의 결과. 내릴 수 없는 명령이면 Error에 이유가 있고 아무 일도 일어나지 않는다.</summary>
     public sealed class Outcome
     {
         public string Error { get; }
         public IReadOnlyList<BattleEvent> Events { get; }
+        /// <summary>대답해야 이어지는 물음. 없으면 null</summary>
+        public Question Question { get; }
         public bool Ok => Error == null;
 
-        internal Outcome(string error, IReadOnlyList<BattleEvent> events)
+        internal Outcome(string error, IReadOnlyList<BattleEvent> events, Question question)
         {
             Error = error;
             Events = events;
+            Question = question;
         }
     }
 }

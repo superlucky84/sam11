@@ -12,7 +12,8 @@ namespace Sam11.View
     /// <summary>
     /// 개발용. 실행할 때 준 인자대로 마우스와 글쇠를 흉내 내 조작하고, 화면을 찍고, 초당 프레임 수를 잰 뒤 끝낸다.
     /// -shot 저장경로 -size 가로x세로 -density 배율 -seed 시드
-    /// -do "할 일; 할 일": look 열,행,회전,거리 | unit 장수 | cell 열,행 | press 단추 | key 글쇠 | idle | wait 초 | fps 초 | shot 이름
+    /// -do "할 일; 할 일": look 열,행,회전,거리 | unit 장수 | cell 열,행 | press 단추 | key 글쇠 | idle (명령하거나 대응할 수 있을 때까지) | wait 초 | fps 초 | shot 이름
+    /// turn 글쇠: 진행하고, 대응을 물을 때마다 그 글쇠로 답해 다음 내 차례까지 간다
     /// eye 가로,세로 (화면 비율): 그 자리에 보이는 땅과 거리를 적는다 | zoom 가로,세로,양: 그 자리를 붙잡고 확대한다
     /// drag 시작x,시작y,끝x,끝y (화면 비율): 끌면서 잡은 땅이 마우스에서 얼마나 벗어나는지 잰다
     /// </summary>
@@ -87,8 +88,20 @@ namespace Sam11.View
                     InputSystem.QueueStateEvent(Keyboard.current, new KeyboardState());
                     break;
                 case "idle":
-                    while (_field.Desk.Busy) yield return null;
+                    while (_field.Desk.Busy && !_field.Desk.Asking) yield return null;
                     yield return new WaitForSecondsRealtime(.4f);
+                    break;
+                case "turn":
+                    yield return Do("key", "Enter");
+                    yield return Do("idle", "");
+                    while (_field.Desk.Asking)
+                    {
+                        yield return Do("key", with);
+                        yield return null;
+                        // 고를 수 없는 대응이면 장수의 뜻대로 한다.
+                        if (_field.Desk.Asking) yield return Do("key", "Enter");
+                        yield return Do("idle", "");
+                    }
                     break;
                 case "wait":
                     yield return new WaitForSecondsRealtime(float.Parse(with));

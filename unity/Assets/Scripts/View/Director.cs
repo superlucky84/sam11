@@ -17,6 +17,7 @@ namespace Sam11.View
             public string Name, FactionId, Branch;
             public HexCoord Cell;
             public int Facing, MaxTroops;
+            public bool Focused;
         }
 
         private readonly Scenario _scenario;
@@ -68,9 +69,11 @@ namespace Sam11.View
         {
             foreach (KnownUnit unit in view.Units)
             {
+                _actors[unit.Id].Focused = unit.Focused;
                 string tag = null;
                 Color color = Hud.Dim;
                 if (unit.Composure == Composure.Confused) (tag, color) = ("혼란", Hud.Red);
+                else if (unit.Focused) (tag, color) = ("집중", Hud.Blue);
                 else if (unit.Own != null && view.ActiveFactionId == view.FactionId)
                     (tag, color) = unit.Own.Duty == Duty.Commanded ? ("명령함", Hud.Dim) : unit.Own.Duty == Duty.Auto ? ("자동", Hud.Green) : ("대기", Hud.Gold);
                 _actors[unit.Id].Plate.Show($"{Words.Of(unit.Profile.Branch)} {unit.Troops:N0} · 기력 {unit.Morale}", (float)unit.Troops / unit.MaxTroops, tag, color);
@@ -79,7 +82,7 @@ namespace Sam11.View
         }
 
         private void ShowTroops(Actor actor, int troops) =>
-            actor.Plate.Show($"{actor.Branch} {troops:N0}", (float)troops / actor.MaxTroops, null, Hud.Dim);
+            actor.Plate.Show($"{actor.Branch} {troops:N0}", (float)troops / actor.MaxTroops, actor.Focused ? "집중" : null, Hud.Blue);
 
         private void ShowCastle(string id, int troops, int defense, int most) =>
             _castlePlates[id].Show($"수비병 {troops:N0} · 성벽 {defense:N0}", (float)defense / most, null, Hud.Dim);
@@ -121,6 +124,14 @@ namespace Sam11.View
                         _rig.Reveal(target.Squad.Centre, _camera);
                         if (!trick.Worked) _hud.Rise(Above(target), "속지 않음", Hud.Dim);
                         yield return new WaitForSeconds(.7f);
+                        break;
+                    case UnitFocused focused:
+                        Actor calm = _actors[focused.UnitId];
+                        _rig.Reveal(calm.Squad.Centre, _camera);
+                        _hud.Rise(Above(calm), "집중!", Hud.Blue, 26);
+                        calm.Focused = true;
+                        calm.Plate.Mark("집중", Hud.Blue);
+                        yield return new WaitForSeconds(.6f);
                         break;
                     case UnitConfused confused:
                         _hud.Rise(Above(_actors[confused.UnitId]), "혼란!", Hud.Red, 26);
@@ -197,39 +208,48 @@ namespace Sam11.View
             yield return new WaitForSeconds(.35f);
         }
 
-        private IEnumerator Fight(UnitAttacked e)
+        /// <summary>싸우기 직전의 두 부대를 마주 세우고 비춘다.</summary>
+        public void Confront(string attackerId, string defenderId)
         {
-            Actor a = _actors[e.AttackerId], d = _actors[e.DefenderId];
+            Actor a = _actors[attackerId], d = _actors[defenderId];
             _rig.Reveal((a.Squad.Centre + d.Squad.Centre) / 2, _camera);
             Face(a, d.Cell);
             Face(d, a.Cell);
+        }
+
+        private IEnumerator Fight(UnitAttacked e)
+        {
+            Actor a = _actors[e.AttackerId], d = _actors[e.DefenderId];
+            Confront(e.AttackerId, e.DefenderId);
             bool near = Hex.Distance(a.Cell, d.Cell) == 1, shoot = a.Branch == Words.Of(Branch.Bow);
+            _hud.Rise(Above(d), e.Response.HasValue ? Words.Of(e.Response.Value) : "대응 못 함", Hud.Blue, 18);
             Strike(a, near && !shoot);
-            bool answers = e.CounterDamage > 0;
-            if (answers) Strike(d, near && d.Branch != Words.Of(Branch.Bow));
+            if (e.Countered) Strike(d, near && d.Branch != Words.Of(Branch.Bow));
             else d.Squad.Pose(Act.Guard, Act.Guard, 0, 0);
             yield return new WaitForSeconds(shoot ? .35f : .8f);
-            if (shoot) yield return new WaitForSeconds(_arrows.Volley(a.Squad.Places(), d.Squad.Places()) - .2f);
+            List<Vector3> aim = d.Squad.Places();
+            if (e.YieldedTo.HasValue)
+            {
+                d.Cell = e.YieldedTo.Value;
+                d.Squad.Move(Field.Center(d.Cell), YawTo(Field.Center(d.Cell), a.Squad.Centre));
+            }
+            if (shoot) yield return new WaitForSeconds(_arrows.Volley(a.Squad.Places(), aim) - .2f);
 
-            d.Squad.Shrink(e.DefenderTroops);
-            ShowTroops(d, e.DefenderTroops);
-            _hud.Rise(Above(d), (e.Crit ? "회심! " : "") + $"−{e.Damage:N0}", e.Crit ? Hud.Gold : Hud.Red, e.Crit ? 30 : 24);
+            if (e.Hit)
+            {
+                d.Squad.Shrink(e.DefenderTroops);
+                ShowTroops(d, e.DefenderTroops);
+                _hud.Rise(Above(d), (e.Crit ? "회심! " : "") + $"−{e.Damage:N0}", e.Crit ? Hud.Gold : Hud.Red, e.Crit ? 30 : 24);
+            }
+            else _hud.Rise(Above(d), "빗나감", Hud.Paper, 26);
             yield return new WaitForSeconds(.45f);
-            if (answers)
+            if (e.Countered)
             {
                 if (d.Branch == Words.Of(Branch.Bow)) yield return new WaitForSeconds(_arrows.Volley(d.Squad.Places(), a.Squad.Places()) - .2f);
                 a.Squad.Shrink(e.AttackerTroops);
                 ShowTroops(a, e.AttackerTroops);
-                _hud.Rise(Above(a), $"반격 −{e.CounterDamage:N0}", Hud.Red, 20);
+                _hud.Rise(Above(a), e.CounterDamage > 0 ? $"반격 −{e.CounterDamage:N0}" : "반격 빗나감", e.CounterDamage > 0 ? Hud.Red : Hud.Paper, 20);
             }
-            if (e.YieldedTo.HasValue)
-            {
-                _hud.Rise(Above(d), "흘려 물러남", Hud.Blue, 18);
-                d.Cell = e.YieldedTo.Value;
-                d.Squad.Pose(Act.Guard, Act.Guard, 0, 0);
-                d.Squad.Move(Field.Center(d.Cell), YawTo(Field.Center(d.Cell), a.Squad.Centre));
-            }
-            else if (e.Effect == StanceEffect.Hold) _hud.Rise(Above(d) + Vector3.up * 3, "굳게 지킴", Hud.Blue, 16);
             yield return new WaitForSeconds(.75f);
             a.Squad.Pose(Act.Guard, Act.Guard, 0, 0);
             d.Squad.Pose(Act.Guard, Act.Guard, 0, 0);

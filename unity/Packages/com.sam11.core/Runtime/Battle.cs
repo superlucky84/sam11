@@ -11,15 +11,26 @@ namespace Sam11.Core
     public sealed class Battle
     {
         private readonly BattleState _state;
-        private readonly Rng _random, _aiRandom;
+        private readonly Rng _random;
+        /// <summary>사람이 지휘하는 세력. 공격받으면 대응을 묻는다. 없으면 null</summary>
+        private readonly string _playerId;
         private List<BattleEvent> _events = new List<BattleEvent>();
 
+        // 차례를 마치는 도중에 물음이 생기면 여기서 멈췄다가 대답을 받고 이어 간다 (DC-37).
+        private Question _question;
+        /// <summary>차례를 마치며 아직 움직이지 않은 부대. 마치는 중이 아니면 null</summary>
+        private Queue<string> _waiting;
+        /// <summary>사람에게 미리 보여 준 움직임. AI의 차례면 null</summary>
+        private Dictionary<string, AutoStep> _expected;
+        /// <summary>이번 턴의 남은 대응을 주장들에게 맡겼는지</summary>
+        private bool _leftToOfficers;
+
         /// <summary>같은 시드와 명령이면 늘 같은 결과가 나온다.</summary>
-        public Battle(GameData data, uint seed)
+        public Battle(GameData data, uint seed, string playerId = null)
         {
             _state = new BattleState(data);
             _random = Rng.FromSeed(seed);
-            _aiRandom = Rng.FromSeed(seed ^ 0x5bd1e995);
+            _playerId = playerId;
         }
 
         public string ActiveFactionId => _state.ActiveFactionId;
@@ -45,12 +56,8 @@ namespace Sam11.Core
 
         public Outcome Act(string unitId, UnitAction action) => Run(unitId, unit => Perform(unit, action));
 
-        /// <param name="stance">null이면 기질에 맡긴다.</param>
-        public Outcome SetStance(string unitId, Stance? stance) => Run(unitId, unit =>
-        {
-            unit.Stance = stance;
-            return null;
-        });
+        /// <summary>정신력을 써서 다음 자기 차례까지 잘 맞히고 잘 피한다 (규칙서 RL-219).</summary>
+        public Outcome Focus(string unitId) => Run(unitId, Concentrate);
 
         /// <param name="order">null이면 목표를 지운다.</param>
         public Outcome SetOrder(string unitId, Order order) => Run(unitId, unit =>
@@ -63,39 +70,89 @@ namespace Sam11.Core
         /// <summary>직접 명령하지 않은 부대를 목표대로 움직이고 다음 세력에게 차례를 넘긴다 (규칙서 RL-107).</summary>
         public Outcome EndTurn()
         {
-            string viewer = ActiveFactionId;
-            if (WinnerId != null) return new Outcome("이미 끝난 전투입니다.", Array.Empty<BattleEvent>());
-            FinishTurn();
-            return Take(viewer, null);
+            Dictionary<string, AutoStep> plan = ViewFor(ActiveFactionId).PlanAuto().ToDictionary(s => s.UnitId);
+            return Finish(ActiveFactionId, plan.Keys, plan);
         }
 
         /// <summary>지금 차례인 세력을 AI가 움직인다. 결과는 viewer 세력이 아는 사건만 돌려준다.</summary>
-        public Outcome RunAi(string viewerId)
+        public Outcome RunAi(string viewerId) =>
+            Finish(viewerId, _state.Units.Where(u => u.FactionId == ActiveFactionId).Select(u => u.Id), null);
+
+        /// <summary>공격받은 부대의 대응을 정하고, 멈췄던 차례를 이어 간다 (규칙서 RL-209).</summary>
+        public Outcome Respond(Response response) => Answer((attacker, defender) => response);
+
+        /// <summary>이 공격과 이번 턴의 남은 공격에는 주장이 알아서 대응한다 (규칙서 RL-210).</summary>
+        public Outcome LeaveToOfficers()
         {
-            if (WinnerId != null) return new Outcome("이미 끝난 전투입니다.", Array.Empty<BattleEvent>());
-            string factionId = ActiveFactionId;
-            foreach (string id in _state.Units.Where(u => u.FactionId == factionId).Select(u => u.Id).ToList())
-            {
-                // 앞 부대가 싸운 결과를 보고 부대마다 새로 정한다.
-                FactionView view = ViewFor(factionId);
-                KnownUnit known = view.Unit(id);
-                if (WinnerId != null || known == null || known.Own.Duty == Duty.Confused) continue;
-                UnitState unit = _state.Unit(id);
-                unit.Stance = Strategist.ChooseStance(view, known, _aiRandom);
-                unit.Order = Strategist.ChooseOrder(view, known);
-                if (unit.Order != null) RunAuto(unit, null);
-            }
-            FinishTurn();
-            return Take(viewerId, null);
+            _leftToOfficers = _question != null;
+            return Answer(ChooseResponse);
         }
+
+        private Outcome Answer(Func<UnitState, UnitState, Response?> choose)
+        {
+            if (_question == null) return Take(_playerId, "대응할 공격이 없습니다.");
+            UnitState attacker = _state.Unit(_question.AttackerId), defender = _state.Unit(_question.DefenderId);
+            Response? response = choose(attacker, defender);
+            if (!Combat.Choices(_state, attacker, defender).Contains(response.Value)) return Take(_playerId, "지금은 고를 수 없는 대응입니다.");
+            _question = null;
+            Fight(attacker, defender, response);
+            Continue();
+            return Take(_playerId, null);
+        }
+
+        private Outcome Finish(string viewerId, IEnumerable<string> units, Dictionary<string, AutoStep> expected)
+        {
+            string error = Halted();
+            if (error == null)
+            {
+                _waiting = new Queue<string>(units);
+                _expected = expected;
+                Continue();
+            }
+            return Take(viewerId, error);
+        }
+
+        /// <summary>남은 부대를 차례로 움직이고 다음 세력에게 차례를 넘긴다. 물음이 생기면 멈춘다.</summary>
+        private void Continue()
+        {
+            while (_waiting != null && _question == null && WinnerId == null)
+            {
+                if (_waiting.Count > 0) TakeStep(_state.Unit(_waiting.Dequeue()));
+                else
+                {
+                    _waiting = null;
+                    PassTurn();
+                }
+            }
+        }
+
+        private void TakeStep(UnitState unit)
+        {
+            if (unit == null) return; // 앞 부대의 싸움으로 무너졌다.
+            AutoStep expected = null;
+            if (_expected != null) expected = _expected[unit.Id];
+            else
+            {
+                // AI는 앞 부대가 싸운 결과를 보고 부대마다 새로 정한다.
+                FactionView view = ViewFor(unit.FactionId);
+                KnownUnit known = view.Unit(unit.Id);
+                if (known.Own.Duty == Duty.Confused) return;
+                unit.Order = Strategist.ChooseOrder(view, known);
+                if (Strategist.WantsFocus(view, known)) Concentrate(unit);
+                if (unit.Order == null) return;
+            }
+            RunAuto(unit, expected);
+        }
+
+        private string Halted() => WinnerId != null ? "이미 끝난 전투입니다."
+            : _question != null ? "먼저 적의 공격에 대응해야 합니다." : null;
 
         private Outcome Run(string unitId, Func<UnitState, string> command)
         {
             string viewer = ActiveFactionId;
             UnitState unit = _state.Unit(unitId);
-            string error = WinnerId != null ? "이미 끝난 전투입니다."
-                : unit == null || unit.FactionId != viewer ? "지금 차례인 세력의 부대가 아닙니다."
-                : command(unit);
+            string error = Halted()
+                ?? (unit == null || unit.FactionId != viewer ? "지금 차례인 세력의 부대가 아닙니다." : command(unit));
             return Take(viewer, error);
         }
 
@@ -103,7 +160,7 @@ namespace Sam11.Core
         {
             var seen = _events.Where(e => e.Audience == null || e.Audience == viewerId).ToList();
             _events = new List<BattleEvent>();
-            return new Outcome(error, seen);
+            return new Outcome(error, seen, _question);
         }
 
         private void Emit(BattleEvent e, string text = null, string audience = null)
@@ -114,6 +171,16 @@ namespace Sam11.Core
         }
 
         private void Tell(string factionId, string text) => Emit(new Told(), text, factionId);
+
+        private string Concentrate(UnitState unit)
+        {
+            string error = Combat.FocusError(_state.Rules, unit, unit.Spirit);
+            if (error != null) return error;
+            unit.Spirit -= (int)_state.Rules.Focus.Cost;
+            unit.Focused = true;
+            Emit(new UnitFocused { UnitId = unit.Id }, $"{Korean.Subject(unit.Name)} 집중합니다.");
+            return null;
+        }
 
         // ── 이동과 행동 ─────────────────────────────────────────
 
@@ -161,65 +228,86 @@ namespace Sam11.Core
             if (defender == null) return "공격할 적 부대가 없습니다.";
             if (!Combat.InRange(attacker, defender.Coord)) return "공격이 닿지 않는 거리입니다.";
 
-            Stance? stance = defender.Composure == Composure.Confused ? (Stance?)null
-                : defender.Stance ?? Combat.DefaultStance(defender.Commander.Disposition, attacker, defender);
-            AttackForecast result = Combat.Attack(_state, attacker, defender, stance);
             attacker.Acted = true;
             Clash(attacker, defender);
+            // 맡긴 일이 있는 부대는 주장이 알아서 대응한다. 고를 것이 하나뿐이면 묻지 않는다.
+            bool ask = defender.FactionId == _playerId && defender.Order == null && !_leftToOfficers
+                && Combat.Choices(_state, attacker, defender).Count > 1;
+            if (ask) _question = new Question(attacker.Id, defender.Id);
+            else Fight(attacker, defender, ChooseResponse(attacker, defender));
+            return null;
+        }
 
-            bool crit = _random.Chance(result.CritChance);
-            int damage = Math.Min(defender.Troops, crit ? result.CritDamage : result.Damage);
-            bool confused = result.ConfuseChance > 0 && _random.Chance(result.ConfuseChance);
-            defender.Troops -= damage;
-            AttackRules rules = _state.Rules.Attack;
-            ShiftMorale(defender, -Rules.Round((crit ? rules.CritMoraleLoss : rules.MoraleLoss) * TraitRules.MoraleLoss(defender)));
+        /// <summary>주장이 기질에 따라 대응을 고른다 (규칙서 RL-210). 혼란이면 null</summary>
+        private Response? ChooseResponse(UnitState attacker, UnitState defender)
+        {
+            Officer leader = defender.Commander;
+            IReadOnlyDictionary<Response, double> odds = Combat.Likelihood(_state, attacker, defender, leader.Disposition, leader.Stats.Intel);
+            if (odds.Count == 0) return null;
+            double roll = _random.NextDouble();
+            foreach (Response response in Combat.Choices(_state, attacker, defender))
+            {
+                roll -= odds[response];
+                if (roll < 0) return response;
+            }
+            return Response.Hold;
+        }
 
+        private void Fight(UnitState attacker, UnitState defender, Response? response)
+        {
+            AttackForecast odds = Combat.Attack(_state, attacker, defender, response);
             var e = new UnitAttacked
             {
-                AttackerId = attacker.Id, DefenderId = defender.Id, Damage = damage, Crit = crit, Effect = result.Effect,
+                AttackerId = attacker.Id, DefenderId = defender.Id, Response = response, Hit = _random.Chance(odds.HitChance),
             };
-            if (defender.Troops > 0)
+            bool confused = false;
+            if (response == Response.Yield) defender.YieldSpent = true;
+            if (e.Hit)
             {
-                ShiftMorale(defender, MoraleEvent.EndureHit);
-                if (result.YieldTo.HasValue)
-                {
-                    defender.Coord = result.YieldTo.Value;
-                    defender.YieldSpent = true;
-                    e.YieldedTo = result.YieldTo;
-                }
-                if (!confused && result.CounterDamage > 0)
-                {
-                    e.CounterDamage = Math.Min(attacker.Troops, result.CounterDamage);
-                    attacker.Troops -= e.CounterDamage;
-                }
+                AttackRules rules = _state.Rules.Attack;
+                e.Crit = _random.Chance(odds.CritChance);
+                e.Damage = Math.Min(defender.Troops, e.Crit ? odds.CritDamage : odds.Damage);
+                confused = odds.ConfuseChance > 0 && _random.Chance(odds.ConfuseChance);
+                defender.Troops -= e.Damage;
+                ShiftMorale(defender, -Rules.Round((e.Crit ? rules.CritMoraleLoss : rules.MoraleLoss) * TraitRules.MoraleLoss(defender)));
+                if (defender.Troops > 0) ShiftMorale(defender, MoraleEvent.EndureHit);
+            }
+            else if (odds.YieldTo.HasValue)
+            {
+                defender.Coord = odds.YieldTo.Value;
+                e.YieldedTo = odds.YieldTo;
+            }
+            e.Countered = defender.Troops > 0 && !confused && odds.CounterDamage > 0;
+            if (e.Countered && _random.Chance(odds.CounterChance))
+            {
+                e.CounterDamage = Math.Min(attacker.Troops, odds.CounterDamage);
+                attacker.Troops -= e.CounterDamage;
             }
             e.AttackerTroops = attacker.Troops;
             e.DefenderTroops = defender.Troops;
-            string counter = e.CounterDamage > 0 ? $", 반격 {e.CounterDamage:N0}" : "";
-            Emit(e, $"{Korean.Subject(attacker.Name)} {Korean.Object(defender.Name)} 공격해{(crit ? " 회심으로" : "")} 피해 {damage:N0}{counter}. {StanceText(result.Effect)}");
+            string result = e.Hit ? $"공격해{(e.Crit ? " 회심으로" : "")} 피해 {e.Damage:N0}." : "공격했으나 빗나갔습니다.";
+            Emit(e, $"{Korean.Subject(attacker.Name)} {Korean.Object(defender.Name)} {result} ({Describe(e)})");
 
             if (defender.Troops <= 0) Rout(defender, attacker);
             else if (confused) Bewilder(defender);
             if (attacker.Troops <= 0) Rout(attacker, defender);
-            return null;
         }
 
-        private static string StanceText(StanceEffect effect)
+        private static string Describe(UnitAttacked e)
         {
-            switch (effect)
+            string counter = !e.Countered ? "" : e.CounterDamage > 0 ? $": 반격 {e.CounterDamage:N0}" : ": 반격 빗나감";
+            switch (e.Response)
             {
-                case StanceEffect.Counter: return "(맞받아침)";
-                case StanceEffect.Hold: return "(굳게 지킴)";
-                case StanceEffect.Yield: return "(한 칸 흘려 물러남)";
-                case StanceEffect.YieldBlocked: return "(물러나지 못함)";
-                default: return "(혼란으로 대응 못 함)";
+                case Response.Counter: return "맞받아치기" + counter;
+                case Response.Hold: return "굳게 지키기" + counter;
+                case Response.Yield: return e.YieldedTo.HasValue ? "한 칸 흘려 물러남" : "흘려 물러나려다 맞음";
+                default: return "혼란으로 대응 못 함";
             }
         }
 
         /// <summary>맞붙은 두 주장은 서로의 기질을 알게 된다 (규칙서 RL-906).</summary>
         private void Clash(UnitState a, UnitState b)
         {
-            a.Exposed = b.Exposed = true;
             Learn(a.FactionId, b);
             Learn(b.FactionId, a);
         }
@@ -237,8 +325,7 @@ namespace Sam11.Core
             string error = Combat.ConfuseError(_state, caster, target);
             if (error != null) return error;
 
-            Stance stance = target.Stance ?? Combat.DefaultStance(target.Commander.Disposition, caster, target);
-            ConfuseForecast forecast = Combat.Confuse(_state, caster, target, stance);
+            ConfuseForecast forecast = Combat.Confuse(_state, caster, target);
             caster.Acted = true;
             Clash(caster, target);
             ShiftMorale(caster, -forecast.MoraleCost);
@@ -370,12 +457,10 @@ namespace Sam11.Core
             }
         }
 
-        private void FinishTurn()
+        private void PassTurn()
         {
             string factionId = ActiveFactionId;
-            RunAutoUnits(factionId);
-            if (WinnerId != null) return;
-
+            _leftToOfficers = false;
             foreach (UnitState unit in _state.Units.Where(u => u.FactionId == factionId))
                 unit.Composure = unit.Composure == Composure.Confused ? Composure.Alert : Composure.Steady;
 
@@ -392,17 +477,6 @@ namespace Sam11.Core
                 }
             }
             BeginTurn();
-        }
-
-        private void RunAutoUnits(string factionId)
-        {
-            Dictionary<string, AutoStep> expected = ViewFor(factionId).PlanAuto().ToDictionary(s => s.UnitId);
-            foreach (string id in expected.Keys.ToList())
-            {
-                // 앞 부대의 싸움으로 무너졌을 수 있다.
-                UnitState unit = _state.Unit(id);
-                if (WinnerId == null && unit != null) RunAuto(unit, expected[id]);
-            }
         }
 
         /// <param name="expected">미리 보여 준 움직임. 달라지면 기록에 알린다 (규칙서 RL-112).</param>
@@ -443,7 +517,8 @@ namespace Sam11.Core
             }
             foreach (UnitState unit in units)
             {
-                unit.Acted = unit.YieldSpent = false;
+                unit.Acted = unit.YieldSpent = unit.Focused = false;
+                unit.Spirit = Math.Min(unit.Profile.Stats.Charm, unit.Spirit + (int)_state.Rules.Focus.Regen);
                 unit.MovedFrom = null;
                 unit.RemainingMove = unit.Profile.MoveBudget;
                 int need = Math.Max((int)rules.MinFood,

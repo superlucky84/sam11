@@ -4,9 +4,9 @@
     "name": "맹진",
     "hanja": "猛進",
     "summary": "물러서지 않고 맞받아친다. 아군이 무너지면 분노해 기력이 오른다.",
-    "stance": {
-      "even": "counter",
-      "outnumbered": "counter"
+    "response": {
+      "even": { "counter": 0.8, "hold": 0.15, "yield": 0.05 },
+      "outnumbered": { "counter": 0.7, "hold": 0.2, "yield": 0.1 }
     },
     "morale": {
       "defeatEnemy": 15,
@@ -27,9 +27,9 @@
     "name": "견수",
     "hanja": "堅守",
     "summary": "자리를 지킨다. 공격을 버텨 낼수록 기력이 덜 꺾이고, 아군이 무너져도 흔들리지 않는다.",
-    "stance": {
-      "even": "hold",
-      "outnumbered": "hold"
+    "response": {
+      "even": { "counter": 0.15, "hold": 0.8, "yield": 0.05 },
+      "outnumbered": { "counter": 0.1, "hold": 0.8, "yield": 0.1 }
     },
     "morale": {
       "defeatEnemy": 8,
@@ -50,9 +50,9 @@
     "name": "신중",
     "hanja": "愼重",
     "summary": "병력이 밀리면 물러나고 아니면 지킨다. 아군이 무너지면 기력이 크게 떨어진다.",
-    "stance": {
-      "even": "hold",
-      "outnumbered": "yield"
+    "response": {
+      "even": { "counter": 0.2, "hold": 0.65, "yield": 0.15 },
+      "outnumbered": { "counter": 0.05, "hold": 0.3, "yield": 0.65 }
     },
     "morale": {
       "defeatEnemy": 8,
@@ -73,9 +73,9 @@
     "name": "의심",
     "hanja": "疑心",
     "summary": "병력이 밀리지 않을 때만 맞받아치고 아니면 지킨다. 아군이 무너지면 기력이 떨어진다.",
-    "stance": {
-      "even": "counter",
-      "outnumbered": "hold"
+    "response": {
+      "even": { "counter": 0.6, "hold": 0.3, "yield": 0.1 },
+      "outnumbered": { "counter": 0.15, "hold": 0.65, "yield": 0.2 }
     },
     "morale": {
       "defeatEnemy": 8,
@@ -96,9 +96,9 @@
     "name": "기책",
     "hanja": "奇策",
     "summary": "한 칸 내주며 흘린다. 전법과 계략이 통하면 기력이 크게 오른다.",
-    "stance": {
-      "even": "yield",
-      "outnumbered": "yield"
+    "response": {
+      "even": { "counter": 0.2, "hold": 0.15, "yield": 0.65 },
+      "outnumbered": { "counter": 0.1, "hold": 0.2, "yield": 0.7 }
     },
     "morale": {
       "defeatEnemy": 8,

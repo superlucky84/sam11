@@ -43,11 +43,9 @@ namespace Sam11.Core
         public bool Moved { get; }
         public bool Acted { get; }
         public int Food { get; }
-        /// <summary>직접 정한 태세. null이면 기질을 따른다.</summary>
-        public Stance? Stance { get; }
+        /// <summary>남은 정신력 (규칙서 RL-218)</summary>
+        public int Spirit { get; }
         public Order Order { get; }
-        /// <summary>적과 맞붙어 기질을 들켰는지</summary>
-        public bool Exposed { get; }
         public Duty Duty { get; }
         /// <summary>이번 턴에 아직 움직일 수 있는지</summary>
         public bool CanMove { get; }
@@ -58,9 +56,8 @@ namespace Sam11.Core
             Moved = unit.MovedFrom.HasValue;
             Acted = unit.Acted;
             Food = unit.Food;
-            Stance = unit.Stance;
+            Spirit = unit.Spirit;
             Order = unit.Order;
-            Exposed = unit.Exposed;
             Duty = Acted || Moved ? Duty.Commanded
                 : unit.Composure == Composure.Confused ? Duty.Confused
                 : Order != null ? Duty.Auto : Duty.Idle;
@@ -80,6 +77,7 @@ namespace Sam11.Core
         public int Morale { get; }
         public Composure Composure { get; }
         public bool YieldSpent { get; }
+        public bool Focused { get; }
         /// <summary>적 부대면 null</summary>
         public OwnUnit Own { get; }
 
@@ -99,6 +97,7 @@ namespace Sam11.Core
             Morale = unit.Morale;
             Composure = unit.Composure;
             YieldSpent = unit.YieldSpent;
+            Focused = unit.Focused;
             Own = own ? new OwnUnit(unit) : null;
         }
 
@@ -113,6 +112,7 @@ namespace Sam11.Core
             Morale = unit.Morale;
             Composure = unit.Composure;
             YieldSpent = unit.YieldSpent;
+            Focused = unit.Focused;
             Own = unit.Own;
             Coord = coord;
         }
@@ -206,13 +206,13 @@ namespace Sam11.Core
 
         /// <summary>
         /// 이번 턴에 그 적을 칠 수 있는 자리 (규칙서 RL-115). 지금 닿으면 제자리, 닿을 수 없으면 null이다.
-        /// 주는 피해에서 받을 반격을 뺀 값이 큰 곳, 다른 적과 덜 맞닿는 곳, 가까운 곳 순으로 고른다.
+        /// 평균으로 주는 피해에서 받는 반격을 뺀 값이 큰 곳, 다른 적과 덜 맞닿는 곳, 가까운 곳 순으로 고른다.
         /// </summary>
         public HexCoord? SpotAgainst(KnownUnit unit, KnownUnit enemy) => Combat.InRange(unit, enemy.Coord) ? unit.Coord
             : Spots(unit, c => Hex.Distance(c, enemy.Coord) <= unit.Profile.Range, c =>
             {
                 FactionView view = WithUnitAt(unit.Id, c);
-                return view.PreviewAttack(view.Unit(unit.Id), enemy).Average(f => (double)f.Damage - f.CounterDamage);
+                return Combat.Average(view.PreviewAttack(view.Unit(unit.Id), enemy), f => f.ExpectedDamage - f.ExpectedCounter);
             });
 
         /// <summary>이번 턴에 그 거점을 칠 수 있는 자리 (규칙서 RL-115)</summary>
@@ -227,19 +227,25 @@ namespace Sam11.Core
                 .ThenBy(r => r.Cost).ThenBy(r => r.Coord.Q).ThenBy(r => r.Coord.R).Select(r => (HexCoord?)r.Coord).FirstOrDefault();
         }
 
-        /// <summary>상대가 취할 수 있는 태세. 기질을 알면 하나, 모르면 셋, 혼란이면 없음(null) 하나다 (규칙서 RL-213).</summary>
-        private static IEnumerable<Stance?> Stances(KnownUnit attacker, KnownUnit defender)
+        /// <summary>
+        /// 상대가 할 수 있는 대응마다 하나씩, 혼란이면 하나의 결과를 보여 준다 (규칙서 RL-213).
+        /// 맞는 쪽이 내 부대면 내가 고를 대응의 결과가 된다.
+        /// </summary>
+        public IReadOnlyList<AttackForecast> PreviewAttack(KnownUnit attacker, KnownUnit defender)
         {
-            if (defender.Composure == Composure.Confused) return new Stance?[] { null };
-            if (defender.Commander.Disposition == null) return new Stance?[] { Stance.Counter, Stance.Hold, Stance.Yield };
-            return new Stance?[] { Combat.DefaultStance(defender.Commander.Disposition, attacker, defender) };
+            IReadOnlyList<Response> choices = Combat.Choices(this, attacker, defender);
+            KnownOfficer leader = defender.Commander;
+            IReadOnlyDictionary<Response, double> odds = leader.Disposition == null ? null
+                : Combat.Likelihood(this, attacker, defender, leader.Disposition, leader.Stats.Intel);
+            return choices.Cast<Response?>().DefaultIfEmpty(null).Select(r =>
+            {
+                AttackForecast forecast = Combat.Attack(this, attacker, defender, r);
+                forecast.Likelihood = r.HasValue ? odds?[r.Value] : 1;
+                return forecast;
+            }).ToList();
         }
 
-        public IReadOnlyList<AttackForecast> PreviewAttack(KnownUnit attacker, KnownUnit defender) =>
-            Stances(attacker, defender).Select(s => Combat.Attack(this, attacker, defender, s)).ToList();
-
-        public IReadOnlyList<ConfuseForecast> PreviewConfuse(KnownUnit caster, KnownUnit target) =>
-            Stances(caster, target).Select(s => Combat.Confuse(this, caster, target, s)).ToList();
+        public ConfuseForecast PreviewConfuse(KnownUnit caster, KnownUnit target) => Combat.Confuse(this, caster, target);
 
         public SiegeForecast PreviewSiege(KnownUnit attacker, KnownCastle castle) => Combat.Siege(this, attacker, castle);
 

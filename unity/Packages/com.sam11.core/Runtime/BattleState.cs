@@ -16,16 +16,15 @@ namespace Sam11.Core
         public int Morale { get; set; }
         public Composure Composure { get; set; }
         public bool YieldSpent { get; set; }
+        public bool Focused { get; set; }
 
         public int Food, RemainingMove;
+        /// <summary>남은 정신력 (규칙서 RL-218)</summary>
+        public int Spirit;
         public bool Acted;
         /// <summary>이번 턴에 이동했으면 이동하기 전의 칸</summary>
         public HexCoord? MovedFrom;
-        /// <summary>직접 정한 태세. null이면 기질을 따른다.</summary>
-        public Stance? Stance;
         public Order Order;
-        /// <summary>적과 한 번이라도 맞붙어 기질을 들켰는지</summary>
-        public bool Exposed;
 
         public Officer Commander => Officers[0];
         public string Name => Commander.Name + " 부대";
@@ -41,6 +40,7 @@ namespace Sam11.Core
             Food = setup.Food;
             Coord = setup.Coord;
             RemainingMove = Profile.MoveBudget;
+            Spirit = Profile.Stats.Charm;
         }
     }
 

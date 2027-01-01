@@ -615,7 +615,7 @@ Files:
 
 ## Phase 20 — Unity 첫 전투판: 규칙과 화면을 함께 (진행 중)
 
-Refs: RQ-20, RQ-21, RQ-22, RQ-24, RQ-25, RQ-27, RQ-29, RQ-30, DC-21, DC-22, DC-23, DC-24, DC-25, DC-27, DC-28, DC-30, DC-32, DC-33, DC-34, DC-35, M-21, M-22, M-24, M-25, M-27, M-29, M-30
+Refs: RQ-20, RQ-21, RQ-22, RQ-24, RQ-25, RQ-27, RQ-29, RQ-30, DC-21, DC-22, DC-23, DC-24, DC-25, DC-27, DC-28, DC-30, DC-32, DC-33, DC-34, DC-35, DC-36, DC-37, DC-38, M-21, M-22, M-24, M-25, M-27, M-29, M-30
 
 진입 조건은 Phase 19 완료다. 엔진을 다 만든 뒤 화면을 붙이지 않고, 작은 전투 하나를 규칙과 화면까지 함께 만들어 일찍 해 본다.
 
@@ -623,6 +623,7 @@ Refs: RQ-20, RQ-21, RQ-22, RQ-24, RQ-25, RQ-27, RQ-29, RQ-30, DC-21, DC-22, DC-2
 - [x] Phase 20-2: 턴 조작, 이동, 일반 공격, 공성, 혼란 계략, 기질에 따른 자동 진행, 대응 태세를 엔진에 옮기고 화면에서 조작한다. 상대 세력은 AI가 움직인다.
 - [x] Phase 20-2: 실제 상태와 세력이 아는 정보를 나누고, AI와 미리보기가 실제 상태를 읽지 못하게 막는다.
 - [x] Phase 20-3: 사용자가 해 보고 준 의견을 고친다. 창 크기, 지도 끌기와 확대, 부대의 공격력과 방어력, 다가가서 공격(RL-115, RL-116, RL-216, DC-36).
+- [x] Phase 20-4: 명중률을 넣고, 공격받을 때마다 확률을 보고 대응을 고르게 한다. 정신력을 써서 집중한다(RL-209~214, RL-217~219, DC-37, DC-38).
 - [ ] 병과 기본 전법, 장수와 지형이 만드는 전법, 계략, 불, 공성을 데이터 파일 기반으로 구현한다.
 - [ ] 병과 숙련과 진화(규칙서 15장)를 기병과 노병에서 시험한다. 노병의 단계별 효과는 만들기 전에 규칙서에 먼저 적는다.
 - [ ] 둑, 언 강, 진창, 불탄 숲을 칸의 상태로 구현한다.
@@ -967,6 +968,56 @@ Files:
 - `unity/Assets/Scripts/View/ZoomInput.cs.meta` (added)
 - `unity/Native/build.sh` (added)
 - `unity/Native/zoom.m` (added)
+
+### Phase 20-4 결과 (2027-01-02)
+
+공격받을 때마다 확률을 보고 고르는 방식으로 바꿨다. 미리 정해 두는 태세는 없앴다.
+
+| 하는 일 | 조작 |
+|---|---|
+| 공격 결과 미리 보기 | 내 부대를 고르고 적을 누르면 적의 대응마다 가능성, 명중, 피해, 받을 반격이 표로 나온다. 기질을 모르면 가능성은 "?"다 |
+| 공격받았을 때 | 전투가 멈추고 세 대응이 나온다. 1·2·3이나 누르기로 고르고, Enter는 장수의 뜻대로, [이번 턴은 알아서]는 그 턴의 남은 공격까지 장수에게 맡긴다 |
+| 집중 | 내 부대 카드의 [집중]. 정신력 50을 쓰고 다음 내 차례까지 내 명중 +30%, 적의 명중 −30% |
+
+- **대응의 성격**: 맞받아치기는 반격이 세고, 굳게 지키기는 피해가 3분의 2쯤이며, 흘려 물러나기는 맞을 확률이 절반이지만 맞으면 1.5배로 다친다.
+- **균형**: 한 가지를 고집하면 늘 유리해지지 않게 수치를 맞췄다. `core-tests/run.sh balance 300`에서 AI끼리는 50:50이다. 조조군이 집중을 쓰며 한 대응만 고집하면 승률은 맞받아치기 70%, 지키기 71%, 물러나기 65%다. 집중을 안 쓰면 16%다. 사람이 해 본 값이 아니라 정해진 방식으로 굴린 값이다.
+- 명중률이 들어가자 조조군이 89% 이겼다. 복양성을 성벽 6,000, 수비병 10,000으로 올려 맞췄다.
+- 집중에는 처음에 기력을 썼다가 정신력으로 나눴다. 이유는 DC-38에 있다.
+- 공격 공식은 웹판과 계속 견준다. 대응의 배율만 웹판 값으로 되돌려 놓고 비교한다.
+- **확인**: 명령줄 시험 52개와 Unity 시험 73개 통과. M4 앱에서 물음, 고를 수 없는 대응의 이유, 빗나감과 반격 빗나감, 집중 표시를 화면으로 보고, 가짜 입력으로 10턴째 승패가 날 때까지 오류 없이 돌렸다.
+- **미검증**: 멈추는 횟수가 거슬리는지와 재미는 사용자 확인 대기. Windows.
+
+Files:
+- `core-tests/Balance.cs` (modified)
+- `docs/DESIGN.md` (modified)
+- `docs/IMPLEMENT.md` (modified)
+- `docs/MANUAL_TEST_CHECKLIST.md` (modified)
+- `docs/REQUIREMENTS.md` (modified)
+- `docs/RULES.md` (modified)
+- `handsoff.md` (modified)
+- `unity/Assets/Scenes/Battlefield.unity` (modified)
+- `unity/Assets/Scripts/View/Battlefield.cs` (modified)
+- `unity/Assets/Scripts/View/CommandDesk.cs` (modified)
+- `unity/Assets/Scripts/View/DevCapture.cs` (modified)
+- `unity/Assets/Scripts/View/Director.cs` (modified)
+- `unity/Assets/Scripts/View/Hud.cs` (modified)
+- `unity/Assets/Scripts/View/Words.cs` (modified)
+- `unity/Assets/StreamingAssets/Data/battle-puyang.json` (modified)
+- `unity/Assets/StreamingAssets/Data/dispositions.json` (modified)
+- `unity/Assets/StreamingAssets/Data/rules.json` (modified)
+- `unity/Packages/com.sam11.core/Runtime/AutoPilot.cs` (modified)
+- `unity/Packages/com.sam11.core/Runtime/Battle.cs` (modified)
+- `unity/Packages/com.sam11.core/Runtime/BattleState.cs` (modified)
+- `unity/Packages/com.sam11.core/Runtime/Battlefield.cs` (modified)
+- `unity/Packages/com.sam11.core/Runtime/Combat.cs` (modified)
+- `unity/Packages/com.sam11.core/Runtime/Events.cs` (modified)
+- `unity/Packages/com.sam11.core/Runtime/FactionView.cs` (modified)
+- `unity/Packages/com.sam11.core/Runtime/GameData.cs` (modified)
+- `unity/Packages/com.sam11.core/Runtime/Rules.cs` (modified)
+- `unity/Packages/com.sam11.core/Runtime/Strategist.cs` (modified)
+- `unity/Packages/com.sam11.core/Tests/BattleTests.cs` (modified)
+- `unity/Packages/com.sam11.core/Tests/CombatTests.cs` (modified)
+- `unity/Packages/com.sam11.core/Tests/TestBattle.cs` (modified)
 
 ## Phase 21 — C# 규칙 엔진 2: 거점·내정·인물·작전·외교·AI (예정)
 

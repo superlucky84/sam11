@@ -14,8 +14,9 @@ namespace Sam11.Core.Tests
         };
 
         /// <param name="units">"부대 주장 병과 병력 열,행"</param>
+        /// <param name="player">공격받으면 대응을 물어볼 세력</param>
         public static Battle Start(uint seed, string[] units, int garrison = 5000, int defense = 2000, int lastTurn = 15,
-            string[] rows = null, int food = 5000)
+            string[] rows = null, int food = 5000, string player = null)
         {
             string Quote(string text) => $"\"{text}\"";
             string Coord(int col, int row)
@@ -44,10 +45,11 @@ namespace Sam11.Core.Tests
                 + $"\"troops\":{garrison},\"morale\":80,\"order\":80,\"defense\":{defense},\"maxDefense\":{defense},"
                 + "\"weapons\":{\"spear\":0,\"halberd\":0,\"bow\":0,\"cavalry\":0},\"plotCoords\":[]}],"
                 + $"\"officerIds\":[{string.Join(",", specs.Select(s => Quote(s[1])))}],\"units\":[{string.Join(",", specs.Select(UnitJson))}]}}";
-            return new Battle(GameData.Load(name => name == "test" ? scenario : TestFiles.ReadData(name), "test"), seed);
+            return new Battle(GameData.Load(name => name == "test" ? scenario : TestFiles.ReadData(name), "test"), seed, player);
         }
 
-        public static Battle Puyang(uint seed) => new Battle(GameData.Load(TestFiles.ReadData, "battle-puyang.json"), seed);
+        public static Battle Puyang(uint seed, string player = null) =>
+            new Battle(GameData.Load(TestFiles.ReadData, "battle-puyang.json"), seed, player);
 
         public static HexCoord At(int col, int row) => Hex.FromOffset(col, row);
 

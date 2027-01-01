@@ -28,10 +28,24 @@ namespace Sam11.View
         public List<(string Name, string Value)> Powers = new List<(string, string)>();
         /// <summary>주장과 부장. 얼굴 옆에 이름과 능력을 적는다.</summary>
         public List<(Texture2D Face, string Name, string Text)> Officers = new List<(Texture2D, string, string)>();
+        /// <summary>결과를 미리 보여 주는 표. 첫 줄은 칸의 이름이다.</summary>
+        public List<string[]> Table = new List<string[]>();
         /// <summary>명령의 결과를 미리 보여 주는 줄</summary>
         public List<string> Forecast = new List<string>();
         /// <summary>단추 줄. Label이 있으면 앞에 적는다.</summary>
         public List<(string Label, List<Choice> Choices)> Rows = new List<(string, List<Choice>)>();
+    }
+
+    /// <summary>공격받았을 때 고르는 대응 하나</summary>
+    public sealed class Reply
+    {
+        public string Title, Chance, Damage, After;
+        /// <summary>주장이 스스로 고를 대응이면 붙이는 말</summary>
+        public string Tag;
+        /// <summary>고를 수 없으면 그 이유</summary>
+        public string Blocked;
+        public Color Risk;
+        public Action Do;
     }
 
     /// <summary>부대와 성 위에 뜨는 이름표</summary>
@@ -51,8 +65,14 @@ namespace Sam11.View
         {
             Detail.text = detail;
             Bar.style.width = Length.Percent(Mathf.Clamp01(ratio) * 100);
+            Mark(tag, tagColor);
+        }
+
+        /// <summary>이름 옆에 붙이는 짧은 표시. null이면 지운다.</summary>
+        public void Mark(string tag, Color color)
+        {
             Tag.text = tag ?? "";
-            Tag.style.color = tagColor;
+            Tag.style.color = color;
         }
     }
 
@@ -63,10 +83,12 @@ namespace Sam11.View
             Gold = new Color(.96f, .76f, .36f), Red = new Color(1f, .48f, .38f), Green = new Color(.52f, .92f, .68f), Blue = new Color(.55f, .78f, 1f);
 
         /// <summary>이름표가 비쳐 읽기 어려워지지 않게 카드는 더 짙게 한다.</summary>
-        private static readonly Color Thick = new Color(.055f, .045f, .038f, .94f);
+        private static readonly Color Thick = new Color(.055f, .045f, .038f, .985f);
 
         private const float BarHeight = 34;
         private const int LogLines = 9;
+        /// <summary>공격 결과 표의 칸 너비</summary>
+        private static readonly float[] Columns = { 104, 54, 48, 88, 88 };
 
         private sealed class Pop
         {
@@ -75,7 +97,7 @@ namespace Sam11.View
             public float Born;
         }
 
-        private readonly VisualElement _root, _plates, _air, _cards, _turn, _turnRows, _log;
+        private readonly VisualElement _root, _plates, _air, _cards, _turn, _turnRows, _log, _ask;
         private readonly Label _date, _goal, _fps, _notice;
         private readonly Button _go;
         private readonly Dictionary<string, Plate> _list = new Dictionary<string, Plate>();
@@ -133,6 +155,17 @@ namespace Sam11.View
             _go.style.fontSize = 17;
             _go.style.height = 38;
             _turn.Add(_go);
+
+            VisualElement middle = Box(_root, 0, null, 0, 16);
+            middle.pickingMode = PickingMode.Ignore;
+            middle.style.alignItems = Align.Center;
+            _ask = new VisualElement();
+            _ask.style.backgroundColor = Thick;
+            _ask.style.borderTopWidth = 2;
+            _ask.style.borderTopColor = Red;
+            _ask.style.display = DisplayStyle.None;
+            Pad(_ask, 16, 12);
+            middle.Add(_ask);
 
             _notice = Text(_root, "", 15, Paper);
             _notice.style.position = Position.Absolute;
@@ -322,7 +355,7 @@ namespace Sam11.View
                 foreach ((string name, string value) in card.Powers)
                 {
                     Text(powers, name, 12, Dim).style.marginRight = 4;
-                    Text(powers, value, 19, Gold, true).style.marginRight = 14;
+                    Text(powers, value, 19, Gold, true).style.marginRight = 12;
                 }
             }
             foreach (string line in card.Lines)
@@ -342,14 +375,25 @@ namespace Sam11.View
                 Text(row, name, 12, Paper, true).style.width = 78;
                 Text(row, text, 12, Dim);
             }
-            if (card.Forecast.Count > 0)
+            if (card.Forecast.Count + card.Table.Count > 0)
             {
                 var ahead = new VisualElement();
                 ahead.style.marginTop = 8;
                 ahead.style.backgroundColor = new Color(1, .9f, .7f, .07f);
                 Pad(ahead, 9, 6);
                 box.Add(ahead);
-                foreach (string line in card.Forecast) Text(ahead, line, 14, Paper).style.marginBottom = 2;
+                foreach (string[] line in card.Table)
+                {
+                    VisualElement row = Row(ahead);
+                    row.style.marginBottom = 2;
+                    for (int i = 0; i < line.Length; i++)
+                    {
+                        bool heading = line == card.Table[0];
+                        Label cell = Text(row, line[i], heading ? 11 : 13, heading ? Dim : i == 2 ? Gold : Paper, i == 2 && !heading);
+                        cell.style.width = Columns[i];
+                    }
+                }
+                foreach (string line in card.Forecast) Text(ahead, line, card.Table.Count > 0 ? 12 : 14, card.Table.Count > 0 ? Dim : Paper).style.marginBottom = 2;
             }
             foreach ((string name, List<Choice> choices) in card.Rows)
             {
@@ -371,6 +415,47 @@ namespace Sam11.View
             }
             return box;
         }
+
+        /// <summary>공격받은 부대의 대응을 묻는다 (규칙서 RL-209).</summary>
+        public void Ask(string title, string text, IEnumerable<Reply> replies, IEnumerable<Choice> others)
+        {
+            _ask.Clear();
+            _ask.style.display = DisplayStyle.Flex;
+            Text(_ask, title, 19, Paper, true).style.alignSelf = Align.Center;
+            Label about = Text(_ask, text, 12, Dim);
+            about.style.alignSelf = Align.Center;
+            about.style.marginBottom = 10;
+            VisualElement row = Row(_ask);
+            row.style.alignItems = Align.Stretch;
+            foreach (Reply reply in replies)
+            {
+                var button = new Button(reply.Do) { name = reply.Title };
+                Dress(button, false);
+                if (reply.Tag != null)
+                    button.style.borderTopColor = button.style.borderBottomColor = button.style.borderLeftColor = button.style.borderRightColor = Gold;
+                button.SetEnabled(reply.Blocked == null);
+                button.style.width = 190;
+                button.style.alignItems = Align.Center;
+                Pad(button, 10, 9);
+                row.Add(button);
+                Text(button, reply.Title, 16, Paper, true).style.marginBottom = 4;
+                if (reply.Blocked != null) Text(button, reply.Blocked, 12, Dim);
+                else
+                {
+                    Text(button, reply.Chance, 20, reply.Risk, true);
+                    Text(button, reply.Damage, 13, Paper).style.marginBottom = 4;
+                    Text(button, reply.After, 13, Green);
+                }
+                if (reply.Tag != null) Text(button, reply.Tag, 11, Gold).style.marginTop = 5;
+            }
+            row[row.childCount - 1].style.marginRight = 0;
+            VisualElement last = Row(_ask);
+            last.style.marginTop = 10;
+            last.style.justifyContent = Justify.Center;
+            foreach (Choice choice in others) Press(last, choice);
+        }
+
+        public void CloseAsk() => _ask.style.display = DisplayStyle.None;
 
         /// <param name="rows">부대 이름과 하려는 일, 누르면 할 일</param>
         public void ShowTurn(string heading, IEnumerable<(string Name, string Text, Color Color, Action Do)> rows, string button, Action go)
@@ -439,7 +524,7 @@ namespace Sam11.View
             veil.style.justifyContent = Justify.Center;
             veil.style.backgroundColor = new Color(.03f, .02f, .02f, .45f);
             var box = new VisualElement();
-            box.style.backgroundColor = Ink;
+            box.style.backgroundColor = Thick;
             box.style.alignItems = Align.Center;
             Pad(box, 46, 28);
             veil.Add(box);
@@ -495,7 +580,7 @@ namespace Sam11.View
         /// <summary>시험에서 단추를 누를 자리를 찾는다. 화면 좌표이며 없으면 null</summary>
         public Vector2? ButtonAt(string text)
         {
-            Button button = _root.Query<Button>().ToList().FirstOrDefault(b => b.text.StartsWith(text) && b.enabledInHierarchy);
+            Button button = _root.Query<Button>().ToList().FirstOrDefault(b => (b.text.StartsWith(text) || b.name.StartsWith(text)) && b.enabledInHierarchy);
             if (button == null) return null;
             Vector2 p = button.worldBound.center, size = _root.layout.size;
             return new Vector2(p.x / size.x * Screen.width, (1 - p.y / size.y) * Screen.height);

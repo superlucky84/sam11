@@ -17,18 +17,23 @@
     "moraleBase": 0.75, "moraleWeight": 0.35, "minDamage": 60, "bowAdjacent": 0.85,
     "critBase": 0.08, "critPerMight": 0.003, "critDamage": 1.45, "moraleLoss": 5, "critMoraleLoss": 10
   },
-  "stance": { "counterCounter": 0.8, "holdCounter": 0.3, "holdDamage": 0.65, "yieldDamage": 0.5 },
+  "hit": { "base": 0.88, "perLead": 0.003, "perMorale": 0.001, "counter": -0.05, "min": 0.5, "max": 0.97 },
+  "focus": { "cost": 50, "regen": 5, "hit": 0.3, "min": 0.05, "autoFoes": 1 },
+  "response": {
+    "counterCounter": 1.05, "holdCounter": 0.35, "holdDamage": 0.68, "yieldHit": 0.5, "yieldDamage": 1.5,
+    "readableIntel": 50, "blurPerIntel": 0.01
+  },
   "siege": {
     "scale": 6.2, "minTroops": 200, "statBase": 0.65, "leadWeight": 0.6, "mightWeight": 0.4, "statScale": 140,
     "minDamage": 90, "troopsDamage": 1.45, "minTroopsDamage": 120,
     "counterScale": 5.2, "counterMaxTroops": 8000, "minCounter": 60, "capturedDefense": 0.35
   },
   "confuse": {
-    "moraleCost": 15, "minMoraleCost": 5, "range": 2, "base": 0.52, "perIntel": 0.008, "holdBonus": 0.15,
+    "moraleCost": 15, "minMoraleCost": 5, "range": 2, "base": 0.52, "perIntel": 0.008,
     "min": 0.1, "max": 0.95, "autoMin": 0.6
   },
   "turn": {
     "troopsPerFood": 25, "minFood": 10, "starveLoss": 0.12, "minStarveLoss": 150, "starveMorale": 10, "castleRepair": 40
   },
-  "judge": { "fallenRadius": 3, "threatRadius": 3, "watchRadius": 4, "bluffIntel": 50, "bluffPerIntel": 0.01 }
+  "judge": { "fallenRadius": 3, "threatRadius": 3, "watchRadius": 4 }
 }

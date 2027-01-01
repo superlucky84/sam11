@@ -18,6 +18,7 @@ namespace Sam11.Core.Tests
             public UnitProfile Profile { get; set; }
             public Composure Composure => Composure.Steady;
             public bool YieldSpent => false;
+            public bool Focused => false;
         }
 
         private sealed class Wall : ICastle
@@ -45,6 +46,9 @@ namespace Sam11.Core.Tests
         {
             GameData data = GameData.Load(TestFiles.ReadData);
             Dictionary<string, Officer> officers = data.Scenario.Officers.ToDictionary(o => o.Id);
+            // 대응의 배율은 웹판의 값으로 되돌려 공식만 견준다. 흘려 물러나기는 규칙이 바뀌어 배율 없이 견준다 (규칙서 RL-211).
+            ResponseRules rules = data.Rules.Response;
+            (rules.CounterCounter, rules.HoldCounter, rules.HoldDamage, rules.YieldDamage) = (.8, .3, .65, 1);
             int index = 0;
             foreach (JsonValue c in TestFiles.ReadGolden("web-v0.5-combat.json")["cases"].Items)
             {
@@ -68,16 +72,18 @@ namespace Sam11.Core.Tests
                 Fighter d = Read("d", "lu", new HexCoord(c["distance"].AsInt, 0), c["defender"]);
                 var field = new Ground { Rules = data.Rules, Map = map, Units = new[] { a, d } };
 
-                var stances = new Stance?[] { Stance.Counter, Stance.Hold, Stance.Yield, null };
-                int i = 0;
-                foreach (JsonValue expected in c["stances"].Items)
+                var responses = new Response?[] { Response.Counter, Response.Hold, Response.Yield, null };
+                List<JsonValue> results = c["stances"].Items.ToList();
+                for (int i = 0; i < responses.Length; i++)
                 {
-                    AttackForecast actual = Combat.Attack(field, a, d, stances[i]);
-                    string at = $"{label}, 태세 {stances[i++]}";
-                    Assert.AreEqual(expected["damage"].AsInt, actual.Damage, at);
-                    Assert.AreEqual(expected["critDamage"].AsInt, actual.CritDamage, at);
+                    JsonValue expected = results[i];
+                    AttackForecast actual = Combat.Attack(field, a, d, responses[i]);
+                    string at = $"{label}, 대응 {responses[i]}";
+                    JsonValue damage = responses[i] == Response.Yield ? results[3] : expected;
+                    Assert.AreEqual(damage["damage"].AsInt, actual.Damage, at);
+                    Assert.AreEqual(damage["critDamage"].AsInt, actual.CritDamage, at);
                     Assert.IsTrue(Math.Abs(expected["crit"].AsDouble - actual.CritChance) < 1e-9, at + ": 회심 확률");
-                    Assert.AreEqual(expected["counter"].AsInt, actual.CounterDamage, at);
+                    if (!actual.Kills) Assert.AreEqual(expected["counter"].AsInt, actual.CounterDamage, at);
                     JsonValue to = expected["yieldTo"];
                     HexCoord? cell = null;
                     if (!to.IsNull)
@@ -88,14 +94,12 @@ namespace Sam11.Core.Tests
                     Assert.AreEqual(cell, actual.YieldTo, at);
                 }
 
-                i = 0;
-                foreach (JsonValue expected in c["confuse"].Items)
-                {
-                    ConfuseForecast actual = Combat.Confuse(field, a, d, stances[i++]);
-                    Assert.AreEqual(expected["cost"].AsInt, actual.MoraleCost, label);
-                    double chance = expected["immune"].AsBool ? 0 : expected["chance"].AsDouble;
-                    Assert.IsTrue(Math.Abs(chance - actual.Chance) < 1e-9, $"{label}: 혼란 {chance} / {actual.Chance}");
-                }
+                // 웹판의 둘째 값은 굳게 지키는 부대가 혼란에 더 잘 걸리던 옛 규칙이다.
+                JsonValue confuse = c["confuse"].Items.First();
+                ConfuseForecast trick = Combat.Confuse(field, a, d);
+                Assert.AreEqual(confuse["cost"].AsInt, trick.MoraleCost, label);
+                double chance = confuse["immune"].AsBool ? 0 : confuse["chance"].AsDouble;
+                Assert.IsTrue(Math.Abs(chance - trick.Chance) < 1e-9, $"{label}: 혼란 {chance} / {trick.Chance}");
 
                 var castle = new Wall { Coord = new HexCoord(-1, 0), Troops = c["garrison"].AsInt };
                 SiegeForecast siege = Combat.Siege(field, a, castle);

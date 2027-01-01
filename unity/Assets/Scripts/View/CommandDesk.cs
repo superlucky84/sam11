@@ -28,8 +28,14 @@ namespace Sam11.View
         private string _selected;
         private HexCoord? _target, _hover;
 
+        private List<Response> _replies;
+        private Response _natural;
+        private Func<Outcome> _answer;
+
         /// <summary>사건을 재생하는 동안은 명령을 받지 않는다.</summary>
         public bool Busy { get; private set; }
+        /// <summary>공격받은 부대의 대응을 기다리는 중인지</summary>
+        public bool Asking => _replies != null;
 
         public CommandDesk(Battle battle, Scenario scenario, string player, Hud hud, HexPaint paint, CameraRig rig, Director director,
             Func<IEnumerator, Coroutine> run, Action again)
@@ -121,10 +127,82 @@ namespace Sam11.View
         private IEnumerator PassTurn()
         {
             Clear();
-            yield return _director.Play(_battle.EndTurn().Events);
+            yield return Follow(_battle.EndTurn());
             while (_battle.WinnerId == null && _battle.ActiveFactionId != _player)
-                yield return _director.Play(_battle.RunAi(_player).Events);
+                yield return Follow(_battle.RunAi(_player));
             Finish();
+        }
+
+        /// <summary>일어난 일을 재생하고, 대응을 물으면 대답을 받아 끝까지 이어 간다.</summary>
+        private IEnumerator Follow(Outcome outcome)
+        {
+            yield return _director.Play(outcome.Events);
+            while (outcome.Question != null)
+            {
+                Ask(outcome.Question);
+                while (_answer == null) yield return null;
+                outcome = _answer();
+                _answer = null;
+                _replies = null;
+                _hud.CloseAsk();
+                _paint.Clear();
+                yield return _director.Play(outcome.Events);
+            }
+        }
+
+        // ── 공격받았을 때 ─────────────────────────────
+
+        private void Ask(Question question)
+        {
+            FactionView view = _battle.ViewFor(_player);
+            KnownUnit foe = view.Unit(question.AttackerId), mine = view.Unit(question.DefenderId);
+            IReadOnlyList<AttackForecast> forecasts = view.PreviewAttack(foe, mine);
+            _replies = forecasts.Select(f => f.Response.Value).ToList();
+            _natural = forecasts.OrderByDescending(f => f.Likelihood).First().Response.Value;
+            string leader = mine.Commander.Name;
+
+            Reply Show(Response response)
+            {
+                var reply = new Reply { Title = $"{(int)response + 1}  {Words.Of(response)}", Do = () => Answer(response) };
+                AttackForecast f = forecasts.FirstOrDefault(x => x.Response == response);
+                if (f == null)
+                {
+                    reply.Blocked = response == Response.Counter ? "반격이 닿지 않습니다" : mine.YieldSpent ? "이번 턴에 이미 썼습니다" : "물러날 칸이 없습니다";
+                    return reply;
+                }
+                reply.Chance = "맞을 확률 " + Words.Percent(f.HitChance);
+                reply.Risk = f.HitChance > .6 ? Hud.Red : Hud.Gold;
+                reply.Damage = $"맞으면 −{f.Damage:N0}" + (f.Kills ? " (무너짐)" : "");
+                reply.After = response == Response.Yield ? "빗나가면 한 칸 물러남" : "반격 " + Words.Counter(f);
+                if (response == _natural) reply.Tag = $"{leader}의 뜻";
+                return reply;
+            }
+
+            string About(KnownUnit unit, string power, int value) =>
+                $"{unit.Name}: {Words.Of(unit.Profile.Branch)} {unit.Troops:N0} · 기력 {unit.Morale} · {power} {value}";
+            _hud.Ask($"{Korean.Subject(foe.Name)} {Korean.Object(mine.Name)} 공격합니다",
+                About(foe, "공격력", Combat.AttackPower(view.Rules, foe)) + "      " + About(mine, "방어력", Combat.DefensePower(view.Rules, mine)),
+                new[] { Response.Counter, Response.Hold, Response.Yield }.Select(Show),
+                new[]
+                {
+                    new Choice { Text = $"{leader}의 뜻대로 (Enter)", Do = AnswerNaturally },
+                    new Choice { Text = "이번 턴은 알아서", Do = () => _answer = _battle.LeaveToOfficers },
+                });
+            _paint.Clear();
+            _paint.Set(foe.Coord, Mark.Target);
+            _paint.Set(mine.Coord, Mark.Select);
+            if (forecasts.Select(f => f.YieldTo).FirstOrDefault(c => c.HasValue) is HexCoord back) _paint.Set(back, Mark.Plan);
+            _director.Confront(foe.Id, mine.Id);
+        }
+
+        public void Answer(Response response)
+        {
+            if (Asking && _replies.Contains(response)) _answer = () => _battle.Respond(response);
+        }
+
+        public void AnswerNaturally()
+        {
+            if (Asking) Answer(_natural);
         }
 
         // ── 명령 ─────────────────────────────
@@ -143,7 +221,7 @@ namespace Sam11.View
         private IEnumerator Replay(params Outcome[] outcomes)
         {
             if (outcomes.Any(o => o.Events.Count > 0)) Clear();
-            foreach (Outcome outcome in outcomes) yield return _director.Play(outcome.Events);
+            foreach (Outcome outcome in outcomes) yield return Follow(outcome);
             Finish();
         }
 
@@ -284,7 +362,7 @@ namespace Sam11.View
                 {
                     $"{Words.Of(unit.Profile.Branch)} {unit.Troops:N0} / {unit.MaxTroops:N0}   적성 {unit.Profile.Aptitude}",
                     $"{Stat("통솔", all.Lead, s => s.Lead)}  {Stat("무력", all.Might, s => s.Might)}  {Stat("지력", all.Intel, s => s.Intel)}",
-                    $"기질 {Words.Of(leader.Disposition)}",
+                    $"기질 {Words.Of(leader.Disposition)}" + (leader.Disposition == null ? "" : $"   주로 {Words.Usual(leader.Disposition)}"),
                 },
             };
             foreach (KnownOfficer officer in unit.Officers)
@@ -298,6 +376,7 @@ namespace Sam11.View
             Card card = UnitCard(unit);
             OwnUnit own = unit.Own;
             bool confused = unit.Composure == Composure.Confused;
+            card.Powers.Add(("정신력", own.Spirit.ToString()));
             card.Lines.Add($"병량 {own.Food:N0}");
             if (confused) card.Lines.Add("혼란에 빠져 이번 턴은 명령을 듣지 못합니다.");
             else if (own.Acted) card.Lines.Add("이번 턴의 행동을 마쳤습니다.");
@@ -305,20 +384,21 @@ namespace Sam11.View
             AutoStep step = _plan.FirstOrDefault(s => s.UnitId == unit.Id);
             if (step != null) card.Lines.Add("→ 진행하면: " + step.Reason);
 
-            Choice Take(string text, Stance? stance) => new Choice
-            {
-                Text = text, Chosen = own.Stance == stance, Do = () => Do(_battle.SetStance(unit.Id, stance)),
-            };
-            card.Rows.Add(($"공격받으면  (기질대로: {Words.Natural(unit.Commander.Disposition)})", new List<Choice>
-            {
-                Take("기질대로", null), Take(Words.Of(Stance.Counter), Stance.Counter), Take(Words.Of(Stance.Hold), Stance.Hold),
-                Take(Words.Of(Stance.Yield), Stance.Yield),
-            }));
+            card.Lines.Add(own.Order == null ? "공격받으면 그때 확률을 보고 고릅니다." : $"공격받으면 {Korean.Subject(unit.Commander.Name)} 알아서 대응합니다.");
+
             var acts = new List<Choice>();
             if (!own.Acted && !confused) acts.Add(new Choice { Text = "대기", Do = () => Act(UnitAction.Wait) });
+            string tired = Combat.FocusError(_view.Rules, unit, own.Spirit);
+            acts.Add(new Choice
+            {
+                Text = unit.Focused ? "집중하는 중" : $"집중 (정신력 {_view.Rules.Focus.Cost})", Chosen = unit.Focused, Blocked = unit.Focused ? "" : tired,
+                Do = () => Do(_battle.Focus(unit.Id)),
+            });
             if (own.Moved && !own.Acted) acts.Add(new Choice { Text = "이동 취소", Do = () => Undo(unit) });
             if (own.Order != null) acts.Add(new Choice { Text = "맡긴 일 취소", Do = () => Order(null) });
-            if (acts.Count > 0) card.Rows.Add((own.Order == null ? null : "맡긴 일: " + _view.Describe(own.Order), acts));
+            card.Rows.Add((own.Order == null ? null : "맡긴 일: " + _view.Describe(own.Order), acts));
+            double change = _view.Rules.Focus.Hit;
+            card.Rows.Add(($"집중하면 다음 내 차례까지 내 명중 +{Words.Percent(change)}, 적의 명중 −{Words.Percent(change)}", new List<Choice>()));
             return card;
         }
 
@@ -348,7 +428,9 @@ namespace Sam11.View
                 if (spot.HasValue)
                 {
                     FactionView there = _view.WithUnitAt(mine.Id, spot.Value);
-                    card.Forecast.AddRange(Words.Of(there.PreviewAttack(there.Unit(mine.Id), enemy), enemy.Troops));
+                    IReadOnlyList<AttackForecast> forecasts = there.PreviewAttack(there.Unit(mine.Id), enemy);
+                    card.Table.AddRange(Words.Table(forecasts));
+                    card.Forecast.AddRange(Words.Notes(forecasts));
                 }
                 acts.Add(new Choice
                 {
@@ -356,10 +438,10 @@ namespace Sam11.View
                     Do = () => Strike(spot.Value, UnitAction.Attack(enemy.Id)),
                 });
                 string error = busy ?? Combat.ConfuseError(_view, mine, enemy);
-                IReadOnlyList<ConfuseForecast> trick = _view.PreviewConfuse(mine, enemy);
+                ConfuseForecast trick = _view.PreviewConfuse(mine, enemy);
                 acts.Add(new Choice
                 {
-                    Text = error == null ? $"혼란 계략 {Words.Of(trick)} (기력 {trick[0].MoraleCost})" : "혼란 계략", Blocked = error,
+                    Text = error == null ? $"혼란 계략 {Words.Percent(trick.Chance)} (기력 {trick.MoraleCost})" : "혼란 계략", Blocked = error,
                     Do = () => Act(UnitAction.Confuse(enemy.Id)),
                 });
             }

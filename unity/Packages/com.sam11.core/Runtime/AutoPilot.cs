@@ -172,7 +172,7 @@ namespace Sam11.Core
                     FactionView view = from.HasValue ? _view.WithUnitAt(_unit.Id, from.Value) : _view;
                     KnownUnit self = view.Unit(_unit.Id);
                     if (Combat.ConfuseError(view, self, enemy) == null
-                        && view.PreviewConfuse(self, enemy).Min(f => f.Chance) >= view.Rules.Confuse.AutoMin)
+                        && view.PreviewConfuse(self, enemy).Chance >= view.Rules.Confuse.AutoMin)
                         return Step($"{Korean.Object(enemy.Name)} 계략으로 흔들려 합니다", from, UnitAction.Confuse(enemy.Id));
                 }
                 return Step(reason, from, UnitAction.Attack(enemy.Id));

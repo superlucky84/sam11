@@ -6,15 +6,17 @@ namespace Sam11.Core
     /// <summary>혼란 상태 (규칙서 RL-215). Alert는 막 정신을 차려 다시 혼란에 빠지지 않는 때다.</summary>
     public enum Composure { Steady, Confused, Alert }
 
-    /// <summary>싸움 계산에 필요한 부대의 정보. 정해 둔 태세처럼 감춰야 하는 값은 넣지 않는다.</summary>
+    /// <summary>싸움 계산에 필요한 부대의 정보. 맡긴 일처럼 감춰야 하는 값은 넣지 않는다.</summary>
     public interface ICombatant : IMapUnit
     {
         UnitProfile Profile { get; }
         int MaxTroops { get; }
         int Morale { get; }
         Composure Composure { get; }
-        /// <summary>이번 턴에 이미 흘려 물러났는지</summary>
+        /// <summary>이번 턴에 이미 흘려 물러나기를 썼는지 (규칙서 RL-212)</summary>
         bool YieldSpent { get; }
+        /// <summary>집중하고 있는지 (규칙서 RL-219)</summary>
+        bool Focused { get; }
     }
 
     public interface ICastle
