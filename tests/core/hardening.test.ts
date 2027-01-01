@@ -175,6 +175,7 @@ describe('Phase 5 — Test Hardening: boundary conditions & clean-original audit
       factionId: 'lu',
       homeCityId: 'puyang',
       coord: edgeCoord,
+      stance: 'counter', // 굳게 지키면 애초에 밀려나지 않는다
       branch: 'spear',
       officerIds: ['gao_shun'],
       troops: 4000,

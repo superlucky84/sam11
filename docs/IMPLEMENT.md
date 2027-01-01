@@ -445,18 +445,54 @@ Files:
 - `README.md` (modified)
 - `AGENTS.md` (modified)
 
-## Phase 18 — 웹판 시험: 장수의 기질 (예정)
+## Phase 18 — 웹판 시험: 장수의 기질과 대응 태세 (구현 완료, 사용자 확인 대기)
 
-Refs: RQ-20, RQ-24, DC-21, DC-28, M-24
+Refs: RQ-20, RQ-24, RQ-29, DC-21, DC-28, DC-32, M-24, M-29
 
 진입 조건은 규칙서 9장 확정이다. 새 엔진을 만들기 전에 기질이 정말 재미있는지 웹판에서 싸게 확인한다.
 
-- [ ] 장수 48명에게 기질을 하나씩 정해 `src/data/`에 넣고 화면에 표시한다.
-- [ ] 자동 부대의 쫓기, 지키기, 물러나기, 멈추기 판단에 기질을 반영한다.
-- [ ] 진행하기 전에 부대마다 무엇을 왜 할지 한 줄로 보여 준다.
-- [ ] 기질마다 판단이 다른지, 직접 명령이 그대로 지켜지는지, 미리보기가 결과와 같은지 시험한다.
+- [x] 장수 48명에게 기질을 하나씩 정해 `src/data/`에 넣고 화면에 표시한다.
+- [x] 대응 태세 세 가지와 약점, 기질에 따른 기본 태세, 싸워서 적장의 기질을 알아내는 규칙을 넣는다.
+- [x] 적이나 아군이 무너질 때, 공격을 버틸 때, 전법이 통할 때 기질에 따라 기력이 오르내리게 한다.
+- [x] 공격 미리보기와 AI가 예상 태세만 쓰게 하고, 부대 창에서 태세를 정하게 한다.
+- [x] 자동 부대의 쫓기, 지키기, 물러나기, 멈추기 판단에 기질을 반영한다.
+- [x] 진행하기 전에 부대마다 무엇을 왜 할지 한 줄로 보여 준다.
+- [x] 기질마다 판단이 다른지, 직접 명령이 그대로 지켜지는지, 미리보기가 결과와 같은지 시험한다.
 
-종료 조건은 사용자가 직접 해 보고 기질을 그대로 갈지, 고칠지 정하는 것이다.
+종료 조건은 사용자가 직접 해 보고 기질과 대응 태세를 그대로 갈지, 고칠지 정하는 것이다.
+
+기존 시험 65개에 새 시험 20개를 더해 85개가 통과했다. 규칙이 바뀐 시험 3개는 새 규칙에 맞게 고쳤다. AI끼리 시드 24개로 50턴씩 진행해 이전과 비교했다. 조조가 가장 앞선 판은 20판에서 18판으로 줄었고, 거점을 빼앗는 횟수는 약 24% 늘었다.
+
+Files:
+- `docs/RULES.md` (modified)
+- `docs/REQUIREMENTS.md` (modified)
+- `docs/DESIGN.md` (modified)
+- `docs/IMPLEMENT.md` (modified)
+- `docs/MANUAL_TEST_CHECKLIST.md` (modified)
+- `handsoff.md` (modified)
+- `src/data/dispositions.json` (added)
+- `src/data/officers.json` (modified)
+- `src/data/index.ts` (modified)
+- `src/core/disposition.ts` (added)
+- `src/core/stance.ts` (added)
+- `src/core/types.ts` (modified)
+- `src/core/index.ts` (modified)
+- `src/core/combat.ts` (modified)
+- `src/core/orders.ts` (modified)
+- `src/core/domestic.ts` (modified)
+- `src/core/engine.ts` (modified)
+- `src/core/ai.ts` (modified)
+- `src/App.tsx` (modified)
+- `src/ui/styles.css` (modified)
+- `src/ui/components/AttackPreviewLines.tsx` (added)
+- `src/ui/components/UnitPanel.tsx` (modified)
+- `src/ui/components/MarchModal.tsx` (modified)
+- `src/ui/canvas/InkMapCanvas.tsx` (modified)
+- `src/ui/canvas/InkMap3DCanvas.tsx` (modified)
+- `tests/core/disposition.test.ts` (added)
+- `tests/core/combat.test.ts` (modified)
+- `tests/core/orders.test.ts` (modified)
+- `tests/core/hardening.test.ts` (modified)
 
 ## Phase 19 — Unity 첫 장면: 성 하나와 전투 하나 (예정)
 

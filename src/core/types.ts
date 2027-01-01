@@ -35,6 +35,26 @@ export type TraitHookName =
   | 'onFireSpread'
   | 'onCapture';
 
+export type DispositionId = 'bold' | 'steadfast' | 'cautious' | 'wary' | 'cunning';
+
+/** 공격받을 때의 대응: 맞받아치기 / 굳게 지키기 / 흘려 물러나기 */
+export type DefenseStance = 'counter' | 'hold' | 'yield';
+
+export type MoraleEvent = 'defeatEnemy' | 'allyFallen' | 'endureHit' | 'tacticHit';
+
+export interface DispositionDefinition {
+  id: DispositionId;
+  name: string;
+  hanja: string;
+  summary: string;
+  /** 태세를 정하지 않았을 때의 대응. outnumbered는 공격자보다 병력이 적을 때 쓴다. */
+  stance: { even: DefenseStance; outnumbered: DefenseStance };
+  /** 전투 사건마다 더하거나 빼는 기력 */
+  morale: Record<MoraleEvent, number>;
+  /** [진행]으로 움직일 때의 판단. retreatRatio는 적 병력이 아군의 몇 배를 넘으면 물러나는지이며 0이면 물러나지 않는다. */
+  auto: { chase: boolean; stand: boolean; watch: boolean; trick: boolean; retreatRatio: number };
+}
+
 export interface HexCoord {
   q: number;
   r: number;
@@ -75,6 +95,7 @@ export interface OfficerDefinition {
   stats: OfficerStats;
   aptitudes: BranchAptitudes;
   traitId: string;
+  disposition: DispositionId;
   loyalty: number;
   portraitKey?: string;
 }
@@ -156,6 +177,10 @@ export interface UnitState {
   order?: UnitOrder | null;
   /** 이번 턴에 직접 이동하기 전 위치. 값이 있으면 이동을 마친 상태이며 이동 취소에 쓴다. */
   moveOrigin?: { coord: HexCoord; remainingMove: number } | null;
+  /** 직접 정한 대응 태세. 비어 있으면 주장의 기질을 따른다. */
+  stance?: DefenseStance | null;
+  /** 이번 턴에 이미 흘려 물러났는지. 자기 차례가 시작될 때 풀린다. */
+  yieldSpent?: boolean;
 }
 
 export interface FireTileState {
@@ -239,6 +264,8 @@ export interface GameState {
   units: Record<string, UnitState>;
   fires: Record<string, FireTileState>;
   fireTraps: Record<string, FireTrapState>;
+  /** 세력마다 기질을 알아낸 다른 세력 장수의 id */
+  knownDispositions: Record<string, string[]>;
   winnerFactionId: string | null;
   nextEntityId: number;
   logs: GameLogEntry[];

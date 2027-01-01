@@ -1114,6 +1114,7 @@ export function processFactionTurnStart(
   for (const unit of factionUnits) {
     unit.acted = false;
     unit.moveOrigin = null;
+    unit.yieldSpent = false;
     const moveMods = evaluateMoveModifiers(getUnitTraitIds(state, unit), unit.branch);
     unit.remainingMove = BRANCH_BASE_MOVE[unit.branch] + moveMods.moveBudgetBonus;
 

@@ -1,13 +1,19 @@
 import {
   BRANCH_LABELS,
   CONFUSE_MORALE_COST,
+  DEFENSE_STANCES,
+  describeDefaultStance,
   FIRE_CAST_MORALE_COST,
   FIRE_TRAP_MORALE_COST,
   getAvailableTacticsForUnit,
   getTraitDefinition,
   getUnitDerivedStats,
+  getUnitDisposition,
   getUnitOrderSummary,
   hexDistance,
+  knowsUnitDisposition,
+  STANCE_LABELS,
+  STANCE_SUMMARIES,
   type AutoStepPreview,
   type GameCommand,
   type GameState,
@@ -43,6 +49,11 @@ export function UnitPanel({
   const tactics = getAvailableTacticsForUnit(unit);
   const orderSummary = getUnitOrderSummary(state, unit.factionId, unit.order);
 
+  const disposition = getUnitDisposition(state, unit);
+  const viewer = Object.values(state.factions).find((f) => f.isPlayer);
+  const isOwn = unit.factionId === viewer?.id;
+  const dispositionKnown = Boolean(viewer && knowsUnitDisposition(state, viewer.id, unit));
+
   const adjacentFriendlyCity = Object.values(state.cities).find(
     (c) => c.factionId === unit.factionId && hexDistance(c.coord, unit.coord) <= 1,
   );
@@ -62,11 +73,7 @@ export function UnitPanel({
         ? '혼란이 풀릴 때까지 움직이지 못합니다.'
         : !orderSummary?.valid
           ? '목표가 없어 진행해도 제자리에 있습니다.'
-          : autoStep?.fights
-            ? '그냥 진행하면 목표로 가며 싸웁니다.'
-            : autoStep?.moves
-              ? '그냥 진행하면 지도에 표시된 칸까지 갑니다.'
-              : '길이 막혀 진행해도 제자리에 있습니다.';
+          : `그냥 진행하면: ${autoStep?.reason ?? '제자리에 있으려 합니다'}.`;
 
   return (
     <>
@@ -137,6 +144,13 @@ export function UnitPanel({
         </div>
 
         <div style={{ display: 'flex', gap: 5, flexWrap: 'wrap', marginTop: 8 }}>
+          <span
+            className="trait-chip"
+            data-testid="unit-disposition"
+            title={dispositionKnown ? disposition.summary : '싸우거나 살펴보면 알 수 있습니다.'}
+          >
+            기질: {dispositionKnown ? `${disposition.name} (${disposition.hanja})` : '알 수 없음'}
+          </span>
           {derived.traitIds.map((tid) => {
             const t = getTraitDefinition(tid);
             if (!t) return null;
@@ -146,6 +160,41 @@ export function UnitPanel({
               </span>
             );
           })}
+        </div>
+      </div>
+
+      {/* 대응 태세: 정해 두면 적의 차례에 쓰인다. 행동을 쓰지 않는다. */}
+      <div className="panel-section" data-testid="unit-stance-panel">
+        <h3>
+          <span>대응 태세</span>
+          <span style={{ fontWeight: 400, fontSize: 11 }}>
+            {isOwn ? '공격받을 때 · 행동을 쓰지 않음' : '예상'}
+          </span>
+        </h3>
+        {isOwn && (
+          <div className="btn-grid" style={{ marginBottom: 6 }}>
+            {([null, ...DEFENSE_STANCES] as const).map((stance) => (
+              <button
+                key={stance ?? 'default'}
+                type="button"
+                className={`btn ${(unit.stance ?? null) === stance ? 'btn-active' : ''}`}
+                style={{ padding: '4px 6px', fontSize: 11.5 }}
+                disabled={!isOwnerTurn}
+                aria-pressed={(unit.stance ?? null) === stance}
+                onClick={() => onCommand({ type: 'set_unit_stance', unitId: unit.id, stance })}
+              >
+                {stance ? STANCE_LABELS[stance] : '기질대로'}
+              </button>
+            ))}
+          </div>
+        )}
+        <div style={{ fontSize: 11.5, color: 'var(--ink-secondary)' }} data-testid="unit-stance-hint">
+          {isOwn && unit.stance
+            ? STANCE_SUMMARIES[unit.stance]
+            : dispositionKnown
+              ? `${disposition.name}: ${describeDefaultStance(disposition)}`
+              : '적장의 기질을 모릅니다. 한 번 싸우면 알 수 있습니다.'}
+          {isOwn && unit.yieldSpent && ' 이번 턴에는 이미 한 번 물러났습니다.'}
         </div>
       </div>
 

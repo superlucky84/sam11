@@ -6,7 +6,6 @@ import {
   FACILITY_LABELS,
   getCityDevelopmentTier,
   getTile,
-  getTraitDefinition,
   getUnitDerivedStats,
   getUnitOrderSummary,
   hexDistance,
@@ -15,11 +14,11 @@ import {
   isFlammableTerrain,
   pixelToAxial,
   previewCityAttack,
-  previewConfuse,
+  previewConfuseAsKnown,
   previewFireChain,
-  previewUnitAttack,
+  previewUnitAttackAsKnown,
   resolveOrderForHex,
-  TACTIC_CATALOG,
+  type AttackPreview,
   type AutoStepPreview,
   type FacilityType,
   type GameCommand,
@@ -33,6 +32,7 @@ import {
 } from '../../core';
 import { actionModeLabel } from '../labels';
 import type { ActionMode, MapFocus, VisualBatch } from '../store';
+import { AttackPreviewLines } from '../components/AttackPreviewLines';
 import { Portrait } from '../components/Portrait';
 
 const HEX_SIZE = 32;
@@ -954,10 +954,6 @@ export function InkMapCanvas({
       );
       floatsRef.current = floatsRef.current.filter((f) => now - f.birthMs < f.lifeMs);
 
-      if (cutin && now > cutin.expiresAt) {
-        setCutin(null);
-      }
-
       const active =
         moveAnimsRef.current.length > 0 ||
         lungeAnimsRef.current.length > 0 ||
@@ -984,7 +980,15 @@ export function InkMapCanvas({
     return () => {
       if (rafId) window.cancelAnimationFrame(rafId);
     };
-  }, [animTick, cutin]);
+  }, [animTick]);
+
+  // 컷인은 움직임이 먼저 끝나도 제시간에 사라져야 하므로 따로 잰다.
+  useEffect(() => {
+    if (!cutin) return;
+    const remain = Math.max(100, cutin.expiresAt - performance.now());
+    const timer = window.setTimeout(() => setCutin(null), remain);
+    return () => window.clearTimeout(timer);
+  }, [cutin]);
 
   // Keyboard shortcuts
   useEffect(() => {
@@ -1015,22 +1019,27 @@ export function InkMapCanvas({
     );
     const hoveredCity = tile.cityId ? state.cities[tile.cityId] : undefined;
 
-    let attackPreview = null;
+    let attackPreviews: AttackPreview[] | null = null;
     let cityAttackPreview = null;
     let firePreview = null;
     let confusePreview = null;
 
     if (selectedUnit && isPlayerTurn) {
       if (actionMode.kind === 'attack' && hoveredUnit && hoveredUnit.factionId !== selectedUnit.factionId) {
-        attackPreview = previewUnitAttack(state, selectedUnit.id, hoveredUnit.id);
+        attackPreviews = previewUnitAttackAsKnown(state, selectedUnit.id, hoveredUnit.id);
       } else if (
         actionMode.kind === 'tactic' &&
         hoveredUnit &&
         hoveredUnit.factionId !== selectedUnit.factionId
       ) {
-        attackPreview = previewUnitAttack(state, selectedUnit.id, hoveredUnit.id, actionMode.tacticId);
-        if (attackPreview.ok && attackPreview.firePreview) {
-          firePreview = attackPreview.firePreview;
+        attackPreviews = previewUnitAttackAsKnown(
+          state,
+          selectedUnit.id,
+          hoveredUnit.id,
+          actionMode.tacticId,
+        );
+        if (attackPreviews[0]?.ok && attackPreviews[0].firePreview) {
+          firePreview = attackPreviews[0].firePreview;
         }
       } else if (
         actionMode.kind === 'attack_city' &&
@@ -1049,7 +1058,7 @@ export function InkMapCanvas({
         hoveredUnit &&
         hoveredUnit.factionId !== selectedUnit.factionId
       ) {
-        confusePreview = previewConfuse(state, selectedUnit.id, hoveredUnit.id);
+        confusePreview = previewConfuseAsKnown(state, selectedUnit.id, hoveredUnit.id);
       }
     }
 
@@ -1057,7 +1066,7 @@ export function InkMapCanvas({
       tile,
       hoveredUnit,
       hoveredCity,
-      attackPreview,
+      attackPreviews,
       cityAttackPreview,
       firePreview,
       confusePreview,
@@ -1568,7 +1577,7 @@ export function InkMapCanvas({
     }
 
     // 9. Attack / forced-move preview arrow
-    if (selectedUnit && hoveredCoord && hoverInfo?.attackPreview?.ok) {
+    if (selectedUnit && hoveredCoord && hoverInfo?.attackPreviews?.[0]?.ok) {
       const from = hexToWorld(selectedUnit.coord);
       const to = hexToWorld(hoveredCoord);
       ctx.save();
@@ -1579,8 +1588,11 @@ export function InkMapCanvas({
       ctx.lineTo(to.x, to.y);
       ctx.stroke();
 
-      if (hoverInfo.attackPreview.forcedMoveTo) {
-        const pushPx = hexToWorld(hoverInfo.attackPreview.forcedMoveTo);
+      // 밀려나거나 물러날 칸은 예상 태세가 하나일 때만 표시한다.
+      const expected = hoverInfo.attackPreviews.length === 1 ? hoverInfo.attackPreviews[0]! : null;
+      const shiftTo = expected?.forcedMoveTo ?? expected?.yieldTo;
+      if (shiftTo) {
+        const pushPx = hexToWorld(shiftTo);
         ctx.strokeStyle = '#d98a18';
         ctx.setLineDash([4, 3]);
         ctx.beginPath();
@@ -1865,31 +1877,9 @@ export function InkMapCanvas({
 
       {/* Bottom-left live QoL tactical preview & terrain pill */}
       <div className="map-hud-bottom-left">
-        {hoverInfo?.attackPreview?.ok && (
+        {hoverInfo?.attackPreviews?.[0]?.ok && (
           <div className="floating-card preview-card" data-testid="attack-preview-card">
-            <div style={{ fontWeight: 700, marginBottom: 4, color: 'var(--cinnabar)' }}>
-              {hoverInfo.attackPreview.tacticId
-                ? `전법 미리보기 · ${TACTIC_CATALOG[hoverInfo.attackPreview.tacticId].name}`
-                : '공격 미리보기'}
-            </div>
-            <div>
-              예상 피해: <strong>{hoverInfo.attackPreview.expectedDamage.toLocaleString()}</strong> (회심{' '}
-              {hoverInfo.attackPreview.critDamage.toLocaleString()}) · 반격{' '}
-              <strong>{hoverInfo.attackPreview.counterDamage.toLocaleString()}</strong>
-            </div>
-            <div>
-              성공률 {Math.round(hoverInfo.attackPreview.successChance * 100)}% · 회심률{' '}
-              {Math.round(hoverInfo.attackPreview.critChance * 100)}%
-              {hoverInfo.attackPreview.forcedMoveTo ? ' · 강제 이동 발생' : ''}
-            </div>
-            {hoverInfo.attackPreview.triggeredTraits.length > 0 && (
-              <div style={{ marginTop: 3, color: '#6b4714' }}>
-                발동 특기:{' '}
-                {hoverInfo.attackPreview.triggeredTraits
-                  .map((id) => getTraitDefinition(id)?.name ?? id)
-                  .join(', ')}
-              </div>
-            )}
+            <AttackPreviewLines previews={hoverInfo.attackPreviews} />
           </div>
         )}
 

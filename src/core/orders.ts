@@ -1,15 +1,18 @@
 import {
+  estimateUnitAttack,
   executeCityAttack,
+  executeConfuse,
   executeUnitAttack,
   getAvailableTacticsForUnit,
   getUnitDerivedStats,
   getUnitReachableHexes,
   moveUnit,
-  previewUnitAttack,
+  previewConfuseAsKnown,
   returnUnitToCity,
   TACTIC_CATALOG,
   type TacticId,
 } from './combat';
+import { getUnitDisposition, knowsUnitDisposition, learnUnitDisposition } from './disposition';
 import { computeTravelCostField, getTile, hexDistance, hexKey } from './hex';
 import { evaluateMoveModifiers } from './traits';
 import type {
@@ -146,6 +149,15 @@ export function getUnitOrderSummary(
   };
 }
 
+/** 기책은 통할 만하면 싸우기 전에 혼란 계략을 쓴다. */
+const TRICK_MIN_CHANCE = 0.6;
+
+function canTrick(state: GameState, attacker: UnitState, defender: UnitState): boolean {
+  if (!getUnitDisposition(state, attacker).auto.trick || defender.confusedTurns > 0) return false;
+  const preview = previewConfuseAsKnown(state, attacker.id, defender.id);
+  return preview.ok && !preview.immune && preview.successChance >= TRICK_MIN_CHANCE;
+}
+
 function engageEnemyWithBestAction(
   state: GameState,
   attacker: UnitState,
@@ -157,13 +169,17 @@ function engageEnemyWithBestAction(
   const derived = getUnitDerivedStats(state, attacker);
   if (dist < 1 || dist > derived.attackRange) return false;
 
-  const normalPreview = previewUnitAttack(state, attacker.id, defender.id);
+  if (canTrick(state, attacker, defender)) {
+    return executeConfuse(state, attacker.id, defender.id, pushLog).ok;
+  }
+
+  const normalPreview = estimateUnitAttack(state, attacker.id, defender.id);
   let chosenTactic: TacticId | undefined;
   let bestScore = normalPreview.ok ? normalPreview.expectedDamage : 0;
 
   for (const tactic of getAvailableTacticsForUnit(attacker)) {
     if (dist < tactic.minRange || dist > tactic.maxRange) continue;
-    const prev = previewUnitAttack(state, attacker.id, defender.id, tactic.id);
+    const prev = estimateUnitAttack(state, attacker.id, defender.id, tactic.id);
     if (!prev.ok) continue;
     // Value tactic by expected damage weighted by success chance, with slight preference for charge/confuse
     const bonus = tactic.forcedMove || tactic.confuseChance ? 1.08 : 1.0;
@@ -256,6 +272,114 @@ export interface ExecuteUnitOrderResult {
   engaged: boolean;
   obstacleEngaged: boolean;
   orderCleared: boolean;
+  /** 무엇을 왜 하는지. 진행하기 전 안내에 그대로 쓴다. */
+  reason?: string;
+}
+
+/** 신중이 병력을 견줄 때와 의심이 낯선 적을 살필 때 보는 거리 */
+const THREAT_RADIUS = 3;
+const WATCH_RADIUS = 4;
+
+export type AutoJudgement =
+  | { kind: 'advance' }
+  | { kind: 'retreat'; threats: UnitState[] }
+  | { kind: 'watch'; strangers: UnitState[] }
+  | { kind: 'stand'; enemy: UnitState }
+  | { kind: 'chase'; enemy: UnitState; coord: HexCoord };
+
+/**
+ * 맡긴 부대가 이번 턴에 목표를 따를지, 기질대로 다른 행동을 할지 정한다.
+ * 돌아가는 길(입성 목표)에는 끼어들지 않는다.
+ */
+export function judgeByDisposition(state: GameState, unit: UnitState): AutoJudgement {
+  const order = unit.order;
+  if (!order || order.kind === 'enter_city') return { kind: 'advance' };
+  const { auto } = getUnitDisposition(state, unit);
+  const range = getUnitDerivedStats(state, unit).attackRange;
+  const byDistance = (a: UnitState, b: UnitState): number =>
+    hexDistance(unit.coord, a.coord) - hexDistance(unit.coord, b.coord) || a.troops - b.troops;
+  const enemies = Object.values(state.units)
+    .filter((u) => u.troops > 0 && u.factionId !== unit.factionId)
+    .sort(byDistance);
+  const inRange = enemies.filter((e) => hexDistance(unit.coord, e.coord) <= range);
+
+  if (auto.retreatRatio > 0) {
+    const threats = enemies.filter((e) => hexDistance(unit.coord, e.coord) <= THREAT_RADIUS);
+    const friends = Object.values(state.units).filter(
+      (u) =>
+        u.troops > 0 &&
+        u.factionId === unit.factionId &&
+        hexDistance(unit.coord, u.coord) <= THREAT_RADIUS,
+    );
+    const sum = (list: UnitState[]): number => list.reduce((total, u) => total + u.troops, 0);
+    if (threats.length > 0 && sum(threats) > sum(friends) * auto.retreatRatio) {
+      return { kind: 'retreat', threats };
+    }
+  }
+
+  if (auto.watch && inRange.length === 0) {
+    const strangers = enemies.filter(
+      (e) =>
+        hexDistance(unit.coord, e.coord) <= WATCH_RADIUS &&
+        !knowsUnitDisposition(state, unit.factionId, e),
+    );
+    if (strangers.length > 0) return { kind: 'watch', strangers };
+  }
+
+  // 이동 목표의 부대는 먼저 싸움을 걸지 않는다.
+  if (order.kind === 'move_to') return { kind: 'advance' };
+  const targetUnitId = order.kind === 'destroy_unit' ? order.targetUnitId : null;
+
+  if (auto.stand) {
+    const enemy = inRange.find((e) => e.id !== targetUnitId);
+    const targetInRange = inRange.some((e) => e.id === targetUnitId);
+    if (enemy && !targetInRange) return { kind: 'stand', enemy };
+  }
+
+  if (auto.chase) {
+    const targetCity = order.kind === 'attack_city' ? state.cities[order.targetCityId] : undefined;
+    if (targetCity && hexDistance(unit.coord, targetCity.coord) <= 1) return { kind: 'advance' };
+    const spots = [
+      { coord: unit.coord, cost: 0, canEndHere: true },
+      ...getUnitReachableHexes(state, unit.id).values(),
+    ].filter((spot) => spot.canEndHere && !state.fires[hexKey(spot.coord)]);
+    const reach = (enemy: UnitState): { coord: HexCoord; cost: number } | undefined =>
+      spots
+        .filter((spot) => {
+          const d = hexDistance(spot.coord, enemy.coord);
+          return d >= 1 && d <= range;
+        })
+        .sort((a, b) => a.cost - b.cost)[0];
+    const target = enemies.find((e) => e.id === targetUnitId);
+    if (target && reach(target)) return { kind: 'advance' };
+    for (const enemy of enemies.filter((e) => e.troops < unit.troops).sort((a, b) => a.troops - b.troops)) {
+      const spot = reach(enemy);
+      if (spot) return { kind: 'chase', enemy, coord: { ...spot.coord } };
+    }
+  }
+
+  return { kind: 'advance' };
+}
+
+/** 적에게서 멀어지고 아군 거점에 가까워지는 칸. 지금보다 나은 칸이 없으면 null. */
+function findRetreatHex(state: GameState, unit: UnitState, threats: UnitState[]): HexCoord | null {
+  const homes = Object.values(state.cities).filter((c) => c.factionId === unit.factionId);
+  const score = (coord: HexCoord): number => {
+    const gap = Math.min(...threats.map((t) => hexDistance(coord, t.coord)));
+    const home = homes.length ? Math.min(...homes.map((c) => hexDistance(coord, c.coord))) : 0;
+    return gap * 3 - home;
+  };
+  let best: HexCoord | null = null;
+  let bestScore = score(unit.coord);
+  for (const info of getUnitReachableHexes(state, unit.id).values()) {
+    if (!info.canEndHere || state.fires[hexKey(info.coord)]) continue;
+    const s = score(info.coord);
+    if (s > bestScore) {
+      bestScore = s;
+      best = info.coord;
+    }
+  }
+  return best ? { ...best } : null;
 }
 
 /**
@@ -372,6 +496,24 @@ export function executeUnitOrder(
   let engaged = false;
   let obstacleEngaged = false;
   let orderCleared = false;
+  const nameOf = (u: UnitState): string => state.officers[u.officerIds[0]!]?.name ?? u.id;
+  const disposition = getUnitDisposition(state, unit);
+  const marchTo = (coord: HexCoord): boolean => {
+    const res = moveUnit(state, unit.id, coord);
+    if (!res.ok || !res.path || res.path.length < 2) return false;
+    visuals.push({
+      kind: 'move',
+      unitId: unit.id,
+      factionId: unit.factionId,
+      branch: unit.branch,
+      leaderName,
+      path: res.path,
+      stoppedByZoc: Boolean(res.stoppedByZoc),
+    });
+    return true;
+  };
+  const engageReason = (enemy: UnitState, otherwise: string): string =>
+    canTrick(state, unit, enemy) ? `${nameOf(enemy)} 부대를 계략으로 흔들려 합니다` : otherwise;
 
   /** 이동·입성 목표의 도착 처리. 목표 칸이 막혀 있으면 바로 옆 칸도 도착으로 본다. */
   const settlePeacefulArrival = (): boolean => {
@@ -392,11 +534,76 @@ export function executeUnitOrder(
   };
 
   if (peaceful && settlePeacefulArrival()) {
-    return { ok: true, moved, engaged, obstacleEngaged, orderCleared: true };
+    return {
+      ok: true,
+      moved,
+      engaged,
+      obstacleEngaged,
+      orderCleared: true,
+      reason: homeCity ? `${homeCity.name}에 들어가려 합니다` : '목표 위치에 도착했습니다',
+    };
+  }
+
+  // Step 0: 기질에 따라 목표보다 먼저 할 일이 있는지 본다.
+  const judgement = judgeByDisposition(state, unit);
+  if (judgement.kind === 'retreat') {
+    const retreat = findRetreatHex(state, unit, judgement.threats);
+    if (retreat && marchTo(retreat)) {
+      unit.acted = true;
+      pushLog(
+        'combat',
+        unit.factionId,
+        `${leaderName} 부대(${disposition.name})가 병력이 밀리는 것을 보고 물러났습니다.`,
+      );
+      return {
+        ok: true,
+        moved: true,
+        engaged,
+        obstacleEngaged,
+        orderCleared,
+        reason: '가까운 적의 병력이 많아 물러나려 합니다',
+      };
+    }
+  } else if (judgement.kind === 'watch') {
+    const learned = judgement.strangers
+      .filter((s) => learnUnitDisposition(state, unit.factionId, s))
+      .map((s) => `${nameOf(s)}: ${getUnitDisposition(state, s).name}`);
+    unit.acted = true;
+    pushLog(
+      'system',
+      unit.factionId,
+      `${leaderName} 부대(${disposition.name})가 멈춰 적장의 기질을 알아냈습니다. (${learned.join(', ')})`,
+    );
+    return {
+      ok: true,
+      moved,
+      engaged,
+      obstacleEngaged,
+      orderCleared,
+      reason: `${nameOf(judgement.strangers[0]!)}의 속을 몰라 멈춰 살피려 합니다`,
+    };
+  } else if (judgement.kind === 'stand') {
+    const reason = engageReason(
+      judgement.enemy,
+      `자리를 지키며 ${nameOf(judgement.enemy)} 부대와 맞서려 합니다`,
+    );
+    engaged = engageEnemyWithBestAction(state, unit, judgement.enemy, pushLog, visuals);
+    return { ok: true, moved, engaged, obstacleEngaged: engaged, orderCleared, reason };
+  } else if (judgement.kind === 'chase') {
+    const reason = `약해 보이는 ${nameOf(judgement.enemy)} 부대를 쫓으려 합니다`;
+    if (hexKey(judgement.coord) !== hexKey(unit.coord)) moved = marchTo(judgement.coord);
+    pushLog(
+      'combat',
+      unit.factionId,
+      `${leaderName} 부대(${disposition.name})가 ${nameOf(judgement.enemy)} 부대를 보고 쫓아갑니다!`,
+    );
+    engaged = engageEnemyWithBestAction(state, unit, judgement.enemy, pushLog, visuals);
+    return { ok: true, moved, engaged, obstacleEngaged: engaged, orderCleared, reason };
   }
 
   // Step 1: Already in range of primary target? Attack immediately!
   if (targetUnit && hexDistance(unit.coord, targetUnit.coord) <= derived.attackRange) {
+    const reason = engageReason(targetUnit, `${nameOf(targetUnit)} 부대를 공격하려 합니다`);
     engaged = engageEnemyWithBestAction(state, unit, targetUnit, pushLog, visuals);
     const postTarget = state.units[targetUnit.id];
     if (!postTarget || postTarget.troops <= 0) {
@@ -405,7 +612,7 @@ export function executeUnitOrder(
       orderCleared = true;
       pushLog('combat', unit.factionId, `${leaderName} 부대가 섬멸 목표를 완수했습니다!`);
     }
-    return { ok: true, moved, engaged, obstacleEngaged, orderCleared };
+    return { ok: true, moved, engaged, obstacleEngaged, orderCleared, reason };
   }
 
   if (targetCity && hexDistance(unit.coord, targetCity.coord) === 1) {
@@ -416,7 +623,14 @@ export function executeUnitOrder(
       if (aliveSelf) aliveSelf.order = null;
       orderCleared = true;
     }
-    return { ok: true, moved, engaged, obstacleEngaged, orderCleared };
+    return {
+      ok: true,
+      moved,
+      engaged,
+      obstacleEngaged,
+      orderCleared,
+      reason: `${targetCity.name}의 성벽을 공격하려 합니다`,
+    };
   }
 
   // Step 2: March toward target using remainingMove
@@ -475,8 +689,13 @@ export function executeUnitOrder(
         const engagesObstacle = blockingEnemies.some(
           (e) => hexDistance(info.coord, e.coord) <= derived.attackRange,
         );
-        if (engagesObstacle && cost <= currentCost) {
+        // 견수는 길에서 만난 적과만 싸우고 일부러 찾아가지 않는다.
+        if (engagesObstacle && cost <= currentCost && !disposition.auto.stand) {
           score += 450;
+        }
+        // 기책은 비슷한 길이면 숲으로 다닌다.
+        if (disposition.auto.trick && getTile(state.map, info.coord)?.terrain === 'forest') {
+          score += 60;
         }
       }
 
@@ -487,19 +706,7 @@ export function executeUnitOrder(
     }
 
     if (bestCoord) {
-      const moveRes = moveUnit(state, unit.id, bestCoord);
-      if (moveRes.ok && moveRes.path && moveRes.path.length >= 2) {
-        moved = true;
-        visuals.push({
-          kind: 'move',
-          unitId: unit.id,
-          factionId: unit.factionId,
-          branch: unit.branch,
-          leaderName,
-          path: moveRes.path,
-          stoppedByZoc: Boolean(moveRes.stoppedByZoc),
-        });
-      }
+      moved = marchTo(bestCoord);
     }
   }
 
@@ -508,11 +715,19 @@ export function executeUnitOrder(
   if (!postMoveUnit || postMoveUnit.troops <= 0 || postMoveUnit.acted) {
     return { ok: true, moved, engaged, obstacleEngaged, orderCleared };
   }
+  const goalLabel = homeCity
+    ? `${homeCity.name}(으)로 돌아가려 합니다`
+    : targetCity
+      ? `${targetCity.name}(으)로 나아가려 합니다`
+      : targetUnit
+        ? `${nameOf(targetUnit)} 부대에게 다가가려 합니다`
+        : '지정한 칸으로 가려 합니다';
+  const marchReason = moved ? goalLabel : '길이 막혀 제자리에 있으려 합니다';
 
   if (peaceful) {
     if (settlePeacefulArrival()) orderCleared = true;
     else if (moved) postMoveUnit.acted = true;
-    return { ok: true, moved, engaged, obstacleEngaged, orderCleared };
+    return { ok: true, moved, engaged, obstacleEngaged, orderCleared, reason: marchReason };
   }
 
   // Step 3: Post-march engagement — Priority 1: Primary Target
@@ -523,6 +738,7 @@ export function executeUnitOrder(
       freshTarget.troops > 0 &&
       hexDistance(postMoveUnit.coord, freshTarget.coord) <= derived.attackRange
     ) {
+      const reason = engageReason(freshTarget, `${nameOf(freshTarget)} 부대를 공격하려 합니다`);
       engaged = engageEnemyWithBestAction(state, postMoveUnit, freshTarget, pushLog, visuals);
       const afterTarget = state.units[targetUnit.id];
       if (!afterTarget || afterTarget.troops <= 0) {
@@ -531,7 +747,7 @@ export function executeUnitOrder(
         orderCleared = true;
         pushLog('combat', unit.factionId, `${leaderName} 부대가 섬멸 목표를 완수했습니다!`);
       }
-      return { ok: true, moved, engaged, obstacleEngaged, orderCleared };
+      return { ok: true, moved, engaged, obstacleEngaged, orderCleared, reason };
     }
   }
 
@@ -543,7 +759,14 @@ export function executeUnitOrder(
       if (aliveSelf) aliveSelf.order = null;
       orderCleared = true;
     }
-    return { ok: true, moved, engaged, obstacleEngaged, orderCleared };
+    return {
+      ok: true,
+      moved,
+      engaged,
+      obstacleEngaged,
+      orderCleared,
+      reason: `${targetCity.name}의 성벽을 공격하려 합니다`,
+    };
   }
 
   // Step 4: Obstacle Auto-Battle!
@@ -570,9 +793,10 @@ export function executeUnitOrder(
       postMoveUnit.factionId,
       `${leaderName} 부대가 진군 중 조우한 ${obstacleLeader} 부대를 장애물로 판단해 자동 교전합니다!`,
     );
+    const reason = engageReason(obstacle, `길을 막는 ${obstacleLeader} 부대와 싸우려 합니다`);
     engaged = engageEnemyWithBestAction(state, postMoveUnit, obstacle, pushLog, visuals);
     obstacleEngaged = engaged;
-    return { ok: true, moved, engaged, obstacleEngaged, orderCleared };
+    return { ok: true, moved, engaged, obstacleEngaged, orderCleared, reason };
   }
 
   // Completed autonomous march step for this turn
@@ -580,7 +804,7 @@ export function executeUnitOrder(
     postMoveUnit.acted = true;
   }
 
-  return { ok: true, moved, engaged, obstacleEngaged, orderCleared };
+  return { ok: true, moved, engaged, obstacleEngaged, orderCleared, reason: marchReason };
 }
 
 /** 이번 턴에 직접 명령(이동·행동·대기)을 받은 부대인지. 받은 부대는 [진행] 때 자동으로 움직이지 않는다. */
@@ -618,6 +842,8 @@ export interface AutoStepPreview {
   moves: boolean;
   /** 도착 후 교전 또는 공성 여부 */
   fights: boolean;
+  /** 무엇을 왜 하려는지 */
+  reason: string;
 }
 
 /**
@@ -633,13 +859,14 @@ export function previewAutoSteps(state: GameState, factionId: string): AutoStepP
     if (!before) continue;
     const start = { ...before.coord };
     const visuals: CommandVisualEvent[] = [];
-    executeUnitOrder(sim, unitId, () => undefined, visuals);
+    const res = executeUnitOrder(sim, unitId, () => undefined, visuals);
     const move = visuals.find((v) => v.kind === 'move');
     previews.push({
       unitId,
       coord: move ? { ...move.path[move.path.length - 1]! } : start,
       moves: Boolean(move),
-      fights: visuals.some((v) => v.kind === 'attack' || v.kind === 'siege'),
+      fights: res.engaged,
+      reason: res.reason ?? '제자리에 있으려 합니다',
     });
   }
   return previews;

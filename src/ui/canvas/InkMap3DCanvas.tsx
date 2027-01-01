@@ -12,11 +12,10 @@ import {
   hexKey,
   isFlammableTerrain,
   previewCityAttack,
-  previewConfuse,
+  previewConfuseAsKnown,
   previewFireChain,
-  previewUnitAttack,
+  previewUnitAttackAsKnown,
   resolveOrderForHex,
-  TACTIC_CATALOG,
   type AutoStepPreview,
   type GameCommand,
   type GameState,
@@ -26,6 +25,7 @@ import {
 } from '../../core';
 import { actionModeLabel } from '../labels';
 import type { ActionMode, MapFocus, VisualBatch } from '../store';
+import { AttackPreviewLines } from '../components/AttackPreviewLines';
 import { Portrait } from '../components/Portrait';
 import {
   buildCityCitadel3D,
@@ -276,20 +276,25 @@ export function InkMap3DCanvas({
       (u) => u.troops > 0 && hexEqual(u.coord, hoveredCoord),
     );
 
-    let attackPreview: ReturnType<typeof previewUnitAttack> | null = null;
+    let attackPreviews: ReturnType<typeof previewUnitAttackAsKnown> | null = null;
     let cityPreview: ReturnType<typeof previewCityAttack> | null = null;
     let firePreview: ReturnType<typeof previewFireChain> | null = null;
-    let confusePreview: ReturnType<typeof previewConfuse> | null = null;
+    let confusePreview: ReturnType<typeof previewConfuseAsKnown> | null = null;
 
     if (selectedUnit && isPlayerTurn && !selectedUnit.acted) {
       if (actionMode.kind === 'attack' && unit && unit.factionId !== selectedUnit.factionId) {
-        attackPreview = previewUnitAttack(state, selectedUnit.id, unit.id);
+        attackPreviews = previewUnitAttackAsKnown(state, selectedUnit.id, unit.id);
       } else if (
         actionMode.kind === 'tactic' &&
         unit &&
         unit.factionId !== selectedUnit.factionId
       ) {
-        attackPreview = previewUnitAttack(state, selectedUnit.id, unit.id, actionMode.tacticId);
+        attackPreviews = previewUnitAttackAsKnown(
+          state,
+          selectedUnit.id,
+          unit.id,
+          actionMode.tacticId,
+        );
       } else if (
         actionMode.kind === 'attack_city' &&
         city &&
@@ -307,11 +312,11 @@ export function InkMap3DCanvas({
         unit &&
         unit.factionId !== selectedUnit.factionId
       ) {
-        confusePreview = previewConfuse(state, selectedUnit.id, unit.id);
+        confusePreview = previewConfuseAsKnown(state, selectedUnit.id, unit.id);
       }
     }
 
-    return { tile, key, city, unit, attackPreview, cityPreview, firePreview, confusePreview };
+    return { tile, key, city, unit, attackPreviews, cityPreview, firePreview, confusePreview };
   }, [hoveredCoord, state, selectedUnit, isPlayerTurn, actionMode]);
 
   // Initialize Three.js Scene, Renderer, Static 3D Terrain, Water, Forests & Animation Loop
@@ -1310,13 +1315,9 @@ export function InkMap3DCanvas({
                   </div>
                 );
               })()}
-            {hoverInfo.attackPreview?.ok && (
-              <div style={{ color: 'var(--cinnabar)', fontWeight: 700, marginTop: 3 }}>
-                {actionMode.kind === 'tactic' ? `[${TACTIC_CATALOG[actionMode.tacticId].name}] ` : ''}
-                예상 피해 {hoverInfo.attackPreview.expectedDamage.toLocaleString()} · 반격{' '}
-                {hoverInfo.attackPreview.counterDamage.toLocaleString()} · 성공률{' '}
-                {Math.round(hoverInfo.attackPreview.successChance * 100)}% · 회심률{' '}
-                {Math.round(hoverInfo.attackPreview.critChance * 100)}%
+            {hoverInfo.attackPreviews?.[0]?.ok && (
+              <div style={{ marginTop: 4 }}>
+                <AttackPreviewLines previews={hoverInfo.attackPreviews} />
               </div>
             )}
             {hoverInfo.cityPreview?.ok && (

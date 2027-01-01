@@ -13,9 +13,23 @@ import {
   isInMap,
   type ReachableHexInfo,
 } from './hex';
+import {
+  applyMoraleEvent,
+  getAlliesNearFallen,
+  getUnitDisposition,
+  learnUnitDisposition,
+} from './disposition';
 import { AP_COST } from './domestic';
 import { executeFireIgnite, previewFireChain, type FireChainPreview } from './fire';
 import { rollChance } from './rng';
+import {
+  getActualStance,
+  resolveStanceOutcome,
+  STANCE_EFFECT_LABELS,
+  STANCE_RULES,
+  stanceCandidates,
+  type StanceEffect,
+} from './stance';
 import {
   evaluateAttackModifiers,
   evaluateCaptureModifiers,
@@ -27,6 +41,7 @@ import {
 import type {
   AptitudeGrade,
   CityState,
+  DefenseStance,
   GameLogEntry,
   GameState,
   HexCoord,
@@ -438,6 +453,8 @@ export function marchUnit(
     confusedTurns: 0,
     order: params.order ?? null,
     moveOrigin: null,
+    stance: null,
+    yieldSpent: false,
   };
 
   faction.ap -= AP_COST.march;
@@ -574,6 +591,39 @@ export interface AttackPreview {
   secondaryTargetIds: string[];
   firePreview: FireChainPreview | null;
   triggeredTraits: string[];
+  /** 이 계산에 쓴 상대의 대응 태세. 혼란이면 null. */
+  stance: DefenseStance | null;
+  stanceEffect: StanceEffect;
+  /** 상대가 흘려 물러날 칸 */
+  yieldTo: HexCoord | null;
+}
+
+/** 흘려 물러날 칸: 공격자에게서 한 칸 멀어지고, 다른 적과 떨어져 있고, 곧은 방향인 칸을 먼저 고른다. */
+function computeYieldDestination(
+  state: GameState,
+  attacker: UnitState,
+  defender: UnitState,
+): HexCoord | null {
+  if (defender.yieldSpent) return null;
+  const dist = hexDistance(attacker.coord, defender.coord);
+  const enemies = Object.values(state.units).filter(
+    (u) => u.troops > 0 && u.factionId !== defender.factionId,
+  );
+  const score = (c: HexCoord): number => {
+    const pressed = enemies.filter((e) => hexDistance(e.coord, c) <= 1).length;
+    const straight = 2 * defender.coord.q - attacker.coord.q === c.q &&
+      2 * defender.coord.r - attacker.coord.r === c.r;
+    return pressed * 10 - (straight ? 1 : 0);
+  };
+  const candidates = hexNeighbors(defender.coord)
+    .filter(
+      (c) =>
+        hexDistance(attacker.coord, c) === dist + 1 &&
+        !state.fires[hexKey(c)] &&
+        isHexFreeForUnit(state, c, defender.factionId),
+    )
+    .sort((a, b) => score(a) - score(b) || a.q - b.q || a.r - b.r);
+  return candidates[0] ? { ...candidates[0] } : null;
 }
 
 function computePushDestination(
@@ -699,12 +749,14 @@ function computeRawDamage(
 /**
  * Deterministic preview for normal attack or branch tactic.
  * Used identically by UI preview overlays and actual combat resolution.
+ * `assumedStance`를 생략하면 상대의 실제 태세로 계산한다. 화면과 AI는 previewUnitAttackAsKnown을 쓴다.
  */
 export function previewUnitAttack(
   state: GameState,
   attackerId: string,
   defenderId: string,
   tacticId?: TacticId,
+  assumedStance?: DefenseStance | null,
 ): AttackPreview {
   const empty = (error: string): AttackPreview => ({
     ok: false,
@@ -720,6 +772,9 @@ export function previewUnitAttack(
     secondaryTargetIds: [],
     firePreview: null,
     triggeredTraits: [],
+    stance: null,
+    stanceEffect: 'none',
+    yieldTo: null,
   });
 
   const attacker = state.units[attackerId];
@@ -801,13 +856,25 @@ export function previewUnitAttack(
     }
   }
 
+  const stance =
+    assumedStance === undefined ? getActualStance(state, attacker, defender) : assumedStance;
+  const yieldTo = stance === 'yield' ? computeYieldDestination(state, attacker, defender) : null;
+  const outcome = resolveStanceOutcome(stance, {
+    isTactic: Boolean(tacticId),
+    isCavalryTactic: Boolean(tacticId && attacker.branch === 'cavalry'),
+    isFire: Boolean(tacticId && TACTIC_CATALOG[tacticId].ignitesFire),
+    canYield: yieldTo !== null,
+  });
+  const yields = outcome.effect === 'yield';
+  if (outcome.immovable || yields) forcedMoveTo = null;
+
   const primary = computeRawDamage(
     attacker,
     attackerDerived,
     defender,
     defenderDerived,
     defenderTile.terrain,
-    tacticMult,
+    tacticMult * outcome.damageTaken,
     Boolean(tacticId),
     Boolean(tacticId && TACTIC_CATALOG[tacticId].ignitesFire),
   );
@@ -816,17 +883,17 @@ export function previewUnitAttack(
   const critChance = Math.max(0.02, Math.min(0.98, primary.critChance + extraCrit));
   const critDamage = Math.round(primary.damage * 1.45);
 
-  // Counterattack if defender is not confused and attacker is within defender's range (and defender survives)
+  // Counterattack strength follows the stance; attacker must be within the defender's range and the defender must survive
   let counterDamage = 0;
   const defenderSurvives = defender.troops > primary.damage;
-  if (defenderSurvives && defender.confusedTurns === 0 && dist <= defenderDerived.attackRange) {
+  if (defenderSurvives && outcome.counterMultiplier > 0 && dist <= defenderDerived.attackRange) {
     const counter = computeRawDamage(
       defender,
       defenderDerived,
       attacker,
       attackerDerived,
       attackerTile.terrain,
-      0.55,
+      outcome.counterMultiplier,
       false,
       false,
     );
@@ -846,6 +913,56 @@ export function previewUnitAttack(
     secondaryTargetIds,
     firePreview,
     triggeredTraits: Array.from(triggered),
+    stance,
+    stanceEffect: outcome.effect,
+    yieldTo: yields ? yieldTo : null,
+  };
+}
+
+/** 공격하는 쪽이 아는 정보로 본 결과. 적장의 기질을 모르면 태세 세 가지의 결과가 모두 나온다. */
+export function previewUnitAttackAsKnown(
+  state: GameState,
+  attackerId: string,
+  defenderId: string,
+  tacticId?: TacticId,
+): AttackPreview[] {
+  const attacker = state.units[attackerId];
+  const defender = state.units[defenderId];
+  if (!attacker || !defender) return [previewUnitAttack(state, attackerId, defenderId, tacticId)];
+  return stanceCandidates(state, attacker, defender).map((stance) =>
+    previewUnitAttack(state, attackerId, defenderId, tacticId, stance),
+  );
+}
+
+export interface ExpectedAttack {
+  ok: boolean;
+  expectedDamage: number;
+  counterDamage: number;
+  successChance: number;
+  moraleCost: number;
+  secondaryTargetIds: string[];
+  firePreview: FireChainPreview | null;
+}
+
+/** 자동 판단용: 아는 정보로 본 결과의 평균. */
+export function estimateUnitAttack(
+  state: GameState,
+  attackerId: string,
+  defenderId: string,
+  tacticId?: TacticId,
+): ExpectedAttack {
+  const previews = previewUnitAttackAsKnown(state, attackerId, defenderId, tacticId);
+  const first = previews[0]!;
+  const mean = (pick: (p: AttackPreview) => number): number =>
+    previews.reduce((sum, p) => sum + pick(p), 0) / previews.length;
+  return {
+    ok: first.ok,
+    expectedDamage: mean((p) => p.expectedDamage),
+    counterDamage: mean((p) => p.counterDamage),
+    successChance: first.successChance,
+    moraleCost: first.moraleCost,
+    secondaryTargetIds: first.secondaryTargetIds,
+    firePreview: first.firePreview,
   };
 }
 
@@ -855,6 +972,8 @@ export function handleUnitDestroyed(
   destroyer: UnitState | undefined,
   pushLog: (category: GameLogEntry['category'], factionId: string | null, message: string) => void,
 ): void {
+  // 불로 이미 무너진 부대를 공격 처리에서 한 번 더 무너뜨리지 않는다.
+  if (!state.units[unit.id]) return;
   const leaderName = state.officers[unit.officerIds[0]!]?.name ?? unit.id;
   const fallbackCity = Object.values(state.cities).find((c) => c.factionId === unit.factionId);
 
@@ -883,6 +1002,46 @@ export function handleUnitDestroyed(
 
   delete state.units[unit.id];
   pushLog('combat', destroyer?.factionId ?? unit.factionId, `${leaderName} 부대가 괴멸했습니다!`);
+
+  const shift = (target: UnitState, event: 'defeatEnemy' | 'allyFallen'): void => {
+    const delta = applyMoraleEvent(state, target, event);
+    if (delta === 0 || !state.factions[target.factionId]?.isPlayer) return;
+    const name = state.officers[target.officerIds[0]!]?.name ?? target.id;
+    const cause = event === 'defeatEnemy' ? '적을 무너뜨려' : '가까운 아군이 무너져';
+    pushLog(
+      'combat',
+      target.factionId,
+      `${cause} ${name} 부대(${getUnitDisposition(state, target).name})의 기력이 ${
+        delta > 0 ? `${delta} 올랐습니다` : `${-delta} 떨어졌습니다`
+      }.`,
+    );
+  };
+  if (destroyer && destroyer.factionId !== unit.factionId && state.units[destroyer.id] && destroyer.troops > 0) {
+    shift(destroyer, 'defeatEnemy');
+  }
+  for (const ally of getAlliesNearFallen(state, unit)) shift(ally, 'allyFallen');
+}
+
+/** 싸운 두 부대는 서로 주장의 기질을 알게 된다. */
+function learnFromClash(
+  state: GameState,
+  a: UnitState,
+  b: UnitState,
+  pushLog: (category: GameLogEntry['category'], factionId: string | null, message: string) => void,
+): void {
+  for (const [viewer, seen] of [
+    [a, b],
+    [b, a],
+  ] as const) {
+    if (!learnUnitDisposition(state, viewer.factionId, seen)) continue;
+    if (!state.factions[viewer.factionId]?.isPlayer) continue;
+    const name = state.officers[seen.officerIds[0]!]?.name ?? seen.id;
+    pushLog(
+      'system',
+      viewer.factionId,
+      `싸워 보니 ${name}의 기질은 ${getUnitDisposition(state, seen).name}입니다.`,
+    );
+  }
 }
 
 export function executeUnitAttack(
@@ -911,6 +1070,7 @@ export function executeUnitAttack(
   const defenderTile = getTile(state.map, defender.coord)!;
 
   attacker.acted = true;
+  learnFromClash(state, attacker, defender, pushLog);
   if (preview.moraleCost > 0) {
     attacker.morale = Math.max(0, attacker.morale - preview.moraleCost);
   }
@@ -947,6 +1107,7 @@ export function executeUnitAttack(
   let moraleDamage = crit ? 10 : 5;
   if (tacticId && tacticSucceeded) {
     const tactic = TACTIC_CATALOG[tacticId];
+    applyMoraleEvent(state, attacker, 'tacticHit');
     moraleDamage += tactic.extraMoraleDamage ?? 0;
 
     const tacticMods = evaluateTacticModifiers(attackerDerived.traitIds, defenderDerived.traitIds, {
@@ -1010,6 +1171,13 @@ export function executeUnitAttack(
   }
 
   defender.morale = Math.max(0, defender.morale - Math.round(moraleDamage * defMods.moraleLossMultiplier));
+  if (defender.troops > 0) {
+    applyMoraleEvent(state, defender, 'endureHit');
+    if (preview.yieldTo) {
+      defender.coord = { ...preview.yieldTo };
+      defender.yieldSpent = true;
+    }
+  }
 
   const actionLabel = tacticId
     ? tacticSucceeded
@@ -1020,7 +1188,7 @@ export function executeUnitAttack(
   pushLog(
     'combat',
     attacker.factionId,
-    `${attackerDerived.leaderName} 부대의 ${actionLabel}${critLabel} → ${defenderDerived.leaderName} 부대에 ${actualDamage} 피해.`,
+    `${attackerDerived.leaderName} 부대의 ${actionLabel}${critLabel} → ${defenderDerived.leaderName} 부대에 ${actualDamage} 피해. (${STANCE_EFFECT_LABELS[preview.stanceEffect]})`,
   );
 
   if (defender.troops <= 0) {
@@ -1248,6 +1416,7 @@ export function previewConfuse(
   state: GameState,
   casterId: string,
   targetId: string,
+  assumedStance?: DefenseStance | null,
 ): ConfusePreview {
   const empty = (error: string): ConfusePreview => ({
     ok: false,
@@ -1301,7 +1470,11 @@ export function previewConfuse(
   }
 
   const intelDiff = casterDerived.stats.intel - targetDerived.stats.intel;
-  const rawChance = 0.52 + intelDiff * 0.008 + mods.successBonus - mods.stratagemResist;
+  const stance =
+    assumedStance === undefined ? getActualStance(state, caster, target) : assumedStance;
+  const stanceBonus = stance === 'hold' ? STANCE_RULES.hold.confuseBonus : 0;
+  const rawChance =
+    0.52 + intelDiff * 0.008 + mods.successBonus + stanceBonus - mods.stratagemResist;
   const successChance = Math.max(0.1, Math.min(0.95, rawChance));
 
   let propagateTargetId: string | null = null;
@@ -1324,6 +1497,20 @@ export function previewConfuse(
     propagateTargetId,
     triggeredTraits: mods.triggeredTraits,
   };
+}
+
+/** 시전하는 쪽이 아는 정보로 본 혼란 계략의 결과. 기질을 모르면 가장 낮은 성공률을 쓴다. */
+export function previewConfuseAsKnown(
+  state: GameState,
+  casterId: string,
+  targetId: string,
+): ConfusePreview {
+  const caster = state.units[casterId];
+  const target = state.units[targetId];
+  if (!caster || !target) return previewConfuse(state, casterId, targetId);
+  return stanceCandidates(state, caster, target)
+    .map((stance) => previewConfuse(state, casterId, targetId, stance))
+    .reduce((low, p) => (p.successChance < low.successChance ? p : low));
 }
 
 export function executeConfuse(
@@ -1349,6 +1536,7 @@ export function executeConfuse(
   const casterName = getUnitDerivedStats(state, caster).leaderName;
   const targetName = getUnitDerivedStats(state, target).leaderName;
   caster.acted = true;
+  learnFromClash(state, caster, target, pushLog);
   caster.morale = Math.max(0, caster.morale - preview.moraleCost);
 
   if (preview.immune) {
@@ -1364,6 +1552,7 @@ export function executeConfuse(
   }
 
   target.confusedTurns = Math.max(target.confusedTurns, 1);
+  applyMoraleEvent(state, caster, 'tacticHit');
   let propagated = false;
   if (preview.propagateTargetId) {
     const extra = state.units[preview.propagateTargetId];

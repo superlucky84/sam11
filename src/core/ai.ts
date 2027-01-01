@@ -1,11 +1,11 @@
 import {
   BRANCH_LABELS,
+  estimateUnitAttack,
   getAvailableTacticsForUnit,
   getUnitDerivedStats,
   getUnitReachableHexes,
   previewCityAttack,
-  previewConfuse,
-  previewUnitAttack,
+  previewConfuseAsKnown,
   type TacticId,
 } from './combat';
 import {
@@ -347,7 +347,7 @@ function pickBestActionFromCurrentPos(state: GameState, unit: UnitState): Scored
   // 2. Evaluate enemy units in range (normal attack + tactics + confuse)
   const tactics = getAvailableTacticsForUnit(unit);
   for (const enemy of getEnemyUnits(state, unit.factionId)) {
-    const normal = previewUnitAttack(state, unit.id, enemy.id);
+    const normal = estimateUnitAttack(state, unit.id, enemy.id);
     if (normal.ok) {
       const killBonus = enemy.troops <= normal.expectedDamage ? 1200 : 0;
       const score = normal.expectedDamage - normal.counterDamage * 0.4 + killBonus;
@@ -355,7 +355,7 @@ function pickBestActionFromCurrentPos(state: GameState, unit: UnitState): Scored
     }
 
     for (const tactic of tactics) {
-      const prev = previewUnitAttack(state, unit.id, enemy.id, tactic.id);
+      const prev = estimateUnitAttack(state, unit.id, enemy.id, tactic.id);
       if (!prev.ok) continue;
       const expectedEff = prev.expectedDamage * prev.successChance;
       const fireBonus = prev.firePreview
@@ -373,7 +373,7 @@ function pickBestActionFromCurrentPos(state: GameState, unit: UnitState): Scored
 
     // High-intel confuse check against strong unconfused enemy
     if (enemy.confusedTurns === 0 && enemy.troops >= 2500) {
-      const conf = previewConfuse(state, unit.id, enemy.id);
+      const conf = previewConfuseAsKnown(state, unit.id, enemy.id);
       if (conf.ok && !conf.immune && conf.successChance >= 0.65) {
         const score = conf.successChance * 950 + (conf.propagateTargetId ? 450 : 0);
         consider({ score, kind: 'cast_confuse', targetUnitId: enemy.id });

@@ -3,6 +3,7 @@ import {
   BRANCH_BASE_MOVE,
   BRANCH_LABELS,
   evaluateMoveModifiers,
+  getOfficerDisposition,
   getTraitDefinition,
   hexDistance,
   TACTIC_CATALOG,
@@ -339,8 +340,11 @@ export function MarchModal({ state, city, onClose, onConfirm }: MarchModalProps)
                     지<strong>{officer.stats.intel}</strong>
                   </div>
                   {trait && (
-                    <div style={{ fontSize: 10.5, color: '#6b4714', marginTop: 2 }}>
-                      특기: {trait.name} ({trait.hanja})
+                    <div
+                      style={{ fontSize: 10.5, color: '#6b4714', marginTop: 2 }}
+                      title={`${getOfficerDisposition(state, officer.id).summary} 주장일 때 부대가 따릅니다.`}
+                    >
+                      특기: {trait.name} · 기질: {getOfficerDisposition(state, officer.id).name}
                     </div>
                   )}
                 </div>

@@ -1,4 +1,5 @@
-import { buildHexMapData } from '../data';
+import { buildHexMapData, OFFICER_MAP } from '../data';
+import { applyMoraleEvent } from './disposition';
 import {
   executeCityAttack,
   executeConfuse,
@@ -42,6 +43,7 @@ import { createRngState, nextInt } from './rng';
 import type {
   CityState,
   CommandVisualEvent,
+  DefenseStance,
   FacilityType,
   FactionState,
   GameLogEntry,
@@ -140,6 +142,7 @@ export function createInitialGameState(
     units: {},
     fires: {},
     fireTraps: {},
+    knownDispositions: {},
     winnerFactionId: null,
     nextEntityId: 1,
     logs: [],
@@ -254,6 +257,7 @@ export type GameCommand =
       order?: UnitOrder | null;
     }
   | { type: 'set_unit_order'; unitId: string; order: UnitOrder | null }
+  | { type: 'set_unit_stance'; unitId: string; stance: DefenseStance | null }
   | { type: 'execute_unit_order'; unitId: string }
   | { type: 'move_unit'; unitId: string; destination: HexCoord }
   | { type: 'undo_move'; unitId: string }
@@ -342,6 +346,7 @@ function cloneMutableGameState(state: GameState): GameState {
     units: structuredClone(state.units),
     fires: structuredClone(state.fires),
     fireTraps: structuredClone(state.fireTraps),
+    knownDispositions: structuredClone(state.knownDispositions),
     logs: state.logs.slice(),
   };
 }
@@ -542,6 +547,15 @@ export function dispatchCommand(currentState: GameState, command: GameCommand): 
       break;
     }
 
+    case 'set_unit_stance': {
+      const unit = next.units[command.unitId];
+      if (!unit || unit.factionId !== activeFactionId) {
+        return fail('현재 턴 세력의 부대가 아닙니다.');
+      }
+      unit.stance = command.stance;
+      break;
+    }
+
     case 'execute_unit_order': {
       const unit = next.units[command.unitId];
       if (!unit || unit.factionId !== activeFactionId) {
@@ -717,6 +731,15 @@ export function dispatchCommand(currentState: GameState, command: GameCommand): 
         pushLog,
         (u, d) => handleUnitDestroyed(next, u, d, pushLog),
       );
+      if (
+        next.units[caster.id] &&
+        fireResult.unitDamages.some((d) => {
+          const hit = currentState.units[d.unitId];
+          return hit !== undefined && hit.factionId !== activeFactionId;
+        })
+      ) {
+        applyMoraleEvent(next, caster, 'tacticHit');
+      }
       visuals.push({
         kind: 'fire',
         origin: { ...command.targetCoord },
@@ -841,6 +864,11 @@ export function deserializeGameState(
   }
 
   const hydrated = candidate as GameState;
+  // 기질이 없던 저장 파일은 장수 데이터의 기질로 채운다.
+  hydrated.knownDispositions ??= {};
+  for (const officer of Object.values(hydrated.officers)) {
+    officer.disposition ??= OFFICER_MAP.get(officer.id)?.disposition ?? 'steadfast';
+  }
   // Backward-compatible migration for v0.1/v0.2 saves lacking remainingMove or order
   for (const unit of Object.values(hydrated.units)) {
     if (typeof unit.remainingMove !== 'number') {

@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { getUnitDisposition } from './core';
 import { InkMap3DCanvas } from './ui/canvas/InkMap3DCanvas';
 import { InkMapCanvas } from './ui/canvas/InkMapCanvas';
 import { BattleLog } from './ui/components/BattleLog';
@@ -162,6 +163,34 @@ export function App() {
                   })}
               </div>
             </div>
+
+            {autoSteps.length > 0 && (
+              <div className="panel-section" data-testid="auto-plan">
+                <h3>
+                  <span>[진행]하면</span>
+                  <span style={{ fontWeight: 400, fontSize: 11 }}>직접 명령하지 않은 부대</span>
+                </h3>
+                {autoSteps.map((step) => {
+                  const unit = state.units[step.unitId];
+                  if (!unit) return null;
+                  return (
+                    <button
+                      key={step.unitId}
+                      type="button"
+                      className="auto-plan-row"
+                      onClick={() => {
+                        selectUnit(unit.id);
+                        focusOn(unit.coord);
+                      }}
+                    >
+                      <strong>{state.officers[unit.officerIds[0]!]?.name}</strong>{' '}
+                      <span className="auto-plan-disposition">{getUnitDisposition(state, unit).name}</span>{' '}
+                      {step.reason}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
 
             {selectedUnit ? (
               <UnitPanel

@@ -2,6 +2,8 @@ export * from './types';
 export * from './rng';
 export * from './hex';
 export * from './traits';
+export * from './disposition';
+export * from './stance';
 export * from './domestic';
 export * from './fire';
 export * from './combat';

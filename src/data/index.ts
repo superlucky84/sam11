@@ -1,10 +1,13 @@
 import traitsRaw from './traits.json';
 import officersRaw from './officers.json';
+import dispositionsRaw from './dispositions.json';
 import scenarioRaw from './scenario-zhongyuan.json';
 import { hexKey, hexDistance } from '../core/hex';
 import type {
   AptitudeGrade,
   CityDefinition,
+  DispositionDefinition,
+  DispositionId,
   FactionDefinition,
   GateDefinition,
   HexMapData,
@@ -36,6 +39,13 @@ interface RawScenarioFile {
 
 export const TRAITS: readonly TraitDefinition[] = traitsRaw as unknown as TraitDefinition[];
 export const OFFICERS: readonly OfficerDefinition[] = officersRaw as unknown as OfficerDefinition[];
+
+export const DISPOSITIONS: readonly DispositionDefinition[] =
+  dispositionsRaw as unknown as DispositionDefinition[];
+
+export const DISPOSITION_MAP: ReadonlyMap<DispositionId, DispositionDefinition> = new Map(
+  DISPOSITIONS.map((disposition) => [disposition.id, disposition]),
+);
 
 export const TRAIT_MAP: ReadonlyMap<string, TraitDefinition> = new Map(
   TRAITS.map((trait) => [trait.id, trait]),
@@ -226,6 +236,9 @@ export function validateScenarioData(
 
     if (!traitIds.has(officer.traitId)) {
       errors.push(`Officer ${officer.id} references unknown trait ${officer.traitId}`);
+    }
+    if (!DISPOSITION_MAP.has(officer.disposition)) {
+      errors.push(`Officer ${officer.id} has unknown disposition ${officer.disposition}`);
     }
     if (officer.factionId !== null && !factionIds.has(officer.factionId)) {
       errors.push(`Officer ${officer.id} references unknown faction ${officer.factionId}`);

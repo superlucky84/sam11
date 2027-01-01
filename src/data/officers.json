@@ -9,6 +9,7 @@
     "stats": { "lead": 95, "might": 74, "intel": 92, "politics": 94, "charm": 93 },
     "aptitudes": { "sword": "A", "spear": "A", "halberd": "A", "bow": "A", "cavalry": "S" },
     "traitId": "supreme_command",
+    "disposition": "wary",
     "loyalty": 100,
     "portraitKey": "cao_cao"
   },
@@ -22,6 +23,7 @@
     "stats": { "lead": 88, "might": 90, "intel": 62, "politics": 72, "charm": 80 },
     "aptitudes": { "sword": "A", "spear": "A", "halberd": "A", "bow": "B", "cavalry": "S" },
     "traitId": "unyielding",
+    "disposition": "bold",
     "loyalty": 98,
     "portraitKey": "xiahou_dun"
   },
@@ -35,6 +37,7 @@
     "stats": { "lead": 86, "might": 89, "intel": 58, "politics": 54, "charm": 74 },
     "aptitudes": { "sword": "B", "spear": "A", "halberd": "B", "bow": "S", "cavalry": "S" },
     "traitId": "swift_march",
+    "disposition": "bold",
     "loyalty": 97
   },
   {
@@ -47,6 +50,7 @@
     "stats": { "lead": 90, "might": 86, "intel": 68, "politics": 65, "charm": 79 },
     "aptitudes": { "sword": "A", "spear": "A", "halberd": "S", "bow": "A", "cavalry": "S" },
     "traitId": "iron_wall",
+    "disposition": "steadfast",
     "loyalty": 98
   },
   {
@@ -59,6 +63,7 @@
     "stats": { "lead": 77, "might": 81, "intel": 52, "politics": 60, "charm": 62 },
     "aptitudes": { "sword": "A", "spear": "B", "halberd": "A", "bow": "B", "cavalry": "A" },
     "traitId": "supply_master",
+    "disposition": "bold",
     "loyalty": 94
   },
   {
@@ -71,6 +76,7 @@
     "stats": { "lead": 68, "might": 26, "intel": 94, "politics": 97, "charm": 92 },
     "aptitudes": { "sword": "C", "spear": "B", "halberd": "B", "bow": "A", "cavalry": "C" },
     "traitId": "grand_steward",
+    "disposition": "cautious",
     "loyalty": 96,
     "portraitKey": "xun_yu"
   },
@@ -84,6 +90,7 @@
     "stats": { "lead": 74, "might": 22, "intel": 96, "politics": 84, "charm": 86 },
     "aptitudes": { "sword": "C", "spear": "B", "halberd": "C", "bow": "A", "cavalry": "B" },
     "traitId": "master_strategist",
+    "disposition": "cunning",
     "loyalty": 96,
     "portraitKey": "guo_jia"
   },
@@ -97,6 +104,7 @@
     "stats": { "lead": 76, "might": 54, "intel": 90, "politics": 82, "charm": 68 },
     "aptitudes": { "sword": "B", "spear": "B", "halberd": "A", "bow": "A", "cavalry": "B" },
     "traitId": "chain_scheme",
+    "disposition": "cunning",
     "loyalty": 93
   },
   {
@@ -109,6 +117,7 @@
     "stats": { "lead": 78, "might": 34, "intel": 93, "politics": 88, "charm": 80 },
     "aptitudes": { "sword": "C", "spear": "B", "halberd": "B", "bow": "A", "cavalry": "B" },
     "traitId": "calm_mind",
+    "disposition": "cunning",
     "loyalty": 94
   },
   {
@@ -121,6 +130,7 @@
     "stats": { "lead": 76, "might": 94, "intel": 36, "politics": 32, "charm": 64 },
     "aptitudes": { "sword": "S", "spear": "A", "halberd": "S", "bow": "C", "cavalry": "B" },
     "traitId": "fierce_duelist",
+    "disposition": "steadfast",
     "loyalty": 97
   },
   {
@@ -133,6 +143,7 @@
     "stats": { "lead": 75, "might": 95, "intel": 40, "politics": 30, "charm": 66 },
     "aptitudes": { "sword": "S", "spear": "A", "halberd": "S", "bow": "C", "cavalry": "A" },
     "traitId": "shock_wave",
+    "disposition": "bold",
     "loyalty": 97
   },
   {
@@ -145,6 +156,7 @@
     "stats": { "lead": 84, "might": 79, "intel": 72, "politics": 64, "charm": 62 },
     "aptitudes": { "sword": "A", "spear": "S", "halberd": "A", "bow": "A", "cavalry": "B" },
     "traitId": "iron_discipline",
+    "disposition": "steadfast",
     "loyalty": 90
   },
   {
@@ -157,6 +169,7 @@
     "stats": { "lead": 83, "might": 84, "intel": 60, "politics": 58, "charm": 72 },
     "aptitudes": { "sword": "A", "spear": "S", "halberd": "A", "bow": "B", "cavalry": "A" },
     "traitId": "siege_breaker",
+    "disposition": "bold",
     "loyalty": 94
   },
   {
@@ -169,6 +182,7 @@
     "stats": { "lead": 80, "might": 76, "intel": 78, "politics": 74, "charm": 78 },
     "aptitudes": { "sword": "A", "spear": "A", "halberd": "A", "bow": "A", "cavalry": "B" },
     "traitId": "fire_ward",
+    "disposition": "cautious",
     "loyalty": 93
   },
 
@@ -182,6 +196,7 @@
     "stats": { "lead": 82, "might": 74, "intel": 78, "politics": 83, "charm": 98 },
     "aptitudes": { "sword": "A", "spear": "A", "halberd": "A", "bow": "B", "cavalry": "A" },
     "traitId": "benevolent_aura",
+    "disposition": "cautious",
     "loyalty": 100,
     "portraitKey": "liu_bei"
   },
@@ -195,6 +210,7 @@
     "stats": { "lead": 94, "might": 96, "intel": 78, "politics": 64, "charm": 92 },
     "aptitudes": { "sword": "A", "spear": "S", "halberd": "S", "bow": "B", "cavalry": "S" },
     "traitId": "pike_mastery",
+    "disposition": "bold",
     "loyalty": 100,
     "portraitKey": "guan_yu"
   },
@@ -208,6 +224,7 @@
     "stats": { "lead": 86, "might": 97, "intel": 48, "politics": 34, "charm": 68 },
     "aptitudes": { "sword": "A", "spear": "S", "halberd": "A", "bow": "C", "cavalry": "A" },
     "traitId": "shock_wave",
+    "disposition": "bold",
     "loyalty": 100,
     "portraitKey": "zhang_fei"
   },
@@ -221,6 +238,7 @@
     "stats": { "lead": 91, "might": 95, "intel": 79, "politics": 70, "charm": 88 },
     "aptitudes": { "sword": "A", "spear": "S", "halberd": "A", "bow": "A", "cavalry": "S" },
     "traitId": "calm_mind",
+    "disposition": "steadfast",
     "loyalty": 99,
     "portraitKey": "zhao_yun"
   },
@@ -234,6 +252,7 @@
     "stats": { "lead": 73, "might": 52, "intel": 86, "politics": 89, "charm": 82 },
     "aptitudes": { "sword": "B", "spear": "B", "halberd": "B", "bow": "A", "cavalry": "C" },
     "traitId": "wind_reader",
+    "disposition": "cunning",
     "loyalty": 92
   },
   {
@@ -246,6 +265,7 @@
     "stats": { "lead": 52, "might": 30, "intel": 75, "politics": 87, "charm": 84 },
     "aptitudes": { "sword": "C", "spear": "C", "halberd": "B", "bow": "B", "cavalry": "C" },
     "traitId": "grand_steward",
+    "disposition": "cautious",
     "loyalty": 97
   },
   {
@@ -258,6 +278,7 @@
     "stats": { "lead": 48, "might": 35, "intel": 76, "politics": 82, "charm": 85 },
     "aptitudes": { "sword": "C", "spear": "C", "halberd": "B", "bow": "B", "cavalry": "C" },
     "traitId": "morale_banner",
+    "disposition": "cautious",
     "loyalty": 96
   },
   {
@@ -270,6 +291,7 @@
     "stats": { "lead": 46, "might": 34, "intel": 74, "politics": 78, "charm": 82 },
     "aptitudes": { "sword": "C", "spear": "C", "halberd": "C", "bow": "B", "cavalry": "C" },
     "traitId": "recruiter",
+    "disposition": "cautious",
     "loyalty": 97
   },
   {
@@ -282,6 +304,7 @@
     "stats": { "lead": 80, "might": 82, "intel": 73, "politics": 64, "charm": 79 },
     "aptitudes": { "sword": "A", "spear": "A", "halberd": "A", "bow": "B", "cavalry": "A" },
     "traitId": "tactic_precision",
+    "disposition": "steadfast",
     "loyalty": 98
   },
   {
@@ -294,6 +317,7 @@
     "stats": { "lead": 71, "might": 83, "intel": 48, "politics": 40, "charm": 68 },
     "aptitudes": { "sword": "A", "spear": "A", "halberd": "A", "bow": "C", "cavalry": "B" },
     "traitId": "mountain_path",
+    "disposition": "bold",
     "loyalty": 96
   },
   {
@@ -306,6 +330,7 @@
     "stats": { "lead": 66, "might": 72, "intel": 56, "politics": 54, "charm": 66 },
     "aptitudes": { "sword": "A", "spear": "B", "halberd": "B", "bow": "B", "cavalry": "B" },
     "traitId": "forest_stride",
+    "disposition": "wary",
     "loyalty": 90
   },
 
@@ -319,6 +344,7 @@
     "stats": { "lead": 88, "might": 100, "intel": 34, "politics": 24, "charm": 52 },
     "aptitudes": { "sword": "A", "spear": "A", "halberd": "S", "bow": "S", "cavalry": "S" },
     "traitId": "unstoppable_might",
+    "disposition": "bold",
     "loyalty": 100,
     "portraitKey": "lu_bu"
   },
@@ -332,6 +358,7 @@
     "stats": { "lead": 92, "might": 91, "intel": 80, "politics": 68, "charm": 84 },
     "aptitudes": { "sword": "A", "spear": "A", "halberd": "S", "bow": "A", "cavalry": "S" },
     "traitId": "valiant_charge",
+    "disposition": "bold",
     "loyalty": 90,
     "portraitKey": "zhang_liao"
   },
@@ -345,6 +372,7 @@
     "stats": { "lead": 87, "might": 85, "intel": 64, "politics": 58, "charm": 72 },
     "aptitudes": { "sword": "A", "spear": "S", "halberd": "S", "bow": "B", "cavalry": "A" },
     "traitId": "siege_breaker",
+    "disposition": "steadfast",
     "loyalty": 98
   },
   {
@@ -357,6 +385,7 @@
     "stats": { "lead": 76, "might": 50, "intel": 91, "politics": 84, "charm": 76 },
     "aptitudes": { "sword": "B", "spear": "B", "halberd": "B", "bow": "A", "cavalry": "B" },
     "traitId": "wildfire_sage",
+    "disposition": "cunning",
     "loyalty": 94,
     "portraitKey": "chen_gong"
   },
@@ -370,6 +399,7 @@
     "stats": { "lead": 81, "might": 82, "intel": 69, "politics": 64, "charm": 75 },
     "aptitudes": { "sword": "A", "spear": "A", "halberd": "A", "bow": "B", "cavalry": "A" },
     "traitId": "ambush_forest",
+    "disposition": "cunning",
     "loyalty": 88
   },
   {
@@ -382,6 +412,7 @@
     "stats": { "lead": 68, "might": 76, "intel": 52, "politics": 40, "charm": 54 },
     "aptitudes": { "sword": "B", "spear": "B", "halberd": "B", "bow": "S", "cavalry": "A" },
     "traitId": "eagle_eye",
+    "disposition": "wary",
     "loyalty": 90
   },
   {
@@ -394,6 +425,7 @@
     "stats": { "lead": 67, "might": 74, "intel": 48, "politics": 44, "charm": 52 },
     "aptitudes": { "sword": "B", "spear": "A", "halberd": "B", "bow": "B", "cavalry": "A" },
     "traitId": "capture_net",
+    "disposition": "wary",
     "loyalty": 82
   },
   {
@@ -406,6 +438,7 @@
     "stats": { "lead": 65, "might": 73, "intel": 46, "politics": 46, "charm": 54 },
     "aptitudes": { "sword": "B", "spear": "B", "halberd": "A", "bow": "B", "cavalry": "A" },
     "traitId": "swift_march",
+    "disposition": "cautious",
     "loyalty": 84
   },
   {
@@ -418,6 +451,7 @@
     "stats": { "lead": 66, "might": 72, "intel": 50, "politics": 52, "charm": 58 },
     "aptitudes": { "sword": "B", "spear": "B", "halberd": "B", "bow": "B", "cavalry": "A" },
     "traitId": "master_artisan",
+    "disposition": "wary",
     "loyalty": 84
   },
   {
@@ -430,6 +464,7 @@
     "stats": { "lead": 64, "might": 74, "intel": 44, "politics": 38, "charm": 50 },
     "aptitudes": { "sword": "B", "spear": "A", "halberd": "B", "bow": "C", "cavalry": "A" },
     "traitId": "fierce_duelist",
+    "disposition": "bold",
     "loyalty": 80
   },
   {
@@ -442,6 +477,7 @@
     "stats": { "lead": 50, "might": 28, "intel": 83, "politics": 85, "charm": 78 },
     "aptitudes": { "sword": "C", "spear": "C", "halberd": "C", "bow": "B", "cavalry": "C" },
     "traitId": "grand_steward",
+    "disposition": "cunning",
     "loyalty": 82
   },
 
@@ -455,6 +491,7 @@
     "stats": { "lead": 72, "might": 64, "intel": 68, "politics": 70, "charm": 76 },
     "aptitudes": { "sword": "B", "spear": "B", "halberd": "A", "bow": "A", "cavalry": "A" },
     "traitId": "recruiter",
+    "disposition": "wary",
     "loyalty": 100,
     "portraitKey": "yuan_shu"
   },
@@ -468,6 +505,7 @@
     "stats": { "lead": 82, "might": 85, "intel": 58, "politics": 54, "charm": 70 },
     "aptitudes": { "sword": "A", "spear": "A", "halberd": "S", "bow": "B", "cavalry": "A" },
     "traitId": "pike_mastery",
+    "disposition": "steadfast",
     "loyalty": 95
   },
   {
@@ -480,6 +518,7 @@
     "stats": { "lead": 75, "might": 76, "intel": 56, "politics": 55, "charm": 62 },
     "aptitudes": { "sword": "A", "spear": "A", "halberd": "A", "bow": "B", "cavalry": "B" },
     "traitId": "iron_wall",
+    "disposition": "steadfast",
     "loyalty": 92
   },
   {
@@ -492,6 +531,7 @@
     "stats": { "lead": 74, "might": 77, "intel": 54, "politics": 52, "charm": 64 },
     "aptitudes": { "sword": "A", "spear": "A", "halberd": "B", "bow": "B", "cavalry": "A" },
     "traitId": "river_crossing",
+    "disposition": "cautious",
     "loyalty": 92
   },
   {
@@ -504,6 +544,7 @@
     "stats": { "lead": 58, "might": 32, "intel": 85, "politics": 84, "charm": 78 },
     "aptitudes": { "sword": "C", "spear": "C", "halberd": "B", "bow": "A", "cavalry": "C" },
     "traitId": "wind_reader",
+    "disposition": "cautious",
     "loyalty": 94
   },
   {
@@ -516,6 +557,7 @@
     "stats": { "lead": 62, "might": 40, "intel": 79, "politics": 80, "charm": 66 },
     "aptitudes": { "sword": "C", "spear": "B", "halberd": "B", "bow": "A", "cavalry": "C" },
     "traitId": "chain_scheme",
+    "disposition": "cunning",
     "loyalty": 91
   },
   {
@@ -528,6 +570,7 @@
     "stats": { "lead": 71, "might": 74, "intel": 55, "politics": 56, "charm": 60 },
     "aptitudes": { "sword": "B", "spear": "A", "halberd": "B", "bow": "A", "cavalry": "B" },
     "traitId": "eagle_eye",
+    "disposition": "wary",
     "loyalty": 90
   },
   {
@@ -540,6 +583,7 @@
     "stats": { "lead": 70, "might": 75, "intel": 52, "politics": 46, "charm": 58 },
     "aptitudes": { "sword": "A", "spear": "A", "halberd": "B", "bow": "B", "cavalry": "B" },
     "traitId": "ambush_forest",
+    "disposition": "cunning",
     "loyalty": 86
   },
   {
@@ -552,6 +596,7 @@
     "stats": { "lead": 69, "might": 74, "intel": 54, "politics": 48, "charm": 56 },
     "aptitudes": { "sword": "A", "spear": "B", "halberd": "A", "bow": "B", "cavalry": "B" },
     "traitId": "forest_stride",
+    "disposition": "wary",
     "loyalty": 86
   },
   {
@@ -564,6 +609,7 @@
     "stats": { "lead": 72, "might": 70, "intel": 62, "politics": 60, "charm": 64 },
     "aptitudes": { "sword": "A", "spear": "A", "halberd": "B", "bow": "B", "cavalry": "B" },
     "traitId": "fire_ward",
+    "disposition": "steadfast",
     "loyalty": 90
   },
   {
@@ -576,6 +622,7 @@
     "stats": { "lead": 52, "might": 38, "intel": 72, "politics": 76, "charm": 70 },
     "aptitudes": { "sword": "C", "spear": "C", "halberd": "C", "bow": "B", "cavalry": "C" },
     "traitId": "supply_master",
+    "disposition": "cautious",
     "loyalty": 90
   },
   {
@@ -588,6 +635,7 @@
     "stats": { "lead": 73, "might": 72, "intel": 64, "politics": 66, "charm": 68 },
     "aptitudes": { "sword": "A", "spear": "B", "halberd": "A", "bow": "A", "cavalry": "B" },
     "traitId": "master_artisan",
+    "disposition": "wary",
     "loyalty": 88
   }
 ]

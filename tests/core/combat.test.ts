@@ -98,6 +98,8 @@ describe('core/combat & engine — 5 branches, tactics, siege, capture, and save
     const cavVsSpear = previewUnitAttack(stateSpear, 'u_cav', 'u_halb');
     expect(cavVsHalb.expectedDamage).toBeGreaterThan(cavVsSpear.expectedDamage);
 
+    // 견수 장수는 밀려나지 않으므로 밀어내기를 보려면 맞받아치는 태세로 둔다.
+    state.units['u_halb']!.stance = 'counter';
     // Heavy charge tactic previews push to right (11,12) and advances attacker into mid (10,12)
     const chargePreview = previewUnitAttack(state, 'u_cav', 'u_halb', 'heavy_charge');
     expect(chargePreview.ok).toBe(true);

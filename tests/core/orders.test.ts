@@ -99,6 +99,9 @@ describe('v0.3 core — unit mission orders & obstacle auto-combat', () => {
       order: null,
     };
 
+    // 기질이 끼어들지 않는 주장으로 바꿔 길을 막는 적과 싸우는 기본 동작만 본다.
+    s.officers[playerUnit.officerIds[0]!]!.disposition = 'cautious';
+
     // Assign attack_city order toward Shouchun, then execute the order
     const setOrder = dispatchCommand(s, {
       type: 'set_unit_order',

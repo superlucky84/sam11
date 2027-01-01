@@ -404,6 +404,30 @@ body,
   color: #553b12;
 }
 
+/* 진행 전 안내 */
+.auto-plan-row {
+  display: block;
+  width: 100%;
+  padding: 4px 2px;
+  border: 0;
+  border-top: 1px solid #e5dac3;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-size: 12px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.auto-plan-row:hover {
+  background: #efe5ce;
+}
+
+.auto-plan-disposition {
+  color: #6b4714;
+  font-size: 11px;
+}
+
 /* Plot Grid */
 .plot-item {
   display: flex;
