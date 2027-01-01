@@ -390,8 +390,126 @@ Files:
 - `docs/MANUAL_TEST_CHECKLIST.md` (modified)
 - `handsoff.md` (modified)
 
+## Phase 16 — v0.5 턴 조작 개편: 직접 명령 우선, 나머지는 자동 진행 (완료)
 
+Refs: RQ-20, RQ-21, DC-21, DC-22, M-20
 
+진입 조건은 사용자의 조작 방식 결정과 규칙서 1장 작성이다. 기준 시험은 `npm run typecheck && npm test && npm run build` 통과다.
 
+- [x] `UnitState.moveOrigin`, `undo_move`, 턴당 이동 한 번 제한을 넣고 출진 직후의 자동 행군을 없앴다.
+- [x] [진행] 때 직접 명령하지 않은 부대만 목표를 따르게 하고, 목표에 아군 거점 입성과 지정한 칸 이동을 더했다.
+- [x] 자동 행군이 여러 턴의 실제 이동 비용을 따라가게 하고, 멈출 칸과 교전 여부를 미리 계산하는 함수를 추가했다.
+- [x] 화면에서 `턴 종료`를 `진행`으로 바꾸고 부대 상태 집계, 지도에서 목표 정하기, 이동 취소, 멈출 칸 표시를 2D와 3D 지도에 넣었다.
 
+종료 조건은 규칙서 RL-101~RL-112가 시험이나 실브라우저로 확인되는 것이다.
 
+Files:
+- `docs/RULES.md` (added)
+- `docs/REQUIREMENTS.md` (modified)
+- `docs/DESIGN.md` (modified)
+- `src/core/types.ts` (modified)
+- `src/core/hex.ts` (modified)
+- `src/core/combat.ts` (modified)
+- `src/core/domestic.ts` (modified)
+- `src/core/orders.ts` (modified)
+- `src/core/engine.ts` (modified)
+- `src/ui/labels.ts` (added)
+- `src/ui/store.ts` (modified)
+- `src/App.tsx` (modified)
+- `src/ui/components/TopBar.tsx` (modified)
+- `src/ui/components/UnitPanel.tsx` (modified)
+- `src/ui/components/MarchModal.tsx` (modified)
+- `src/ui/canvas/InkMapCanvas.tsx` (modified)
+- `src/ui/canvas/InkMap3DCanvas.tsx` (modified)
+
+## Phase 17 — v0.5 Test Hardening & Integration Test (완료)
+
+Refs: RQ-20, DC-21, M-20
+
+진입 조건은 Phase 16 완료다. 기준 시험은 전체 자동 시험과 실브라우저 조작 확인이다.
+
+- [x] `tests/core/turn-control.test.ts`에 직접 명령 우선, 목표 유지, 이동 취소, 부대 집계, 미리보기 일치, 도시 30개 구간 길 찾기 시험 12건을 추가했다.
+- [x] 계약이 바뀐 시험 두 건(출진 즉시 행군, 한 턴에 나눠 이동)을 새 규칙에 맞게 고쳤다.
+- [x] 실브라우저(1440×900)의 2D와 3D 지도에서 출진, 이동, 이동 취소, 지도에서 목표 정하기, 진행을 차례로 확인했다.
+- [x] 시드 3개로 AI끼리 48차례를 진행해 이전 버전과 결과가 같음을 확인했다.
+
+종료 조건은 전체 시험과 `docatlas check --strict` 통과 및 푸시다.
+
+Files:
+- `tests/core/turn-control.test.ts` (added)
+- `tests/core/orders.test.ts` (modified)
+- `tests/core/v02-core.test.ts` (modified)
+- `docs/IMPLEMENT.md` (modified)
+- `docs/MANUAL_TEST_CHECKLIST.md` (modified)
+- `handsoff.md` (modified)
+- `README.md` (modified)
+- `AGENTS.md` (modified)
+
+## Phase 18 — Unity 첫 장면: 성 하나와 전투 하나 (예정)
+
+Refs: RQ-22, DC-23, DC-25, M-22
+
+진입 조건은 사용자의 M4 Mac에 Unity 6이 설치된 것이다. 이 장면은 화질과 속도를 확인하는 용도이며 규칙은 넣지 않는다.
+
+- [ ] `unity/`에 Unity 6 URP 프로젝트를 만든다.
+- [ ] 성 하나, 산과 강이 있는 지형, 작은 병사 대열 두 부대가 맞붙는 장면을 만든다.
+- [ ] 팬·줌·회전 카메라와 헥스 선택 표시를 넣는다.
+- [ ] 병사 수를 늘려 가며 M4에서 초당 프레임 수를 잰다.
+
+종료 조건은 사용자가 M4 Mac에서 장면을 보고 화질과 병사 크기를 확인하는 것이다.
+
+## Phase 19 — C# 규칙 엔진 1: 지도·턴·이동·전투 (예정)
+
+Refs: RQ-20, RQ-21, DC-22, DC-24, M-21
+
+진입 조건은 규칙서 1~3장의 "대조 필요" 항목 대조 완료다. Phase 18과 나란히 진행할 수 있다.
+
+- [ ] Unity 없이 시험되는 C# 라이브러리와 시험 프로젝트를 만든다.
+- [ ] 헥스 지도, 이동, 지배 영역, 턴 조작, 목표 자동 진행을 구현한다.
+- [ ] 병과, 적성, 전법, 계략, 불, 공성을 데이터 파일 기반으로 구현한다.
+- [ ] 같은 시드와 명령의 결과가 같은지, 저장과 복원이 같은지 시험한다.
+
+종료 조건은 규칙서 1~3장의 항목마다 대응하는 시험이 통과하는 것이다.
+
+## Phase 20 — C# 규칙 엔진 2: 거점·내정·인물·AI (예정)
+
+Refs: RQ-21, DC-22, DC-24, M-21
+
+진입 조건은 Phase 19 완료와 규칙서 4~6장 대조 완료다.
+
+- [ ] 도시·관문의 소유와 병력, 시설과 합병, 수입과 병량 소비를 구현한다.
+- [ ] 충성과 등용, 포로, 관직을 구현한다.
+- [ ] 거점을 지키면서 공격하는 AI를 만들고 여러 시드로 초반 몰살이 없는지 확인한다.
+
+종료 조건은 AI끼리 여러 시드로 끝까지 진행해 멈춤과 일방적인 초반 붕괴가 없는 것이다.
+
+## Phase 21 — Unity 첫 플레이 판: 중원 6도시 (예정)
+
+Refs: RQ-20, RQ-21, RQ-22, DC-21, DC-23, DC-24, DC-25, M-21, M-22
+
+진입 조건은 Phase 18과 Phase 20 완료다.
+
+- [ ] 새 규칙 엔진을 Unity 화면에 연결하고 조작, 정보 표시, 저장을 만든다.
+- [ ] 전투와 이동 연출을 엔진 이벤트로 재생한다.
+
+종료 조건은 사용자가 M4 Mac에서 한 판을 시작해 끝까지 하는 것이다.
+
+## Phase 22 — Unity 첫 플레이 판 Test Hardening (예정)
+
+Refs: RQ-20, RQ-21, RQ-22, DC-24, M-21, M-22
+
+진입 조건은 Phase 21 완료다.
+
+- [ ] 경계 상황, 저장 파일 호환, 긴 진행의 안정성을 시험한다.
+
+종료 조건은 전체 자동 시험 통과다.
+
+## Phase 23 — Unity 첫 플레이 판 Integration Test (예정)
+
+Refs: RQ-20, RQ-21, RQ-22, DC-23, DC-25, M-21, M-22
+
+진입 조건은 Phase 22 완료다.
+
+- [ ] macOS 빌드로 새 게임부터 승패까지 확인하고 웹판을 계속 둘지 정한다.
+
+종료 조건은 M-21과 M-22 통과다.
