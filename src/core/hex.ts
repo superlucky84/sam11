@@ -418,6 +418,45 @@ export function computeReachableHexes(
   return results;
 }
 
+/**
+ * 목표까지 남은 이동 비용을 모든 칸에 대해 계산한다 (부대 배치는 무시, 지형과 통과 불가 거점만 반영).
+ * 직선 거리와 달리 강과 산을 돌아가는 길을 알 수 있어, 여러 턴에 걸친 자동 행군의 기준으로 쓴다.
+ */
+export function computeTravelCostField(
+  map: HexMapData,
+  goal: HexCoord,
+  options: MoveCostOptions & { blockedCoords?: ReadonlySet<string> },
+): Map<string, number> {
+  const goalKey = hexKey(goal);
+  const field = new Map<string, number>();
+  if (!map.tiles[goalKey]) return field;
+
+  // 비용이 작은 정수이므로 비용별 묶음(bucket)으로 처리한다.
+  const buckets: HexCoord[][] = [[{ ...goal }]];
+  field.set(goalKey, 0);
+  for (let cost = 0; cost < buckets.length; cost += 1) {
+    for (const coord of buckets[cost] ?? []) {
+      const key = hexKey(coord);
+      if (field.get(key) !== cost) continue;
+      // 이웃 칸에서 이 칸으로 들어오는 비용. 이 병과가 설 수 없는 칸이 목표면 옆 칸까지만 계산한다.
+      const terrainCost = getTerrainMoveCost(map.tiles[key]!.terrain, options);
+      const enterCost = Number.isFinite(terrainCost) ? terrainCost : 0;
+      for (const next of hexNeighbors(coord)) {
+        const nextKey = hexKey(next);
+        const tile = map.tiles[nextKey];
+        if (!tile || options.blockedCoords?.has(nextKey)) continue;
+        if (!Number.isFinite(getTerrainMoveCost(tile.terrain, options))) continue;
+        const total = cost + enterCost;
+        const known = field.get(nextKey);
+        if (known !== undefined && known <= total) continue;
+        field.set(nextKey, total);
+        (buckets[total] ??= []).push(next);
+      }
+    }
+  }
+  return field;
+}
+
 export interface PathResult {
   path: HexCoord[];
   cost: number;

@@ -1,15 +1,18 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
   createInitialGameState,
   deserializeGameState,
   dispatchCommand,
   getActiveFactionId,
+  getTurnPlan,
   getUnitReachableHexes,
+  previewAutoSteps,
   runAiFactionTurn,
   serializeGameState,
   type CommandVisualEvent,
   type GameCommand,
   type GameState,
+  type HexCoord,
   type TacticId,
 } from '../core';
 import { loadZhongyuanScenario } from '../data';
@@ -24,7 +27,14 @@ export type ActionMode =
   | { kind: 'attack_city' }
   | { kind: 'cast_fire' }
   | { kind: 'cast_confuse' }
-  | { kind: 'place_trap'; trapKind: 'orb' | 'inferno' };
+  | { kind: 'place_trap'; trapKind: 'orb' | 'inferno' }
+  | { kind: 'set_goal' };
+
+/** 지도 시점을 옮겨 달라는 요청. 같은 칸을 다시 골라도 반응하도록 id를 둔다. */
+export interface MapFocus {
+  id: number;
+  coord: HexCoord;
+}
 
 export interface VisualBatch {
   id: number;
@@ -37,6 +47,11 @@ export function useGameController() {
   const [state, setState] = useState<GameState>(() =>
     createInitialGameState(SCENARIO, { seed: 1960101, playerFactionId: 'wei' }),
   );
+  // 명령은 항상 최신 상태에 적용한다 (연속 클릭에도 결과와 화면 상태가 어긋나지 않도록).
+  const stateRef = useRef(state);
+  useLayoutEffect(() => {
+    stateRef.current = state;
+  }, [state]);
   const [selectedCityId, setSelectedCityId] = useState<string | null>('xuchang');
   const [selectedUnitId, setSelectedUnitId] = useState<string | null>(null);
   const [actionMode, setActionMode] = useState<ActionMode>({ kind: 'idle' });
@@ -44,6 +59,7 @@ export function useGameController() {
   const [aiRunning, setAiRunning] = useState<boolean>(false);
   const [toast, setToast] = useState<string | null>(null);
   const [visualBatch, setVisualBatch] = useState<VisualBatch | null>(null);
+  const [mapFocus, setMapFocus] = useState<MapFocus | null>(null);
 
   const showToast = useCallback((message: string) => {
     setToast(message);
@@ -77,41 +93,37 @@ export function useGameController() {
     return getUnitReachableHexes(state, selectedUnitId);
   }, [state, selectedUnitId, isPlayerTurn, activeFactionId, actionMode.kind]);
 
+  const turnPlan = useMemo(
+    () => (isPlayerTurn ? getTurnPlan(state, activeFactionId) : null),
+    [state, isPlayerTurn, activeFactionId],
+  );
+  const autoSteps = useMemo(
+    () => (isPlayerTurn ? previewAutoSteps(state, activeFactionId) : []),
+    [state, isPlayerTurn, activeFactionId],
+  );
+
   const runCommand = useCallback(
     (command: GameCommand): boolean => {
-      let succeeded = false;
-      let emittedVisuals: CommandVisualEvent[] = [];
-      let spawnedUnitId: string | null = null;
-      setState((prev) => {
-        const res = dispatchCommand(prev, command);
-        if (!res.ok) {
-          showToast(res.error ?? '명령을 실행할 수 없습니다.');
-          return prev;
-        }
-        succeeded = true;
-        emittedVisuals = res.visuals;
-        if (command.type === 'march_unit') {
-          const created = Object.keys(res.state.units).find((id) => !(id in prev.units));
-          if (created) spawnedUnitId = created;
-        }
-        return res.state;
-      });
-      if (succeeded) {
-        if (spawnedUnitId) {
-          setSelectedUnitId(spawnedUnitId);
+      const prev = stateRef.current;
+      const res = dispatchCommand(prev, command);
+      if (!res.ok) {
+        showToast(res.error ?? '명령을 실행할 수 없습니다.');
+        return false;
+      }
+      stateRef.current = res.state;
+      setState(res.state);
+      if (command.type === 'march_unit') {
+        const created = Object.keys(res.state.units).find((id) => !(id in prev.units));
+        if (created) {
+          setSelectedUnitId(created);
           setSelectedCityId(null);
         }
-        if (emittedVisuals.length > 0) {
-          setVisualBatch((prev) => ({
-            id: (prev?.id ?? 0) + 1,
-            events: emittedVisuals,
-          }));
-        }
-        if (command.type !== 'move_unit') {
-          setActionMode({ kind: 'idle' });
-        }
       }
-      return succeeded;
+      if (res.visuals.length > 0) {
+        setVisualBatch((batch) => ({ id: (batch?.id ?? 0) + 1, events: res.visuals }));
+      }
+      setActionMode({ kind: 'idle' });
+      return true;
     },
     [showToast],
   );
@@ -157,6 +169,10 @@ export function useGameController() {
       setSelectedCityId(null);
       setActionMode({ kind: 'idle' });
     }
+  }, []);
+
+  const focusOn = useCallback((coord: HexCoord) => {
+    setMapFocus((prev) => ({ id: (prev?.id ?? 0) + 1, coord }));
   }, []);
 
   const startNewGame = useCallback(
@@ -224,6 +240,8 @@ export function useGameController() {
     actionMode,
     setActionMode,
     reachableHexes,
+    turnPlan,
+    autoSteps,
     fastAi,
     setFastAi,
     toast,
@@ -231,6 +249,8 @@ export function useGameController() {
     visualBatch,
     selectCity,
     selectUnit,
+    mapFocus,
+    focusOn,
     runCommand,
     startNewGame,
     saveGame,

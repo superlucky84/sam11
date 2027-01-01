@@ -17,11 +17,10 @@ function freshState(seed = 202703) {
 }
 
 describe('v0.3 core — unit mission orders & obstacle auto-combat', () => {
-  it('marches immediately toward target city on dispatch and keeps advancing on end_turn', () => {
+  it('waits for direct commands on sortie, then advances toward the target city on end_turn', () => {
     const s0 = freshState();
     const xuchang = s0.cities.xuchang!;
     const shouchun = s0.cities.shouchun!;
-    const startDist = hexDistance(xuchang.coord, shouchun.coord);
 
     const march = dispatchCommand(s0, {
       type: 'march_unit',
@@ -34,18 +33,12 @@ describe('v0.3 core — unit mission orders & obstacle auto-combat', () => {
     expect(march.ok).toBe(true);
     const unit = Object.values(march.state.units)[0]!;
     expect(unit.order).toEqual({ kind: 'attack_city', targetCityId: 'shouchun' });
-    // Immediately moved closer to Shouchun on dispatch and emitted move visual
-    expect(hexDistance(unit.coord, shouchun.coord)).toBeLessThan(startDist - 1);
-    expect(march.visuals.some((v) => v.kind === 'move' && v.unitId === unit.id)).toBe(true);
+    // Stays next to the home city so the player can command it first
+    expect(hexDistance(unit.coord, xuchang.coord)).toBeLessThanOrEqual(1);
+    expect(march.visuals.some((v) => v.kind === 'move')).toBe(false);
+    const coordBefore = { ...unit.coord };
 
-    // Simulate next player turn start with refreshed movement/acted flags, then end_turn auto-runs order
-    const nextTurnState = structuredClone(march.state);
-    const uNext = nextTurnState.units[unit.id]!;
-    const coordBefore = { ...uNext.coord };
-    uNext.acted = false;
-    uNext.remainingMove = 24;
-
-    const endTurn = dispatchCommand(nextTurnState, { type: 'end_turn' });
+    const endTurn = dispatchCommand(march.state, { type: 'end_turn' });
     expect(endTurn.ok).toBe(true);
     const uAfter = endTurn.state.units[unit.id];
     expect(uAfter).toBeDefined();

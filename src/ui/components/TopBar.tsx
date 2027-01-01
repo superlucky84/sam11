@@ -1,4 +1,4 @@
-import { WIND_LABELS, type FactionState, type GameState } from '../../core';
+import { WIND_LABELS, type FactionState, type GameState, type TurnPlan } from '../../core';
 
 const DECADE_LABELS: Record<1 | 2 | 3, string> = {
   1: '상순',
@@ -21,6 +21,8 @@ interface TopBarProps {
   isPlayerTurn: boolean;
   aiRunning: boolean;
   fastAi: boolean;
+  turnPlan: TurnPlan | null;
+  onSelectNextUnit: () => void;
   onToggleFastAi: () => void;
   onEndTurn: () => void;
   onSave: () => void;
@@ -34,6 +36,8 @@ export function TopBar({
   isPlayerTurn,
   aiRunning,
   fastAi,
+  turnPlan,
+  onSelectNextUnit,
   onToggleFastAi,
   onEndTurn,
   onSave,
@@ -41,6 +45,10 @@ export function TopBar({
   onOpenNewGame,
 }: TopBarProps) {
   const playerFaction = Object.values(state.factions).find((f) => f.isPlayer) ?? activeFaction;
+  const waitingCount = turnPlan ? turnPlan.auto.length + turnPlan.idle.length : 0;
+  const hasUnits = Boolean(
+    turnPlan && waitingCount + turnPlan.commanded.length + turnPlan.disabled.length > 0,
+  );
   const apPercent = Math.round((playerFaction.ap / playerFaction.maxAp) * 100);
 
   return (
@@ -110,14 +118,28 @@ export function TopBar({
         <button type="button" className="btn btn-dark" onClick={onOpenNewGame}>
           새 게임
         </button>
+        {turnPlan && hasUnits && (
+          <button
+            type="button"
+            className="btn btn-dark"
+            onClick={onSelectNextUnit}
+            disabled={waitingCount === 0}
+            title="누르면 아직 명령하지 않은 부대를 차례로 고릅니다"
+            data-testid="turn-plan-btn"
+          >
+            명령함 {turnPlan.commanded.length} · 자동 {turnPlan.auto.length} · 제자리{' '}
+            {turnPlan.idle.length + turnPlan.disabled.length}
+          </button>
+        )}
         <button
           type="button"
           className="btn btn-primary"
+          title="명령하지 않은 부대는 목표대로 움직이고 다음 순으로 넘어갑니다"
           onClick={onEndTurn}
           disabled={!isPlayerTurn || aiRunning}
           data-testid="end-turn-btn"
         >
-          턴 종료 ▸
+          진행 ▸
         </button>
       </div>
     </header>

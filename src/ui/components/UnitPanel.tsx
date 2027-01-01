@@ -1,4 +1,3 @@
-import { useMemo, useState } from 'react';
 import {
   BRANCH_LABELS,
   CONFUSE_MORALE_COST,
@@ -9,9 +8,9 @@ import {
   getUnitDerivedStats,
   getUnitOrderSummary,
   hexDistance,
+  type AutoStepPreview,
   type GameCommand,
   type GameState,
-  type UnitOrder,
   type UnitState,
 } from '../../core';
 import type { ActionMode } from '../store';
@@ -22,6 +21,8 @@ interface UnitPanelProps {
   unit: UnitState;
   isOwnerTurn: boolean;
   actionMode: ActionMode;
+  /** 명령 없이 진행할 때의 자동 이동 결과 (자동 대상 부대만) */
+  autoStep?: AutoStepPreview;
   onSetActionMode: (mode: ActionMode) => void;
   onCommand: (cmd: GameCommand) => void;
 }
@@ -31,6 +32,7 @@ export function UnitPanel({
   unit,
   isOwnerTurn,
   actionMode,
+  autoStep,
   onSetActionMode,
   onCommand,
 }: UnitPanelProps) {
@@ -41,34 +43,30 @@ export function UnitPanel({
   const tactics = getAvailableTacticsForUnit(unit);
   const orderSummary = getUnitOrderSummary(state, unit.factionId, unit.order);
 
-  const [editingOrder, setEditingOrder] = useState(false);
-
-  const enemyCities = useMemo(
-    () =>
-      Object.values(state.cities)
-        .filter((c) => c.factionId !== unit.factionId)
-        .sort((a, b) => hexDistance(unit.coord, a.coord) - hexDistance(unit.coord, b.coord)),
-    [state.cities, unit.factionId, unit.coord],
-  );
-
-  const enemyUnits = useMemo(
-    () =>
-      Object.values(state.units)
-        .filter((u) => u.troops > 0 && u.factionId !== unit.factionId)
-        .sort((a, b) => hexDistance(unit.coord, a.coord) - hexDistance(unit.coord, b.coord)),
-    [state.units, unit.factionId, unit.coord],
-  );
-
   const adjacentFriendlyCity = Object.values(state.cities).find(
     (c) => c.factionId === unit.factionId && hexDistance(c.coord, unit.coord) <= 1,
   );
 
   const canAct = isOwnerTurn && !unit.acted && unit.confusedTurns === 0;
 
-  const applyOrder = (order: UnitOrder | null) => {
-    onCommand({ type: 'set_unit_order', unitId: unit.id, order });
-    setEditingOrder(false);
-  };
+  const hasMoved = Boolean(unit.moveOrigin);
+
+  // 지금 [진행]을 누르면 이 부대가 어떻게 되는지 한 줄로 알려 준다.
+  const autoHint = !isOwnerTurn
+    ? '다른 세력의 부대입니다.'
+    : unit.acted || hasMoved
+      ? orderSummary?.valid
+        ? '이번 턴은 직접 명령했습니다. 목표는 다음 턴부터 다시 따릅니다.'
+        : '이번 턴은 직접 명령했습니다.'
+      : unit.confusedTurns > 0
+        ? '혼란이 풀릴 때까지 움직이지 못합니다.'
+        : !orderSummary?.valid
+          ? '목표가 없어 진행해도 제자리에 있습니다.'
+          : autoStep?.fights
+            ? '그냥 진행하면 목표로 가며 싸웁니다.'
+            : autoStep?.moves
+              ? '그냥 진행하면 지도에 표시된 칸까지 갑니다.'
+              : '길이 막혀 진행해도 제자리에 있습니다.';
 
   return (
     <>
@@ -93,7 +91,11 @@ export function UnitPanel({
                   혼란 상태 ({unit.confusedTurns}턴)
                 </span>
               ) : unit.acted ? (
-                <span style={{ color: 'var(--ink-muted)' }}>이번 턴 행동 완료</span>
+                <span style={{ color: 'var(--ink-muted)' }}>이번 턴 명령 완료</span>
+              ) : hasMoved ? (
+                <span style={{ color: 'var(--jade)', fontWeight: 700 }}>
+                  이동 완료 · 행동을 고르세요
+                </span>
               ) : (
                 <span style={{ color: 'var(--jade)', fontWeight: 700 }}>명령 대기 중</span>
               )}
@@ -147,10 +149,10 @@ export function UnitPanel({
         </div>
       </div>
 
-      {/* Mission / Order Management Panel */}
+      {/* 목표: 직접 명령하지 않은 턴에만 쓰인다 */}
       <div className="panel-section" data-testid="unit-order-panel">
         <h3>
-          <span>부대 목표 (자동 행군 · 교전)</span>
+          <span>부대 목표</span>
           <span
             style={{
               fontWeight: 700,
@@ -158,137 +160,71 @@ export function UnitPanel({
               color: orderSummary?.valid ? 'var(--cinnabar)' : 'var(--ink-muted)',
             }}
           >
-            {orderSummary?.valid ? orderSummary.label : '수동 지휘'}
+            {orderSummary?.valid ? orderSummary.label : '없음'}
           </span>
         </h3>
-        <div style={{ fontSize: 11, color: 'var(--ink-secondary)', marginBottom: 8 }}>
-          {orderSummary?.valid
-            ? '턴 종료 시 자동 진군하며, 경로에서 조우한 적 부대는 장애물로 판단해 자동 교전합니다.'
-            : '목표를 지정하면 매 턴 자동으로 진군하며 만나는 적과 자동 전투를 벌입니다.'}
+        <div
+          style={{ fontSize: 11.5, color: 'var(--ink-secondary)', marginBottom: 8 }}
+          data-testid="unit-auto-hint"
+        >
+          {autoHint}
         </div>
         {isOwnerTurn && (
-          <>
-            <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+          <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+            <button
+              type="button"
+              className={`btn ${actionMode.kind === 'set_goal' ? 'btn-active' : ''}`}
+              style={{ padding: '4px 9px', fontSize: 11.5 }}
+              data-testid="set-goal-btn"
+              onClick={() =>
+                onSetActionMode(
+                  actionMode.kind === 'set_goal' ? { kind: 'idle' } : { kind: 'set_goal' },
+                )
+              }
+            >
+              {orderSummary?.valid ? '지도에서 목표 변경' : '지도에서 목표 지정'}
+            </button>
+            {orderSummary?.valid && (
               <button
                 type="button"
-                className={`btn ${editingOrder ? 'btn-active' : ''}`}
+                className="btn"
                 style={{ padding: '4px 9px', fontSize: 11.5 }}
-                onClick={() => setEditingOrder((v) => !v)}
+                onClick={() => onCommand({ type: 'set_unit_order', unitId: unit.id, order: null })}
               >
-                {editingOrder ? '선택 닫기' : orderSummary?.valid ? '목표 변경' : '목표 설정'}
+                목표 해제
               </button>
-              {orderSummary?.valid && (
-                <>
-                  <button
-                    type="button"
-                    className="btn btn-primary"
-                    style={{ padding: '4px 9px', fontSize: 11.5 }}
-                    disabled={!canAct}
-                    data-testid="execute-order-btn"
-                    onClick={() => onCommand({ type: 'execute_unit_order', unitId: unit.id })}
-                  >
-                    즉시 임무 수행
-                  </button>
-                  <button
-                    type="button"
-                    className="btn"
-                    style={{ padding: '4px 9px', fontSize: 11.5 }}
-                    onClick={() => applyOrder(null)}
-                  >
-                    목표 해제
-                  </button>
-                </>
-              )}
-            </div>
-
-            {editingOrder && (
-              <div
-                style={{
-                  marginTop: 8,
-                  padding: 8,
-                  borderRadius: 5,
-                  background: '#f7efdc',
-                  border: '1px solid #cbb58d',
-                  display: 'flex',
-                  flexDirection: 'column',
-                  gap: 6,
-                }}
-              >
-                <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--ink-primary)' }}>
-                  거점 공략 (타국 도시 선택)
-                </div>
-                <div style={{ display: 'flex', gap: 5, flexWrap: 'wrap' }}>
-                  {enemyCities.map((c) => {
-                    const cf = state.factions[c.factionId]!;
-                    const active =
-                      unit.order?.kind === 'attack_city' && unit.order.targetCityId === c.id;
-                    return (
-                      <button
-                        key={c.id}
-                        type="button"
-                        className={`btn ${active ? 'btn-active' : ''}`}
-                        style={{ padding: '3px 7px', fontSize: 11 }}
-                        onClick={() => applyOrder({ kind: 'attack_city', targetCityId: c.id })}
-                      >
-                        <span style={{ color: cf.color }}>●</span> {c.name} (
-                        {hexDistance(unit.coord, c.coord)}칸)
-                      </button>
-                    );
-                  })}
-                </div>
-
-                <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--ink-primary)', marginTop: 2 }}>
-                  부대 섬멸 (타국 야전 부대 선택)
-                </div>
-                {enemyUnits.length === 0 ? (
-                  <div style={{ fontSize: 11, color: 'var(--ink-muted)' }}>
-                    출진 중인 적 부대가 없습니다.
-                  </div>
-                ) : (
-                  <div style={{ display: 'flex', gap: 5, flexWrap: 'wrap' }}>
-                    {enemyUnits.map((eu) => {
-                      const ef = state.factions[eu.factionId]!;
-                      const eLeader = state.officers[eu.officerIds[0]!]?.name ?? eu.id;
-                      const active =
-                        unit.order?.kind === 'destroy_unit' && unit.order.targetUnitId === eu.id;
-                      return (
-                        <button
-                          key={eu.id}
-                          type="button"
-                          className={`btn ${active ? 'btn-active' : ''}`}
-                          style={{ padding: '3px 7px', fontSize: 11 }}
-                          onClick={() => applyOrder({ kind: 'destroy_unit', targetUnitId: eu.id })}
-                        >
-                          <span style={{ color: ef.color }}>●</span> {eLeader} (
-                          {eu.troops.toLocaleString()} · {hexDistance(unit.coord, eu.coord)}칸)
-                        </button>
-                      );
-                    })}
-                  </div>
-                )}
-              </div>
             )}
-          </>
+          </div>
         )}
       </div>
 
       {isOwnerTurn && (
         <div className="panel-section">
           <h3>
-            <span>전술 명령</span>
-            <span style={{ fontWeight: 400, fontSize: 11 }}>대상 헥스 클릭</span>
+            <span>직접 명령</span>
+            <span style={{ fontWeight: 400, fontSize: 11 }}>이동 1번 → 행동 1번</span>
           </h3>
           <div className="btn-grid">
             <button
               type="button"
               className={`btn ${actionMode.kind === 'move' ? 'btn-active' : ''}`}
-              disabled={!canAct || unit.remainingMove <= 0}
+              disabled={!canAct || hasMoved || unit.remainingMove <= 0}
               onClick={() =>
                 onSetActionMode(actionMode.kind === 'move' ? { kind: 'idle' } : { kind: 'move' })
               }
             >
-              이동 ({unit.remainingMove} 남음)
+              {hasMoved ? '이동 완료' : '이동'}
             </button>
+            {canAct && hasMoved && (
+              <button
+                type="button"
+                className="btn"
+                data-testid="undo-move-btn"
+                onClick={() => onCommand({ type: 'undo_move', unitId: unit.id })}
+              >
+                이동 취소
+              </button>
+            )}
             <button
               type="button"
               className={`btn ${actionMode.kind === 'attack' ? 'btn-active' : ''}`}
@@ -398,7 +334,7 @@ export function UnitPanel({
               업화구 설치 ({FIRE_TRAP_MORALE_COST + 5})
             </button>
 
-            {adjacentFriendlyCity && (
+            {adjacentFriendlyCity && canAct && (
               <button
                 type="button"
                 className="btn"

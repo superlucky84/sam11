@@ -15,14 +15,17 @@ import {
   previewConfuse,
   previewFireChain,
   previewUnitAttack,
+  resolveOrderForHex,
   TACTIC_CATALOG,
+  type AutoStepPreview,
   type GameCommand,
   type GameState,
   type HexCoord,
   type ReachableHexInfo,
   type TerrainType,
 } from '../../core';
-import type { ActionMode, VisualBatch } from '../store';
+import { actionModeLabel } from '../labels';
+import type { ActionMode, MapFocus, VisualBatch } from '../store';
 import { Portrait } from '../components/Portrait';
 import {
   buildCityCitadel3D,
@@ -151,8 +154,11 @@ export interface InkMap3DCanvasProps {
   selectedUnitId: string | null;
   actionMode: ActionMode;
   reachableHexes: Map<string, ReachableHexInfo>;
+  /** 명령 없이 진행할 때 자동 부대가 멈출 칸 */
+  autoSteps: AutoStepPreview[];
   isPlayerTurn: boolean;
   visualBatch: VisualBatch | null;
+  focus: MapFocus | null;
   onSelectCity: (cityId: string | null) => void;
   onSelectUnit: (unitId: string | null) => void;
   onCancelMode: () => void;
@@ -167,8 +173,10 @@ export function InkMap3DCanvas({
   selectedUnitId,
   actionMode,
   reachableHexes,
+  autoSteps,
   isPlayerTurn,
   visualBatch,
+  focus,
   onSelectCity,
   onSelectUnit,
   onCancelMode,
@@ -195,6 +203,13 @@ export function InkMap3DCanvas({
     distance: 36,
     yaw: 0,
   });
+
+  useEffect(() => {
+    if (!focus) return;
+    const p = hexToWorld3D(focus.coord);
+    camRef.current.targetX = p.x;
+    camRef.current.targetZ = p.z;
+  }, [focus]);
 
   // Three.js scene references
   const sceneRef = useRef<THREE.Scene | null>(null);
@@ -726,7 +741,39 @@ export function InkMap3DCanvas({
       ring.position.set(to2D.x, toY - 0.55, to2D.z);
       group.add(ring);
     }
-  }, [state.units, state.cities, state.factions, selectedUnitId, terrainField]);
+
+    // 명령 없이 진행하면 이번 턴에 멈출 칸
+    for (const step of autoSteps) {
+      if (!step.moves) continue;
+      const isSelected = step.unitId === selectedUnitId;
+      const pos = hexToWorld3D(step.coord);
+      group.add(
+        createDrapedHexPolygon(
+          step.coord,
+          terrainField,
+          step.fights ? '#e0351f' : '#ffd86b',
+          isSelected ? 0.62 : 0.36,
+          0.78,
+          0.13,
+        ),
+      );
+      const marker = new THREE.Mesh(
+        new THREE.ConeGeometry(0.42, 0.95, 4),
+        new THREE.MeshBasicMaterial({
+          color: step.fights ? '#e0351f' : '#ffd86b',
+          transparent: true,
+          opacity: isSelected ? 0.98 : 0.7,
+        }),
+      );
+      marker.rotation.x = Math.PI;
+      marker.position.set(
+        pos.x,
+        Math.max(WATER_LEVEL + 0.1, terrainField.sampleHeight(pos.x, pos.z)) + 1.5,
+        pos.z,
+      );
+      group.add(marker);
+    }
+  }, [state.units, state.cities, state.factions, selectedUnitId, terrainField, autoSteps]);
 
   // Sync Terrain Overlays (Reachable hexes, ZOC, Active Fires, Fire Traps, Hover Highlight, Fire Preview)
   useEffect(() => {
@@ -964,6 +1011,14 @@ export function InkMap3DCanvas({
     const clickedCity = Object.values(state.cities).find((c) => hexEqual(c.coord, coord));
 
     if (selectedUnit && isPlayerTurn && selectedUnit.factionId === state.factionOrder[state.activeFactionIndex]) {
+      if (actionMode.kind === 'set_goal') {
+        onCommand({
+          type: 'set_unit_order',
+          unitId: selectedUnit.id,
+          order: resolveOrderForHex(state, selectedUnit.factionId, coord),
+        });
+        return;
+      }
       if (actionMode.kind === 'attack' && clickedUnit && clickedUnit.factionId !== selectedUnit.factionId) {
         onCommand({ type: 'attack_unit', attackerId: selectedUnit.id, defenderId: clickedUnit.id });
         return;
@@ -1204,7 +1259,7 @@ export function InkMap3DCanvas({
         </span>
         {actionMode.kind !== 'idle' && (
           <div className="mode-banner">
-            <span>모드: {actionMode.kind}</span>
+            <span>{actionModeLabel(actionMode)}</span>
             <button
               type="button"
               className="btn btn-dark"

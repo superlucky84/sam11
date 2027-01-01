@@ -15,12 +15,11 @@ import { loadZhongyuanScenario } from '../../src/data';
 describe('v0.2 core — remainingMove, multi-officer domestic preview, personnel, city tiers & visuals', () => {
   const scenario = loadZhongyuanScenario();
 
-  it('deducts remainingMove across split moves, blocks infinite movement, and resets next turn', () => {
+  it('deducts remainingMove once per turn, rejects a second move, and resets next turn', () => {
     let state = createInitialGameState(scenario, { seed: 701, playerFactionId: 'wei' });
     const start = offsetToAxial(8, 12);
     const step1 = offsetToAxial(10, 12); // 2 plains = cost 8
-    const step2 = offsetToAxial(12, 12); // 2 plains = cost 8 -> remaining 0
-    const step3 = offsetToAxial(13, 12); // exceeds budget!
+    const step2 = offsetToAxial(12, 12); // affordable with the remaining 8, but moving is once per turn
 
     // Ensure plain corridor
     for (let col = 8; col <= 13; col += 1) {
@@ -55,24 +54,14 @@ describe('v0.2 core — remainingMove, multi-officer domestic preview, personnel
     expect(res.visuals[0]!.kind).toBe('move');
     state = res.state;
 
-    // Move 2: cost 8 -> remainingMove becomes 0
+    // A second move in the same turn MUST be rejected even though movement is left over.
+    expect(getUnitReachableHexes(state, 'u_spear').size).toBe(0);
     res = dispatchCommand(state, {
       type: 'move_unit',
       unitId: 'u_spear',
       destination: step2,
     });
-    expect(res.ok).toBe(true);
-    expect(res.state.units['u_spear']!.remainingMove).toBe(0);
-    state = res.state;
-
-    // Reachable hexes must now be empty and Move 3 MUST be rejected!
-    expect(getUnitReachableHexes(state, 'u_spear').size).toBe(0);
-    const blocked = dispatchCommand(state, {
-      type: 'move_unit',
-      unitId: 'u_spear',
-      destination: step3,
-    });
-    expect(blocked.ok).toBe(false);
+    expect(res.ok).toBe(false);
 
     // Advance 4 faction turns (1 round) -> remainingMove resets back to 16!
     for (let i = 0; i < 4; i += 1) {

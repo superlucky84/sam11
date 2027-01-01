@@ -1113,6 +1113,7 @@ export function processFactionTurnStart(
   // Pass 2: reset acted + restore full remainingMove + food upkeep
   for (const unit of factionUnits) {
     unit.acted = false;
+    unit.moveOrigin = null;
     const moveMods = evaluateMoveModifiers(getUnitTraitIds(state, unit), unit.branch);
     unit.remainingMove = BRANCH_BASE_MOVE[unit.branch] + moveMods.moveBudgetBonus;
 

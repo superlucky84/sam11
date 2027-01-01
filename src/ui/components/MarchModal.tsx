@@ -361,7 +361,7 @@ export function MarchModal({ state, city, onClose, onConfirm }: MarchModalProps)
         >
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
             <div style={{ fontSize: 12, fontWeight: 700 }}>
-              4. 부대 목표 설정 (자동 행군 · 경로상 적 부대 자동 교전)
+              4. 부대 목표 (직접 명령하지 않은 턴에 따릅니다)
             </div>
             <div style={{ display: 'flex', gap: 4 }}>
               <button
@@ -370,7 +370,7 @@ export function MarchModal({ state, city, onClose, onConfirm }: MarchModalProps)
                 style={{ padding: '3px 8px', fontSize: 11 }}
                 onClick={() => setOrderMode('none')}
               >
-                수동 지휘
+                목표 없음
               </button>
               <button
                 type="button"
@@ -403,7 +403,7 @@ export function MarchModal({ state, city, onClose, onConfirm }: MarchModalProps)
 
           {orderMode === 'none' && (
             <div style={{ fontSize: 11, color: 'var(--ink-secondary)' }}>
-              목표 없이 성 밖에 출진합니다. 출진 후 직접 이동·전법 명령을 내릴 수 있습니다.
+              성 밖에 나가 명령을 기다립니다. 목표는 출진 뒤 지도에서도 정할 수 있습니다.
             </div>
           )}
 
@@ -429,7 +429,7 @@ export function MarchModal({ state, city, onClose, onConfirm }: MarchModalProps)
                 })}
               </div>
               <div style={{ fontSize: 11, color: 'var(--ink-secondary)' }}>
-                출진 즉시 목표 거점으로 진군하며, 중간에 만나는 타국 부대는 장애물로 판단해 자동 교전하며 돌파합니다.
+                직접 명령하지 않으면 진행할 때마다 목표로 가고, 길을 막는 적과는 싸웁니다.
               </div>
             </div>
           )}

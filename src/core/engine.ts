@@ -37,7 +37,7 @@ import {
   runFactionOrderedUnits,
   validateUnitOrder,
 } from './orders';
-import { getTile, hexDistance, WIND_LABELS } from './hex';
+import { getTile, hexDistance, hexKey, WIND_LABELS } from './hex';
 import { createRngState, nextInt } from './rng';
 import type {
   CityState,
@@ -256,6 +256,7 @@ export type GameCommand =
   | { type: 'set_unit_order'; unitId: string; order: UnitOrder | null }
   | { type: 'execute_unit_order'; unitId: string }
   | { type: 'move_unit'; unitId: string; destination: HexCoord }
+  | { type: 'undo_move'; unitId: string }
   | { type: 'attack_unit'; attackerId: string; defenderId: string }
   | { type: 'use_tactic'; attackerId: string; defenderId: string; tacticId: TacticId }
   | { type: 'attack_city'; attackerId: string; cityId: string }
@@ -516,9 +517,6 @@ export function dispatchCommand(currentState: GameState, command: GameCommand): 
         pushLog,
       );
       if (!res.ok) return fail(res.error);
-      if (res.unit && command.order) {
-        executeUnitOrder(next, res.unit.id, pushLog, visuals);
-      }
       break;
     }
 
@@ -538,8 +536,8 @@ export function dispatchCommand(currentState: GameState, command: GameCommand): 
         'system',
         activeFactionId,
         summary
-          ? `${leaderName} 부대의 목표를 [${summary.label}](으)로 지정했습니다.`
-          : `${leaderName} 부대의 목표를 해제하고 수동 지휘로 전환했습니다.`,
+          ? `${leaderName} 부대의 목표: ${summary.label}`
+          : `${leaderName} 부대의 목표를 해제했습니다.`,
       );
       break;
     }
@@ -560,9 +558,14 @@ export function dispatchCommand(currentState: GameState, command: GameCommand): 
         return fail('현재 턴 세력의 부대가 아닙니다.');
       }
       const leaderName = next.officers[unit.officerIds[0]!]?.name ?? unit.id;
+      if (unit.moveOrigin) {
+        return fail('이번 턴에 이미 이동했습니다. 행동을 고르거나 이동을 취소하세요.');
+      }
+      const origin = { coord: { ...unit.coord }, remainingMove: unit.remainingMove };
       const res = moveUnit(next, command.unitId, command.destination);
       if (!res.ok) return fail(res.error);
       if (res.path && res.path.length >= 2) {
+        unit.moveOrigin = origin;
         visuals.push({
           kind: 'move',
           unitId: unit.id,
@@ -573,6 +576,27 @@ export function dispatchCommand(currentState: GameState, command: GameCommand): 
           stoppedByZoc: Boolean(res.stoppedByZoc),
         });
       }
+      break;
+    }
+
+    case 'undo_move': {
+      const unit = next.units[command.unitId];
+      if (!unit || unit.factionId !== activeFactionId) {
+        return fail('현재 턴 세력의 부대가 아닙니다.');
+      }
+      if (!unit.moveOrigin || unit.acted) {
+        return fail('취소할 이동이 없습니다.');
+      }
+      const originKey = hexKey(unit.moveOrigin.coord);
+      const occupied = Object.values(next.units).some(
+        (u) => u.id !== unit.id && u.troops > 0 && hexKey(u.coord) === originKey,
+      );
+      if (occupied) {
+        return fail('원래 자리에 다른 부대가 있어 이동을 취소할 수 없습니다.');
+      }
+      unit.coord = { ...unit.moveOrigin.coord };
+      unit.remainingMove = unit.moveOrigin.remainingMove;
+      unit.moveOrigin = null;
       break;
     }
 
@@ -734,6 +758,9 @@ export function dispatchCommand(currentState: GameState, command: GameCommand): 
       const unit = next.units[command.unitId];
       if (!unit || unit.factionId !== activeFactionId) {
         return fail('현재 턴 세력의 부대가 아닙니다.');
+      }
+      if (unit.acted) {
+        return fail('이번 턴 행동을 마친 부대입니다.');
       }
       const res = returnUnitToCity(next, command.unitId, command.cityId, pushLog);
       if (!res.ok) return fail(res.error);

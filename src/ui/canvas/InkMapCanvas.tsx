@@ -18,7 +18,9 @@ import {
   previewConfuse,
   previewFireChain,
   previewUnitAttack,
+  resolveOrderForHex,
   TACTIC_CATALOG,
+  type AutoStepPreview,
   type FacilityType,
   type GameCommand,
   type GameState,
@@ -27,8 +29,10 @@ import {
   type ReachableHexInfo,
   type TerrainType,
   type UnitBranch,
+  type UnitOrder,
 } from '../../core';
-import type { ActionMode, VisualBatch } from '../store';
+import { actionModeLabel } from '../labels';
+import type { ActionMode, MapFocus, VisualBatch } from '../store';
 import { Portrait } from '../components/Portrait';
 
 const HEX_SIZE = 32;
@@ -309,7 +313,7 @@ function drawRoundedRectPath(
 }
 
 /**
- * Draws an RTK11-style commander portrait frame right next to a deployed unit on the map.
+ * Draws a commander portrait frame right next to a deployed unit on the map.
  * Uses the cached AI ink-wash portrait JPEG when available, or draws an ink-wash archetype bust + hanja seal.
  */
 function drawUnitCommanderBadge(
@@ -678,14 +682,24 @@ interface CutinState {
   expiresAt: number;
 }
 
+const GOAL_BADGES: Record<UnitOrder['kind'], string> = {
+  attack_city: '공략',
+  destroy_unit: '섬멸',
+  move_to: '이동',
+  enter_city: '입성',
+};
+
 interface InkMapCanvasProps {
   state: GameState;
   selectedCityId: string | null;
   selectedUnitId: string | null;
   actionMode: ActionMode;
   reachableHexes: Map<string, ReachableHexInfo>;
+  /** 명령 없이 진행할 때 자동 부대가 멈출 칸 */
+  autoSteps: AutoStepPreview[];
   isPlayerTurn: boolean;
   visualBatch: VisualBatch | null;
+  focus: MapFocus | null;
   onSelectCity: (cityId: string | null) => void;
   onSelectUnit: (unitId: string | null) => void;
   onCancelMode: () => void;
@@ -699,8 +713,10 @@ export function InkMapCanvas({
   selectedUnitId,
   actionMode,
   reachableHexes,
+  autoSteps,
   isPlayerTurn,
   visualBatch,
+  focus,
   onSelectCity,
   onSelectUnit,
   onCancelMode,
@@ -789,6 +805,18 @@ export function InkMapCanvas({
       zoom: 0.96,
     });
   }, []);
+
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas || !focus) return;
+    const rect = canvas.getBoundingClientRect();
+    const target = hexToWorld(focus.coord);
+    setCamera((c) => ({
+      ...c,
+      x: rect.width * 0.5 - target.x * c.zoom,
+      y: rect.height * 0.5 - target.y * c.zoom,
+    }));
+  }, [focus]);
 
   // Trigger animations when a new VisualBatch arrives from dispatchCommand
   useEffect(() => {
@@ -1336,7 +1364,7 @@ export function InkMapCanvas({
       ctx.stroke();
 
       if (isSelected) {
-        const badgeText = unit.order?.kind === 'attack_city' ? '목표: 공략' : '목표: 섬멸';
+        const badgeText = `목표: ${GOAL_BADGES[unit.order!.kind]}`;
         ctx.font = 'bold 9.5px sans-serif';
         const bw = ctx.measureText(badgeText).width + 10;
         ctx.fillStyle = 'rgba(166, 44, 34, 0.92)';
@@ -1346,6 +1374,26 @@ export function InkMapCanvas({
         ctx.textBaseline = 'middle';
         ctx.fillText(badgeText, to.x, to.y - 31);
       }
+      ctx.restore();
+    }
+
+    // 5.6 명령 없이 진행하면 이번 턴에 멈출 칸
+    for (const step of autoSteps) {
+      if (!step.moves) continue;
+      const isSelected = step.unitId === selectedUnitId;
+      const { x, y } = hexToWorld(step.coord);
+      ctx.save();
+      ctx.globalAlpha = isSelected ? 0.95 : 0.6;
+      ctx.fillStyle = step.fights ? '#e0351f' : '#ffd86b';
+      ctx.strokeStyle = '#3a2a1a';
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.moveTo(x, y + 4);
+      ctx.lineTo(x - 7, y - 9);
+      ctx.lineTo(x + 7, y - 9);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
       ctx.restore();
     }
 
@@ -1425,7 +1473,7 @@ export function InkMapCanvas({
         ctx.fillText(BRANCH_HANJA[unit.branch], x, y - 2.5);
       }
 
-      // RTK11-style Commander Portrait Frame right next to the unit!
+      // Commander Portrait Frame right next to the unit!
       const cachedPortrait = commander?.portraitKey
         ? portraitCacheRef.current.get(commander.portraitKey)
         : null;
@@ -1564,6 +1612,7 @@ export function InkMapCanvas({
     selectedCityId,
     selectedUnitId,
     reachableHexes,
+    autoSteps,
     hoveredCoord,
     hoverInfo,
     selectedUnit,
@@ -1591,7 +1640,14 @@ export function InkMapCanvas({
     const clickedCity = tile.cityId ? state.cities[tile.cityId] : undefined;
 
     if (selectedUnit && isPlayerTurn && actionMode.kind !== 'idle') {
-      if (actionMode.kind === 'move') {
+      if (actionMode.kind === 'set_goal') {
+        onCommand({
+          type: 'set_unit_order',
+          unitId: selectedUnit.id,
+          order: resolveOrderForHex(state, selectedUnit.factionId, coord),
+        });
+        return;
+      } else if (actionMode.kind === 'move') {
         const reach = reachableHexes.get(key);
         if (reach && reach.canEndHere && !hexEqual(selectedUnit.coord, coord)) {
           onCommand({ type: 'move_unit', unitId: selectedUnit.id, destination: coord });
@@ -1650,22 +1706,7 @@ export function InkMapCanvas({
     }
   };
 
-  const modeLabel =
-    actionMode.kind === 'move'
-      ? '이동할 헥스를 클릭하세요 (붉은 점선: ZOC 정지 · 이동력 차감)'
-      : actionMode.kind === 'attack'
-        ? '공격할 적 부대를 클릭하세요'
-        : actionMode.kind === 'tactic'
-          ? `[${TACTIC_CATALOG[actionMode.tacticId].name}] 대상 적 부대를 클릭하세요`
-          : actionMode.kind === 'attack_city'
-            ? '공성할 적 도시를 클릭하세요'
-            : actionMode.kind === 'cast_fire'
-              ? '화계를 걸 헥스를 클릭하세요 (화염·화구 연쇄 실시간 미리보기)'
-              : actionMode.kind === 'cast_confuse'
-                ? '혼란 계략을 걸 적 부대를 클릭하세요'
-                : actionMode.kind === 'place_trap'
-                  ? `${actionMode.trapKind === 'inferno' ? '업화구' : '화구'}를 설치할 인접 헥스를 클릭하세요`
-                  : null;
+  const modeLabel = actionModeLabel(actionMode);
 
   const cutinOfficer = cutin ? state.officers[cutin.officerId] : undefined;
 

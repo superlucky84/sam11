@@ -273,6 +273,7 @@ export function getUnitReachableHexes(
     unit.troops <= 0 ||
     unit.acted ||
     unit.confusedTurns > 0 ||
+    unit.moveOrigin ||
     unit.remainingMove <= 0
   ) {
     return new Map();
@@ -436,6 +437,7 @@ export function marchUnit(
     acted: false,
     confusedTurns: 0,
     order: params.order ?? null,
+    moveOrigin: null,
   };
 
   faction.ap -= AP_COST.march;

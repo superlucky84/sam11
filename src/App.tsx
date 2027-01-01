@@ -25,6 +25,8 @@ export function App() {
     actionMode,
     setActionMode,
     reachableHexes,
+    turnPlan,
+    autoSteps,
     fastAi,
     setFastAi,
     toast,
@@ -32,6 +34,8 @@ export function App() {
     visualBatch,
     selectCity,
     selectUnit,
+    mapFocus,
+    focusOn,
     runCommand,
     startNewGame,
     saveGame,
@@ -60,6 +64,15 @@ export function App() {
         isPlayerTurn={isPlayerTurn}
         aiRunning={aiRunning}
         fastAi={fastAi}
+        turnPlan={turnPlan}
+        onSelectNextUnit={() => {
+          const waiting = turnPlan ? [...turnPlan.idle, ...turnPlan.auto] : [];
+          if (waiting.length === 0) return;
+          const at = selectedUnitId ? waiting.indexOf(selectedUnitId) : -1;
+          const nextId = waiting[(at + 1) % waiting.length]!;
+          selectUnit(nextId);
+          focusOn(state.units[nextId]!.coord);
+        }}
         onToggleFastAi={() => setFastAi((v) => !v)}
         onEndTurn={() => runCommand({ type: 'end_turn' })}
         onSave={saveGame}
@@ -75,8 +88,10 @@ export function App() {
             selectedUnitId={selectedUnitId}
             actionMode={actionMode}
             reachableHexes={reachableHexes}
+            autoSteps={autoSteps}
             isPlayerTurn={isPlayerTurn}
             visualBatch={visualBatch}
+            focus={mapFocus}
             onSelectCity={selectCity}
             onSelectUnit={selectUnit}
             onCancelMode={() => setActionMode({ kind: 'idle' })}
@@ -94,8 +109,10 @@ export function App() {
             selectedUnitId={selectedUnitId}
             actionMode={actionMode}
             reachableHexes={reachableHexes}
+            autoSteps={autoSteps}
             isPlayerTurn={isPlayerTurn}
             visualBatch={visualBatch}
+            focus={mapFocus}
             onSelectCity={selectCity}
             onSelectUnit={selectUnit}
             onCancelMode={() => setActionMode({ kind: 'idle' })}
@@ -116,7 +133,10 @@ export function App() {
                       type="button"
                       className={`btn ${selectedCityId === c.id ? 'btn-active' : ''}`}
                       style={{ padding: '3px 8px', fontSize: 11 }}
-                      onClick={() => selectCity(c.id)}
+                      onClick={() => {
+                        selectCity(c.id);
+                        focusOn(c.coord);
+                      }}
                     >
                       {c.name}
                     </button>
@@ -131,7 +151,10 @@ export function App() {
                         type="button"
                         className={`btn ${selectedUnitId === u.id ? 'btn-primary' : ''}`}
                         style={{ padding: '3px 8px', fontSize: 11 }}
-                        onClick={() => selectUnit(u.id)}
+                        onClick={() => {
+                          selectUnit(u.id);
+                          focusOn(u.coord);
+                        }}
                       >
                         ⚔ {leader?.name ?? u.id}
                       </button>
@@ -146,6 +169,7 @@ export function App() {
                 unit={selectedUnit}
                 isOwnerTurn={isPlayerTurn && selectedUnit.factionId === activeFactionId}
                 actionMode={actionMode}
+                autoStep={autoSteps.find((a) => a.unitId === selectedUnit.id)}
                 onSetActionMode={setActionMode}
                 onCommand={runCommand}
               />

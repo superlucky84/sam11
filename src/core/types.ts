@@ -135,7 +135,9 @@ export interface CityState extends Omit<CityDefinition, 'plotCoords'> {
 
 export type UnitOrder =
   | { kind: 'attack_city'; targetCityId: string }
-  | { kind: 'destroy_unit'; targetUnitId: string };
+  | { kind: 'destroy_unit'; targetUnitId: string }
+  | { kind: 'move_to'; coord: HexCoord }
+  | { kind: 'enter_city'; targetCityId: string };
 
 export interface UnitState {
   id: string;
@@ -152,6 +154,8 @@ export interface UnitState {
   acted: boolean;
   confusedTurns: number;
   order?: UnitOrder | null;
+  /** 이번 턴에 직접 이동하기 전 위치. 값이 있으면 이동을 마친 상태이며 이동 취소에 쓴다. */
+  moveOrigin?: { coord: HexCoord; remainingMove: number } | null;
 }
 
 export interface FireTileState {
