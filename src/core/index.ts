@@ -6,3 +6,4 @@ export * from './domestic';
 export * from './fire';
 export * from './combat';
 export * from './engine';
+export * from './ai';

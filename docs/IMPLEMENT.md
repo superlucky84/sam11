@@ -97,16 +97,27 @@ Files:
 - `tests/core/fire.test.ts` (added)
 - `tests/core/traits.test.ts` (added)
 
-## Phase 3 — 계층형 Utility AI & 헤드리스 자동 시뮬레이션
+## Phase 3 — 계층형 Utility AI & 헤드리스 자동 시뮬레이션 (완료)
 
 Refs: RQ-8, RQ-10, DC-7, M-8, M-10
 
 진입 조건은 Phase 2 완료다. 기준 시험은 시드 고정 AI vs AI 50턴 자동 진행 테스트 통과다.
 
-- [ ] 세력 전략 → 도시 내정/출진 → 부대 전술(이동·전법·화계·집중 공격·퇴각)의 3단계 Utility AI(`src/core/ai.ts`)를 구현한다.
-- [ ] 다중 시드(최소 5개 시드) AI vs AI 50턴 헤드리스 시뮬레이션에서 예외·무한루프·음수 자원·고착 버그가 없음을 검증한다.
+- [x] 세력 전략 → 도시 내정/출진 → 부대 전술(이동·전법·화계·집중 공격·퇴각)의 3단계 Utility AI(`src/core/ai.ts`)를 구현한다.
+- [x] 다중 시드(5개 시드) AI vs AI 50턴 헤드리스 시뮬레이션에서 예외·무한루프·음수 자원·고착 버그가 없음을 검증한다.
 
 종료 조건은 AI가 실제로 내정 건설, 출진, 전투, 도시 점령을 수행하며 시뮬레이션 테스트를 통과하는 것이다.
+
+5개 시드 × 50턴(총 1,000 세력 턴) 헤드리스 시뮬레이션이 3.6초 내에 완료되며 건설·흡수 합병·출진·전투·도시 점령 및 100% 결정론적 재현을 통과했다(`npm test` 8파일 36테스트 통과).
+
+Files:
+- `docs/IMPLEMENT.md` (modified)
+- `docs/MANUAL_TEST_CHECKLIST.md` (modified)
+- `handsoff.md` (modified)
+- `src/core/ai.ts` (added)
+- `src/core/engine.ts` (modified)
+- `src/core/index.ts` (modified)
+- `tests/core/ai.test.ts` (added)
 
 ## Phase 4 — 2D 수묵화 Canvas UI, QoL 미리보기 & AI 수묵화 에셋
 

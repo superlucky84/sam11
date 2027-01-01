@@ -308,9 +308,25 @@ function advanceToNextFactionTurn(
   checkVictoryCondition(state);
 }
 
+function cloneMutableGameState(state: GameState): GameState {
+  return {
+    ...state,
+    factionOrder: [...state.factionOrder],
+    // state.map is immutable after scenario creation; share by reference for fast simulation
+    map: state.map,
+    factions: structuredClone(state.factions),
+    cities: structuredClone(state.cities),
+    officers: structuredClone(state.officers),
+    units: structuredClone(state.units),
+    fires: structuredClone(state.fires),
+    fireTraps: structuredClone(state.fireTraps),
+    logs: state.logs.slice(),
+  };
+}
+
 /**
  * Pure, immutable-style command dispatcher.
- * Clones state before mutation so rejected commands never corrupt caller state.
+ * Clones mutable state before mutation so rejected commands never corrupt caller state.
  */
 export function dispatchCommand(currentState: GameState, command: GameCommand): CommandResult {
   if (currentState.winnerFactionId !== null) {
@@ -322,7 +338,7 @@ export function dispatchCommand(currentState: GameState, command: GameCommand): 
     };
   }
 
-  const next = structuredClone(currentState);
+  const next = cloneMutableGameState(currentState);
   const activeFactionId = getActiveFactionId(next);
   const newEvents: GameLogEntry[] = [];
   const pushLog = (
