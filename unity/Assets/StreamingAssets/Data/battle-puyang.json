@@ -1,0 +1,257 @@
+{
+ "id": "puyang",
+ "name": "복양 공방",
+ "year": 196,
+ "month": 4,
+ "decade": 2,
+ "description": "여포가 차지한 복양성을 조조군이 친다. 성 앞 들판에서 두 군대가 맞붙었다.",
+ "mapWidth": 24,
+ "mapHeight": 18,
+ "rows": [
+  "^^^^^^^^^^^^^^^^^~~^^^^^",
+  "^^^^^^^f^^^^^^^f~~f^^^^^",
+  "^^^^ff..ff^^^ff.~~.ff^^^",
+  "^^ff......ff^f..~~..ff^^",
+  "^^f...CC....ff...~~..f^^",
+  "^ff..CCC..........~~..f^",
+  "^f....CC....f.....~~..ff",
+  "^f....=..........~~....f",
+  "ff.....=....f....~~...ff",
+  "f......=.........~~.....",
+  ".......f=========oo=====",
+  "ff..ff..=.........~~....",
+  "^ff.ff..=...f.....~~...f",
+  "^^f.....=..ff......~~.ff",
+  "^^ff...==..ffff....~~..f",
+  "^^^f...=...^^ff.....~~.f",
+  "^^^^f..=..^^^^ff....~~ff",
+  "^^^^f..=.^^^^^^f....~~^^"
+ ],
+ "gates": [],
+ "factions": [
+  {
+   "id": "wei",
+   "name": "조조군",
+   "shortName": "조",
+   "leaderId": "cao_cao",
+   "color": "#2B5B84",
+   "accentColor": "#7FB3D5",
+   "isPlayerDefault": true
+  },
+  {
+   "id": "lu",
+   "name": "여포군",
+   "shortName": "여",
+   "leaderId": "lu_bu",
+   "color": "#8E2B2B",
+   "accentColor": "#E68A8A"
+  }
+ ],
+ "cities": [
+  {
+   "id": "puyang",
+   "name": "복양",
+   "hanja": "濮陽",
+   "coord": {
+    "q": 4,
+    "r": 5
+   },
+   "factionId": "lu",
+   "gold": 3000,
+   "food": 14000,
+   "troops": 9000,
+   "morale": 80,
+   "order": 80,
+   "defense": 2600,
+   "maxDefense": 2600,
+   "weapons": {
+    "spear": 4000,
+    "halberd": 4000,
+    "bow": 4000,
+    "cavalry": 3000
+   },
+   "plotCoords": []
+  }
+ ],
+ "officerIds": [
+  "cao_cao",
+  "xiahou_dun",
+  "xiahou_yuan",
+  "cao_ren",
+  "xu_chu",
+  "yue_jin",
+  "lu_bu",
+  "zhang_liao",
+  "gao_shun",
+  "chen_gong",
+  "cao_xing",
+  "zang_ba"
+ ],
+ "units": [
+  {
+   "id": "wei-1",
+   "factionId": "wei",
+   "commanderId": "cao_cao",
+   "deputyIds": [],
+   "branch": "cavalry",
+   "troops": 5000,
+   "morale": 80,
+   "food": 3000,
+   "coord": {
+    "q": 9,
+    "r": 10
+   },
+   "facing": 3
+  },
+  {
+   "id": "wei-2",
+   "factionId": "wei",
+   "commanderId": "xiahou_dun",
+   "deputyIds": [],
+   "branch": "cavalry",
+   "troops": 6000,
+   "morale": 80,
+   "food": 3000,
+   "coord": {
+    "q": 8,
+    "r": 8
+   },
+   "facing": 3
+  },
+  {
+   "id": "wei-3",
+   "factionId": "wei",
+   "commanderId": "xiahou_yuan",
+   "deputyIds": [],
+   "branch": "bow",
+   "troops": 5500,
+   "morale": 80,
+   "food": 3000,
+   "coord": {
+    "q": 9,
+    "r": 9
+   },
+   "facing": 3
+  },
+  {
+   "id": "wei-4",
+   "factionId": "wei",
+   "commanderId": "cao_ren",
+   "deputyIds": [],
+   "branch": "halberd",
+   "troops": 7000,
+   "morale": 80,
+   "food": 3000,
+   "coord": {
+    "q": 7,
+    "r": 9
+   },
+   "facing": 3
+  },
+  {
+   "id": "wei-5",
+   "factionId": "wei",
+   "commanderId": "xu_chu",
+   "deputyIds": [],
+   "branch": "sword",
+   "troops": 6000,
+   "morale": 80,
+   "food": 3000,
+   "coord": {
+    "q": 7,
+    "r": 10
+   },
+   "facing": 3
+  },
+  {
+   "id": "wei-6",
+   "factionId": "wei",
+   "commanderId": "yue_jin",
+   "deputyIds": [],
+   "branch": "spear",
+   "troops": 6500,
+   "morale": 80,
+   "food": 3000,
+   "coord": {
+    "q": 7,
+    "r": 11
+   },
+   "facing": 3
+  },
+  {
+   "id": "lu-1",
+   "factionId": "lu",
+   "commanderId": "lu_bu",
+   "deputyIds": [],
+   "branch": "cavalry",
+   "troops": 6000,
+   "morale": 80,
+   "food": 3000,
+   "coord": {
+    "q": 6,
+    "r": 9
+   },
+   "facing": 0
+  },
+  {
+   "id": "lu-2",
+   "factionId": "lu",
+   "commanderId": "zhang_liao",
+   "deputyIds": [],
+   "branch": "cavalry",
+   "troops": 5500,
+   "morale": 80,
+   "food": 3000,
+   "coord": {
+    "q": 7,
+    "r": 7
+   },
+   "facing": 0
+  },
+  {
+   "id": "lu-3",
+   "factionId": "lu",
+   "commanderId": "gao_shun",
+   "deputyIds": [],
+   "branch": "spear",
+   "troops": 7000,
+   "morale": 80,
+   "food": 3000,
+   "coord": {
+    "q": 5,
+    "r": 10
+   },
+   "facing": 0
+  },
+  {
+   "id": "lu-4",
+   "factionId": "lu",
+   "commanderId": "cao_xing",
+   "deputyIds": [],
+   "branch": "bow",
+   "troops": 5000,
+   "morale": 80,
+   "food": 3000,
+   "coord": {
+    "q": 5,
+    "r": 9
+   },
+   "facing": 0
+  },
+  {
+   "id": "lu-5",
+   "factionId": "lu",
+   "commanderId": "zang_ba",
+   "deputyIds": [],
+   "branch": "halberd",
+   "troops": 5500,
+   "morale": 80,
+   "food": 3000,
+   "coord": {
+    "q": 4,
+    "r": 12
+   },
+   "facing": 0
+  }
+ ]
+}

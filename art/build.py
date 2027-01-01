@@ -1,0 +1,85 @@
+"""모든 모델과 깃발 글자를 만든다. art/build.sh로 실행한다."""
+import json
+import os
+import sys
+
+import bpy
+from mathutils import Vector
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+import castle
+import nature
+import soldier
+import textures
+from mesh import export, shade
+
+OUT = os.path.join(HERE, '..', 'unity', 'Assets', 'Art', 'Resources')
+MODELS = os.path.join(OUT, 'Models')
+only = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else []
+
+
+def want(name):
+    return not only or any(name.startswith(k) for k in only)
+
+
+def banners(chars, font_path):
+    """깃발 글자를 흰 글씨, 검은 바탕 그림으로 그린다."""
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    font = bpy.data.fonts.load(font_path)
+    scene = bpy.context.scene
+    scene.render.engine = 'BLENDER_WORKBENCH'
+    scene.display.shading.light, scene.display.shading.color_type = 'FLAT', 'SINGLE'
+    scene.display.shading.single_color = (1, 1, 1)
+    scene.display.shading.background_type, scene.display.shading.background_color = 'VIEWPORT', (0, 0, 0)
+    scene.view_settings.view_transform = 'Standard'
+    scene.render.resolution_x, scene.render.resolution_y = 256, 256
+    scene.render.image_settings.color_mode = 'BW'
+    cam = bpy.data.cameras.new('cam')
+    cam.type, cam.ortho_scale = 'ORTHO', 1.15
+    scene.camera = bpy.data.objects.new('cam', cam)
+    scene.collection.objects.link(scene.camera)
+    for name, char in chars.items():
+        curve = bpy.data.curves.new(name, 'FONT')
+        curve.font, curve.body, curve.offset = font, char, .008
+        obj = bpy.data.objects.new(name, curve)
+        scene.collection.objects.link(obj)
+        bpy.context.view_layer.update()
+        box = [obj.matrix_world @ Vector(c) for c in obj.bound_box]
+        scene.camera.location = (sum(p.x for p in box) / 8, sum(p.y for p in box) / 8, 5)
+        scene.render.filepath = os.path.join(OUT, 'Banners', f'{name}.png')
+        bpy.ops.render.render(write_still=True)
+        bpy.data.objects.remove(obj)
+
+
+os.makedirs(MODELS, exist_ok=True)
+if want('textures'):
+    textures.build(os.path.join(OUT, 'Textures'))
+bpy.ops.wm.read_factory_settings(use_empty=True)
+for kind in ('spear', 'halberd', 'bow', 'sword', 'cavalry'):
+    for lod in range(3):
+        name = f'{kind}_{lod}'
+        if want(name):
+            m = soldier.soldier(kind, lod)
+            export(name, m, MODELS, shade(m, 24, .5, False))
+if want('rig'):
+    with open(os.path.join(OUT, 'rig.json'), 'w', encoding='utf8') as f:
+        json.dump(soldier.RIG, f, indent=1)
+for name, make, reach in (('castle', castle.castle, 6.0), ('tent', castle.tent, 2.0), ('palisade', castle.palisade, 1.0), ('banner', nature.banner, 1.0)):
+    if want(name):
+        m = make()
+        export(name, m, MODELS, shade(m, 32, reach))
+for kind, make in (('pine', nature.pine), ('broad', nature.broad)):
+    for seed in range(3):
+        for lod in range(3):
+            if want(f'{kind}{seed}_{lod}'):
+                export(f'{kind}{seed}_{lod}', make(seed, lod), MODELS)
+for seed in range(3):
+    if want(f'grass{seed}'):
+        export(f'grass{seed}', nature.grass(seed), MODELS)
+    if want(f'rock{seed}'):
+        m = nature.rock(seed)
+        export(f'rock{seed}', m, MODELS, shade(m, 24, 1.0))
+font = os.environ.get('SAM11_HAN_FONT')
+if want('banners') and font:
+    banners({'wei': '曹', 'lu': '呂', 'shu': '劉', 'yuan': '袁'}, font)

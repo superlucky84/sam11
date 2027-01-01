@@ -95,6 +95,24 @@ namespace Sam11.Core
         public int MaxDefense;
         public IReadOnlyDictionary<Branch, int> Weapons;
         public IReadOnlyList<HexCoord> Plots;
+        /// <summary>성이 차지한 칸 (규칙서 RL-406). 가운데 칸이 맨 앞이다.</summary>
+        public IReadOnlyList<HexCoord> Footprint;
+    }
+
+    /// <summary>전장을 시작할 때 나와 있는 부대</summary>
+    public sealed class UnitSetup
+    {
+        public string Id;
+        public string FactionId;
+        public Officer Commander;
+        public IReadOnlyList<Officer> Deputies;
+        public Branch Branch;
+        public int Troops;
+        public int Morale;
+        public int Food;
+        public HexCoord Coord;
+        /// <summary>바라보는 방향 (Hex.Directions의 번호)</summary>
+        public int Facing;
     }
 
     public sealed class Gate
@@ -120,6 +138,7 @@ namespace Sam11.Core
         public IReadOnlyList<City> Cities;
         public IReadOnlyList<Gate> Gates;
         public IReadOnlyList<Officer> Officers;
+        public IReadOnlyList<UnitSetup> Units;
     }
 
     /// <summary>데이터 파일을 읽고 서로 맞는지 검사한다. 잘못된 곳이 있으면 모두 모아 한 번에 알린다.</summary>
@@ -219,7 +238,9 @@ namespace Sam11.Core
         {
             var map = new HexMap(json["mapWidth"].AsInt, json["mapHeight"].AsInt);
             var tileOwners = new Dictionary<HexCoord, string>();
-            foreach (JsonValue tile in json["tiles"].Items)
+            JsonValue rows = json.Find("rows");
+            if (rows != null) ReadRows(rows, map, errors);
+            else foreach (JsonValue tile in json["tiles"].Items)
             {
                 HexCoord coord = ReadCoord(tile["coord"]);
                 if (map.Contains(coord)) errors.Add($"칸 {coord}이(가) 두 번 나온다");
@@ -229,6 +250,12 @@ namespace Sam11.Core
             }
             if (map.Coords.Count != map.Width * map.Height)
                 errors.Add($"칸이 {map.Width * map.Height}개여야 하는데 {map.Coords.Count}개다");
+
+            if (rows != null)
+                foreach (JsonValue c in json["cities"].Items)
+                foreach (HexCoord coord in Hex.Spiral(ReadCoord(c["coord"]), 1))
+                    if (map.TryGet(coord, out Terrain terrain) && terrain == Terrain.City)
+                        tileOwners[coord] = c["id"].AsString;
 
             void CheckTile(string owner, HexCoord coord, Terrain expected)
             {
@@ -293,6 +320,8 @@ namespace Sam11.Core
             {
                 if (!factions.ContainsKey(city.FactionId)) errors.Add($"도시 {city.Id}: 모르는 세력 {city.FactionId}");
                 CheckTile(city.Id, city.Coord, Terrain.City);
+                city.Footprint = Hex.Spiral(city.Coord, 1).Where(c => map.TryGet(c, out Terrain terrain)
+                    && terrain == Terrain.City && tileOwners.TryGetValue(c, out string owner) && owner == city.Id).ToList();
                 foreach (HexCoord plot in city.Plots)
                 {
                     CheckTile(city.Id, plot, Terrain.Plot);
@@ -301,6 +330,12 @@ namespace Sam11.Core
                 }
             }
             foreach (Gate gate in scenario.Gates) CheckTile(gate.Id, gate.Coord, Terrain.Gate);
+
+            List<JsonValue> setups = json.Find("units")?.Items.ToList() ?? new List<JsonValue>();
+            var inField = new HashSet<string>();
+            foreach (JsonValue unit in setups)
+            foreach (string id in unit["deputyIds"].Items.Select(d => d.AsString).Prepend(unit["commanderId"].AsString))
+                if (!inField.Add(id)) errors.Add($"장수 {id}: 두 부대에 들어 있다");
 
             var roster = new List<Officer>();
             foreach (string id in json["officerIds"].Items.Select(i => i.AsString))
@@ -311,15 +346,75 @@ namespace Sam11.Core
                     continue;
                 }
                 roster.Add(officer);
+                if (inField.Contains(id)) continue;
                 if (!cities.TryGetValue(officer.CityId, out City home)) errors.Add($"장수 {id}: 모르는 도시 {officer.CityId}");
                 else if (officer.FactionId != null && officer.FactionId != home.FactionId)
                     errors.Add($"장수 {id}: 세력 {officer.FactionId}이(가) 도시 {home.Id}의 세력과 다르다");
             }
             scenario.Officers = roster;
+            scenario.Units = ReadUnits(setups, map, roster, factions, errors);
             foreach (Faction faction in scenario.Factions)
                 if (!roster.Any(o => o.Id == faction.LeaderId && o.FactionId == faction.Id))
                     errors.Add($"세력 {faction.Id}: 군주 {faction.LeaderId}이(가) 없다");
             return scenario;
+        }
+
+        private static List<UnitSetup> ReadUnits(
+            List<JsonValue> setups, HexMap map, List<Officer> roster, Dictionary<string, Faction> factions,
+            List<string> errors)
+        {
+            var units = new List<UnitSetup>();
+            var taken = new HashSet<HexCoord>();
+            foreach (JsonValue u in setups)
+            {
+                string id = u["id"].AsString;
+                Officer Find(string officerId)
+                {
+                    Officer officer = roster.FirstOrDefault(o => o.Id == officerId);
+                    if (officer == null) errors.Add($"부대 {id}: 모르는 장수 {officerId}");
+                    return officer;
+                }
+                var unit = new UnitSetup
+                {
+                    Id = id,
+                    FactionId = u["factionId"].AsString,
+                    Commander = Find(u["commanderId"].AsString),
+                    Deputies = u["deputyIds"].Items.Select(d => Find(d.AsString)).ToList(),
+                    Branch = ReadEnum<Branch>(u["branch"]),
+                    Troops = u["troops"].AsInt,
+                    Morale = u["morale"].AsInt,
+                    Food = u["food"].AsInt,
+                    Coord = ReadCoord(u["coord"]),
+                    Facing = u["facing"].AsInt,
+                };
+                if (!factions.ContainsKey(unit.FactionId)) errors.Add($"부대 {id}: 모르는 세력 {unit.FactionId}");
+                if (!map.TryGet(unit.Coord, out Terrain terrain)
+                    || Movement.TerrainCost(terrain, new MoveProfile(unit.Branch)) == Movement.Impassable
+                    || terrain == Terrain.City)
+                    errors.Add($"부대 {id}: 칸 {unit.Coord}에 설 수 없다");
+                if (!taken.Add(unit.Coord)) errors.Add($"부대 {id}: 칸 {unit.Coord}에 다른 부대가 있다");
+                if (unit.Facing < 0 || unit.Facing > 5) errors.Add($"부대 {id}: 방향 {unit.Facing}이(가) 0~5를 벗어났다");
+                units.Add(unit);
+            }
+            return units;
+        }
+
+        /// <summary>한 글자가 한 칸인 지도. 윗줄이 북쪽이다.</summary>
+        private static void ReadRows(JsonValue rows, HexMap map, List<string> errors)
+        {
+            const string Letters = ".f^~o=C#p";
+            int row = 0;
+            foreach (string line in rows.Items.Select(r => r.AsString))
+            {
+                for (int col = 0; col < line.Length; col++)
+                {
+                    int terrain = Letters.IndexOf(line[col]);
+                    if (terrain < 0) errors.Add($"지도 {row + 1}번째 줄: 모르는 글자 '{line[col]}'");
+                    else if (col < map.Width && row < map.Height) map.Set(Hex.FromOffset(col, row), (Terrain)terrain);
+                }
+                if (line.Length != map.Width) errors.Add($"지도 {row + 1}번째 줄: {line.Length}칸이다");
+                row++;
+            }
         }
 
         private static HexCoord ReadCoord(JsonValue json) => new HexCoord(json["q"].AsInt, json["r"].AsInt);

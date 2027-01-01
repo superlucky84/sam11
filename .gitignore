@@ -38,3 +38,6 @@ Media/
 /unity/*.slnx
 /core-tests/bin/
 /core-tests/obj/
+
+# Blender 모델 코드
+__pycache__/

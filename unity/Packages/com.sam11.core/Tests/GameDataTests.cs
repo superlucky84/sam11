@@ -25,6 +25,19 @@ namespace Sam11.Core.Tests
         }
 
         [Test]
+        public void 복양_전장을_읽는다()
+        {
+            Scenario battle = GameData.Load(TestFiles.ReadData, "battle-puyang.json").Scenario;
+            City castle = battle.Cities.Single();
+            Assert.AreEqual(7, castle.Footprint.Count);
+            Assert.AreEqual(castle.Coord, castle.Footprint[0]);
+            Assert.AreEqual(24 * 18, battle.Map.Coords.Count);
+            Assert.AreEqual(Terrain.Ford, battle.Map[Hex.FromOffset(17, 10)]);
+            Assert.AreEqual(11, battle.Units.Count);
+            Assert.IsTrue(battle.Units.All(u => u.Commander.FactionId == u.FactionId));
+        }
+
+        [Test]
         public void 모든_도시는_걸어서_오갈_수_있다()
         {
             Scenario scenario = GameData.Load(TestFiles.ReadData).Scenario;

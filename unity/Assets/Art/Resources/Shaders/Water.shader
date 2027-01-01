@@ -1,0 +1,57 @@
+Shader "Sam11/Water"
+{
+    SubShader
+    {
+        Tags { "RenderPipeline" = "UniversalPipeline" "RenderType" = "Transparent" "Queue" = "Transparent-10" }
+        Pass
+        {
+            Tags { "LightMode" = "UniversalForward" }
+            Blend SrcAlpha OneMinusSrcAlpha
+            ZWrite Off
+            HLSLPROGRAM
+            #pragma target 4.5
+            #pragma vertex Vertex
+            #pragma fragment Fragment
+            #pragma multi_compile _ _MAIN_LIGHT_SHADOWS_CASCADE
+            #pragma multi_compile_fragment _ _SHADOWS_SOFT _SHADOWS_SOFT_LOW _SHADOWS_SOFT_MEDIUM _SHADOWS_SOFT_HIGH
+            #include "Common.hlsl"
+
+            struct Varyings { float4 positionCS : SV_POSITION; float3 positionWS : TEXCOORD0; };
+
+            Varyings Vertex(float3 p : POSITION)
+            {
+                Varyings o;
+                o.positionWS = TransformObjectToWorld(p);
+                o.positionCS = TransformWorldToHClip(o.positionWS);
+                return o;
+            }
+
+            float4 Fragment(Varyings i) : SV_Target
+            {
+                float3 p = i.positionWS;
+                float depth = p.y - GroundHeight(p.xz);
+                float2 flow = float2(.012, -.05) * _Time.y;
+                float2 a = SAMPLE_TEXTURE2D(_Bumps, sampler_Bumps, p.xz * .050 + flow * .5).xy * 2 - 1;
+                float2 b = SAMPLE_TEXTURE2D(_Bumps, sampler_Bumps, p.xz * .13 + flow.yx * .35 + flow).xy * 2 - 1;
+                float2 w = SAMPLE_TEXTURE2D(_Bumps, sampler_Bumps, p.xz * float2(.011, .019) + flow * .2).xy * 2 - 1;
+                float3 n = normalize(float3(a.x + b.x * .8 + w.x * 1.6, 7.5, a.y + b.y * .8 + w.y * 1.6));
+                float3 v = normalize(_WorldSpaceCameraPos - p);
+                Light sun = GetMainLight(TransformWorldToShadowCoord(p));
+                float shadow = lerp(sun.shadowAttenuation, 1, GetMainLightShadowFade(p));
+                float fresnel = .05 + .95 * pow(1 - saturate(dot(n, v)), 4);
+                float murk = Noise(p.xz * .013 + flow * .1).r;
+                float3 body = lerp(float3(.120, .135, .075), lerp(float3(.016, .060, .052), float3(.040, .085, .060), murk), saturate(depth * .55));
+                body *= _AmbientUp * 1.3 + sun.color * shadow * .32;
+                float3 c = lerp(body, SkyColor(reflect(-v, n)), fresnel * .9);
+                float glint = pow(saturate(dot(n, normalize(sun.direction + v))), 260);
+                c += sun.color * glint * shadow * 2.2;
+                float ripple = Noise(p.xz * .075 + flow * 1.3).g;
+                float foam = smoothstep(.26, .02, depth + (ripple - .5) * .4) + smoothstep(.70, .95, ripple) * smoothstep(.9, .3, depth) * .7;
+                c = lerp(c, _AmbientUp * .55 + sun.color * shadow * .30, saturate(foam) * .42);
+                float alpha = saturate(depth * .85 + .22 + foam * .3) * saturate(depth * 7);
+                return float4(Haze(c, p), alpha);
+            }
+            ENDHLSL
+        }
+    }
+}

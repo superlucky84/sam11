@@ -1,0 +1,352 @@
+using System;
+using System.Collections.Generic;
+using System.Threading.Tasks;
+using Sam11.Core;
+using Unity.Mathematics;
+using UnityEngine;
+using UnityEngine.Rendering;
+using Terrain = Sam11.Core.Terrain;
+
+namespace Sam11.View
+{
+    /// <summary>헥스 지도에서 산, 강, 길이 이어진 땅을 만든다 (DC-23).</summary>
+    public sealed class Ground
+    {
+        public const float WaterLevel = -1.0f;
+        private const float Cell = .75f;
+        private const int Chunk = 64;
+        private const float Margin = 130f;
+
+        private readonly HexMap _map;
+        private readonly int _nx, _nz;
+        private readonly Vector2 _origin;
+        private readonly float[] _height;
+        private readonly Color[] _mask;      // 길, 모래, 산, 숲
+        private readonly Vector2[] _extra;   // 성 안 흙
+        private readonly Terrain[] _tiles;
+        private readonly List<(float2 A, float2 B)> _roads = new List<(float2, float2)>();
+        private readonly List<float2> _castles = new List<float2>();
+
+        public Rect Area { get; }
+
+        public Ground(Scenario scenario)
+        {
+            _map = scenario.Map;
+            Vector3 first = Field.Center(Hex.FromOffset(0, 0));
+            Vector3 last = Field.Center(Hex.FromOffset(_map.Width - 1, _map.Height - 1));
+            _nx = Mathf.CeilToInt((last.x - first.x + 2 * Margin) / Cell / Chunk) * Chunk + 1;
+            _nz = Mathf.CeilToInt((first.z - last.z + 2 * Margin) / Cell / Chunk) * Chunk + 1;
+            _origin = new Vector2(first.x - Margin, last.z - Margin);
+            Area = new Rect(_origin, new Vector2((_nx - 1) * Cell, (_nz - 1) * Cell));
+
+            _tiles = new Terrain[_map.Width * _map.Height];
+            foreach (HexCoord c in _map.Coords)
+            {
+                (int col, int row) = Hex.ToOffset(c);
+                _tiles[row * _map.Width + col] = _map[c];
+            }
+            foreach (City city in scenario.Cities) _castles.Add(Flat(city.Coord));
+            LinkRoads(scenario);
+
+            _height = new float[_nx * _nz];
+            _mask = new Color[_height.Length];
+            _extra = new Vector2[_height.Length];
+            Parallel.For(0, _nz, z =>
+            {
+                for (int x = 0; x < _nx; x++) Shape(x, z);
+            });
+        }
+
+        public float Height(float x, float z)
+        {
+            float u = Mathf.Clamp((x - _origin.x) / Cell, 0, _nx - 1.001f), v = Mathf.Clamp((z - _origin.y) / Cell, 0, _nz - 1.001f);
+            int i = (int)u, j = (int)v;
+            float a = u - i, b = v - j;
+            int k = j * _nx + i;
+            return Mathf.Lerp(Mathf.Lerp(_height[k], _height[k + 1], a), Mathf.Lerp(_height[k + _nx], _height[k + _nx + 1], a), b);
+        }
+
+        public Color Mask(float x, float z)
+        {
+            int i = Mathf.Clamp(Mathf.RoundToInt((x - _origin.x) / Cell), 0, _nx - 1);
+            int j = Mathf.Clamp(Mathf.RoundToInt((z - _origin.y) / Cell), 0, _nz - 1);
+            return _mask[j * _nx + i];
+        }
+
+        public Vector3 On(float x, float z) => new Vector3(x, Height(x, z), z);
+
+        /// <summary>화면에서 쏜 선이 땅에 닿는 곳</summary>
+        public bool Raycast(Ray ray, out Vector3 hit)
+        {
+            hit = default;
+            float t = 0, step = 1.5f;
+            for (int i = 0; i < 700; i++, t += step)
+            {
+                Vector3 p = ray.GetPoint(t);
+                if (p.y > Mathf.Max(Height(p.x, p.z), WaterLevel)) continue;
+                float lo = Mathf.Max(0, t - step), hi = t;
+                for (int k = 0; k < 10; k++)
+                {
+                    float mid = (lo + hi) / 2;
+                    p = ray.GetPoint(mid);
+                    if (p.y > Mathf.Max(Height(p.x, p.z), WaterLevel)) lo = mid;
+                    else hi = mid;
+                }
+                hit = ray.GetPoint(hi);
+                return Area.Contains(new Vector2(hit.x, hit.z));
+            }
+            return false;
+        }
+
+        public void Build(Transform parent, Material ground, Material water)
+        {
+            for (int cz = 0; cz < (_nz - 1) / Chunk; cz++)
+            for (int cx = 0; cx < (_nx - 1) / Chunk; cx++)
+            {
+                var root = new GameObject($"땅 {cx},{cz}");
+                root.transform.SetParent(parent, false);
+                var lods = new LOD[3];
+                float[] limits = { .42f, .17f, 0f };
+                for (int i = 0; i < 3; i++)
+                {
+                    var part = new GameObject($"LOD{i}");
+                    part.transform.SetParent(root.transform, false);
+                    part.AddComponent<MeshFilter>().sharedMesh = ChunkMesh(cx * Chunk, cz * Chunk, 1 << i);
+                    var renderer = part.AddComponent<MeshRenderer>();
+                    renderer.sharedMaterial = ground;
+                    renderer.shadowCastingMode = ShadowCastingMode.TwoSided;
+                    lods[i] = new LOD(limits[i], new Renderer[] { renderer });
+                }
+                LODGroup group = root.AddComponent<LODGroup>();
+                group.SetLODs(lods);
+                group.RecalculateBounds();
+            }
+
+            var texture = new Texture2D(_nx, _nz, TextureFormat.RFloat, false, true)
+                { wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Bilinear };
+            texture.SetPixelData(_height, 0);
+            texture.Apply(false, true);
+            Shader.SetGlobalTexture("_Heights", texture);
+            Shader.SetGlobalVector("_HeightRect", new Vector4(
+                _origin.x - Cell / 2, _origin.y - Cell / 2, 1 / (_nx * Cell), 1 / (_nz * Cell)));
+
+            var plane = new Mesh
+            {
+                vertices = new[]
+                {
+                    new Vector3(Area.xMin, WaterLevel, Area.yMin), new Vector3(Area.xMin, WaterLevel, Area.yMax),
+                    new Vector3(Area.xMax, WaterLevel, Area.yMax), new Vector3(Area.xMax, WaterLevel, Area.yMin),
+                },
+                triangles = new[] { 0, 1, 2, 0, 2, 3 },
+            };
+            var surface = new GameObject("물");
+            surface.transform.SetParent(parent, false);
+            surface.AddComponent<MeshFilter>().sharedMesh = plane;
+            var waterRenderer = surface.AddComponent<MeshRenderer>();
+            waterRenderer.sharedMaterial = water;
+            waterRenderer.shadowCastingMode = ShadowCastingMode.Off;
+        }
+
+        private Mesh ChunkMesh(int x0, int z0, int stride)
+        {
+            int n = Chunk / stride + 1, total = n * n + 4 * n;
+            var vertices = new Vector3[total];
+            var normals = new Vector3[total];
+            var colors = new Color[total];
+            var uv = new Vector2[total];
+            var triangles = new List<int>((n - 1) * (n - 1) * 6 + 4 * (n - 1) * 6);
+
+            void Put(int at, int i, int j, float drop)
+            {
+                int x = x0 + i * stride, z = z0 + j * stride, k = z * _nx + x;
+                vertices[at] = new Vector3(_origin.x + x * Cell, _height[k] - drop, _origin.y + z * Cell);
+                normals[at] = Normal(x, z);
+                colors[at] = _mask[k];
+                uv[at] = _extra[k];
+            }
+
+            void Quad(int a, int b, int c, int d)
+            {
+                triangles.Add(a); triangles.Add(b); triangles.Add(c);
+                triangles.Add(a); triangles.Add(c); triangles.Add(d);
+            }
+
+            for (int j = 0; j < n; j++)
+            for (int i = 0; i < n; i++)
+            {
+                Put(j * n + i, i, j, 0);
+                if (i < n - 1 && j < n - 1) Quad(j * n + i, (j + 1) * n + i, (j + 1) * n + i + 1, j * n + i + 1);
+            }
+            // 이웃과 자세한 정도가 다를 때 틈이 보이지 않게 가장자리를 아래로 내린다.
+            for (int side = 0; side < 4; side++)
+            for (int t = 0; t < n; t++)
+            {
+                int i = side == 0 ? t : side == 1 ? n - 1 : side == 2 ? n - 1 - t : 0;
+                int j = side == 0 ? 0 : side == 1 ? t : side == 2 ? n - 1 : n - 1 - t;
+                int at = n * n + side * n + t;
+                Put(at, i, j, 1.2f * stride);
+                if (t == 0) continue;
+                int previous = side == 0 ? i - 1 : side == 1 ? (j - 1) * n + i : side == 2 ? j * n + i + 1 : (j + 1) * n + i;
+                Quad(at - 1, previous, j * n + i, at);
+            }
+            var mesh = new Mesh { vertices = vertices, normals = normals, colors = colors, uv = uv };
+            mesh.SetTriangles(triangles, 0);
+            mesh.RecalculateBounds();
+            mesh.UploadMeshData(true);
+            return mesh;
+        }
+
+        private Vector3 Normal(int x, int z)
+        {
+            float H(int i, int j) => _height[Mathf.Clamp(j, 0, _nz - 1) * _nx + Mathf.Clamp(i, 0, _nx - 1)];
+            return new Vector3(H(x - 1, z) - H(x + 1, z), 2 * Cell, H(x, z - 1) - H(x, z + 1)).normalized;
+        }
+
+        private static float2 Flat(HexCoord c)
+        {
+            Vector3 p = Field.Center(c);
+            return new float2(p.x, p.z);
+        }
+
+        /// <summary>길을 선으로 잇는다. 세 칸이 서로 붙은 곳은 한 변을 빼서 삼각형이 생기지 않게 한다.</summary>
+        private void LinkRoads(Scenario scenario)
+        {
+            bool IsRoad(HexCoord c) => _map.TryGet(c, out Terrain t) && (t == Terrain.Road || t == Terrain.Ford);
+            var footprint = new Dictionary<HexCoord, HexCoord>();
+            foreach (City city in scenario.Cities)
+            foreach (HexCoord c in city.Footprint) footprint[c] = city.Coord;
+            foreach (HexCoord c in _map.Coords)
+            {
+                if (!IsRoad(c)) continue;
+                for (int d = 0; d < 6; d++)
+                {
+                    HexCoord next = Hex.Neighbor(c, d);
+                    if (d < 3 && IsRoad(next))
+                    {
+                        if (d == 1 && (IsRoad(Hex.Neighbor(c, 0)) || IsRoad(Hex.Neighbor(c, 2)))) continue;
+                        _roads.Add((Flat(c), Flat(next)));
+                    }
+                    else if (_map[c] == Terrain.Road && footprint.TryGetValue(next, out HexCoord castle)) _roads.Add((Flat(c), Flat(castle)));
+                    // 지도 끝에서 끊기지 않게 밖으로 잇는다.
+                    else if (!_map.Contains(next) && (d == 0 || d == 3) && _map[c] == Terrain.Road)
+                        _roads.Add((Flat(c), Flat(c) + (Flat(next) - Flat(c)) * 12));
+                }
+            }
+        }
+
+        private static float Fbm(float2 p, int octaves)
+        {
+            float sum = 0, size = 1, total = 0;
+            for (int i = 0; i < octaves; i++)
+            {
+                sum += size * noise.cnoise(p + i * new float2(17.3f, -9.1f));
+                total += size;
+                size *= .5f;
+                p *= 2.03f;
+            }
+            return sum / total;
+        }
+
+        private static float Ridge(float2 p, int octaves)
+        {
+            float sum = 0, size = 1, total = 0, weight = 1;
+            for (int i = 0; i < octaves; i++)
+            {
+                float n = math.saturate(1 - math.abs(noise.cnoise(p + i * new float2(13.7f, 5.9f)) * 1.25f));
+                n *= n;
+                sum += size * n * weight;
+                weight = math.saturate(n * 1.6f);
+                total += size;
+                size *= .5f;
+                p *= 2.07f;
+            }
+            return sum / total;
+        }
+
+        private static float Smooth(float a, float b, float x)
+        {
+            float t = math.saturate((x - a) / (b - a));
+            return t * t * (3 - 2 * t);
+        }
+
+        private Terrain TileAt(int col, int row) =>
+            _tiles[math.clamp(row, 0, _map.Height - 1) * _map.Width + math.clamp(col, 0, _map.Width - 1)];
+
+        private void Shape(int ix, int iz)
+        {
+            var p = new float2(_origin.x + ix * Cell, _origin.y + iz * Cell);
+            float2 warp = p + 5.5f * new float2(Fbm(p * .035f, 3), Fbm(p * .035f + 31, 3));
+
+            // 가까운 칸일수록 크게 쳐서 지형의 비율을 구한다.
+            (int col0, int row0) = Hex.ToOffset(Field.At(warp.x, warp.y));
+            float open = 1e9f;      // 산이 아닌 칸의 가운데까지 거리
+            float near = 0, wide = 0, mountain = 0, massif = 0, river = 0, ford = 0, forest = 0;
+            for (int row = row0 - 2; row <= row0 + 2; row++)
+            for (int col = col0 - 2; col <= col0 + 2; col++)
+            {
+                float d2 = math.lengthsq(Flat(Hex.FromOffset(col, row)) - warp);
+                float w = math.exp(-d2 / 46f), b = math.exp(-d2 / 420f);
+                Terrain t = TileAt(col, row);
+                if (t != Terrain.Mountain && col >= 0 && row >= 0 && col < _map.Width && row < _map.Height)
+                    open = math.min(open, math.distance(Flat(Hex.FromOffset(col, row)), p));
+                near += w;
+                wide += b;
+                if (t == Terrain.Mountain)
+                {
+                    mountain += w;
+                    massif += b;
+                }
+                else if (t == Terrain.River) river += w;
+                else if (t == Terrain.Ford)
+                {
+                    river += w;
+                    ford += w;
+                }
+                else if (t == Terrain.Forest) forest += w;
+            }
+            mountain /= near;
+            massif /= wide;
+            river /= near;
+            ford /= near;
+            forest /= near;
+
+            float north = Smooth(0, 90, p.y - Field.HexSize);      // 지도 북쪽 밖은 더 높은 산으로 막는다.
+            float height = .55f * Fbm(p * .030f, 4) + .10f * Fbm(p * .17f, 3) + .15f;
+            float rough = Ridge(warp * .0135f + 1.7f, 6);
+            // 부대가 설 수 있는 칸은 산에 둘러싸여 있어도 평평하게 둔다.
+            float rise = Smooth(.30f, .95f, mountain) * Smooth(5f, 11.5f, open);
+            float deep = Smooth(.35f, 1f, massif);
+            height += rise * (2.2f + 8f * rough) + deep * deep * rise * (8f + (38f + 30f * north) * math.pow(rough, 1.25f));
+            height += rise * 1.1f * Fbm(p * .12f, 4);
+
+            float castle = 1e9f;
+            foreach (float2 c in _castles)
+            {
+                float2 d = math.abs(p - c);
+                castle = math.min(castle, math.max(d.x, d.y));
+            }
+            float yard = Smooth(25f, 18.5f, castle);
+            height = math.lerp(height, .35f, Smooth(33f, 20f, castle));
+
+            float bank = Smooth(.24f, .86f, river + .12f * Fbm(p * .08f, 3));
+            float bed = math.lerp(-4.4f, -1.45f, Smooth(.35f, .75f, ford / math.max(river, .01f)));
+            height = math.lerp(height, math.min(height, .25f), Smooth(.02f, .30f, river));
+            height = math.lerp(height, bed + .25f * Fbm(p * .2f, 2), bank);
+
+            float road = 1e9f;
+            foreach ((float2 a, float2 b) in _roads)
+            {
+                float2 ab = b - a;
+                float t = math.saturate(math.dot(p - a, ab) / math.dot(ab, ab));
+                road = math.min(road, math.distance(p, a + t * ab));
+            }
+            road = Smooth(4.2f, .8f, road + 1.4f * Fbm(p * .07f, 3));
+            height -= .10f * road * (1 - bank);
+
+            int k = iz * _nx + ix;
+            _height[k] = height;
+            _mask[k] = new Color(road, Smooth(.12f, .52f, river), rise, Smooth(.30f, .75f, forest));
+            _extra[k] = new Vector2(yard, 0);
+        }
+    }
+}

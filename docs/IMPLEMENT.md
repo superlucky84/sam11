@@ -613,24 +613,207 @@ Files:
 - `unity/Packages/manifest.json` (added)
 - `unity/Packages/packages-lock.json` (added)
 
-## Phase 20 — Unity 첫 전투판: 규칙과 화면을 함께 (예정)
+## Phase 20 — Unity 첫 전투판: 규칙과 화면을 함께 (진행 중)
 
-Refs: RQ-20, RQ-21, RQ-22, RQ-24, RQ-25, RQ-27, RQ-29, RQ-30, DC-21, DC-22, DC-23, DC-24, DC-25, DC-27, DC-28, DC-30, DC-32, DC-33, M-21, M-22, M-24, M-25, M-27, M-29, M-30
+Refs: RQ-20, RQ-21, RQ-22, RQ-24, RQ-25, RQ-27, RQ-29, RQ-30, DC-21, DC-22, DC-23, DC-24, DC-25, DC-27, DC-28, DC-30, DC-32, DC-33, DC-34, M-21, M-22, M-24, M-25, M-27, M-29, M-30
 
 진입 조건은 Phase 19 완료다. 엔진을 다 만든 뒤 화면을 붙이지 않고, 작은 전투 하나를 규칙과 화면까지 함께 만들어 일찍 해 본다.
 
-- [ ] 성 하나, 산과 강이 있는 지형, 작은 병사 대열이 맞붙는 장면과 팬·줌·회전 카메라, 헥스 선택을 만든다. 병사 수를 늘려 가며 M4에서 초당 프레임 수를 잰다.
+- [x] Phase 20-1: 성 하나, 산과 강이 있는 지형, 작은 병사 대열이 맞붙는 장면과 팬·줌·회전 카메라, 헥스 선택을 만든다. 병사 수를 늘려 가며 M4에서 초당 프레임 수를 잰다. 조조군이 여포의 복양성을 치는 작은 전장을 쓴다.
 - [ ] 턴 조작, 이동, 전투, 기질에 따른 자동 진행, 대응 태세를 엔진에 옮기고 화면에서 조작한다.
 - [ ] 실제 상태와 세력이 아는 정보를 나누고, AI와 미리보기가 실제 상태를 읽지 못하게 막는다.
 - [ ] 병과 기본 전법, 장수와 지형이 만드는 전법, 계략, 불, 공성을 데이터 파일 기반으로 구현한다.
 - [ ] 병과 숙련과 진화(규칙서 15장)를 기병과 노병에서 시험한다. 노병의 단계별 효과는 만들기 전에 규칙서에 먼저 적는다.
 - [ ] 둑, 언 강, 진창, 불탄 숲을 칸의 상태로 구현한다.
 - [ ] 같은 시드와 명령의 결과가 같은지, 저장과 복원이 같은지 시험한다.
-- [ ] 장수 초상화 48장을 Unity로 옮기고, 사용자가 전투를 해 본 뒤 웹판 코드와 웹판용 도구 설정을 저장소에서 지운다.
+- [x] 장수 초상화 48장을 Unity로 옮긴다.
+- [ ] 사용자가 전투를 해 본 뒤 웹판 코드와 웹판용 도구 설정을 저장소에서 지운다.
 
 규칙서 1~3장의 "대조 필요" 항목은 그 규칙을 구현하기 전에 대조한다.
 
 종료 조건은 사용자가 M4 Mac에서 전투를 해 보고 화질과 병사 크기, 기질과 대응 태세, 병과 진화를 그대로 갈지 정하는 것이다. 속임수 중 장수를 보내야 하는 것은 Phase 21에서 마친다.
+
+### Phase 20-1 결과 (2027-01-01)
+
+복양성 앞 들판에서 부대 11개, 병사 800명이 맞붙는 장면을 만들었다. 모델, 무늬, 셰이더, 병사 동작은 모두 직접 만들었다. 아직 명령은 내릴 수 없고, 부대를 고르면 이동 범위와 칠 수 있는 적이 보인다.
+
+M4 Mac에서 앱으로 빌드해 2940×1790 화면, 수직 동기화를 끈 상태로 잰 초당 프레임 수(평균)다.
+
+| 병사 수 | 전장 전체 | 기본 시점 | 부대 바로 옆 |
+|---|---|---|---|
+| 800명 (지금 크기) | 81 | 82 | 61 |
+| 2,394명 | 72 | 72 | 55 |
+| 4,787명 | 66 | 64 | 48 |
+
+- 병사를 6배로 늘려도 20% 남짓만 느려진다. 부담은 병사보다 화면 해상도와 풀, 나무에서 온다. 더 빨라야 하면 렌더 배율부터 낮춘다.
+- 가까운 시점의 가장 느린 1%는 51 FPS라서 60 아래로 떨어지는 순간이 있다.
+- 고르기, 끌기, 휠, 오른쪽 끌기, W와 Q 키는 가짜 입력을 넣어 작동을 확인했다. 실제 마우스와 트랙패드의 느낌은 사용자가 확인한다.
+- 모델이 180도 돌아간 채 들어와 기병이 적에게 등을 보이던 오류를 고쳤다. 같은 일이 생기면 `ModelTests`가 잡는다. 고치기 전 모델에서는 이 시험 21개가 모두 실패했다.
+- 명령줄 시험 14개, Unity 시험 35개가 통과했다.
+
+앱 빌드와 화면 찍기는 다음처럼 한다. 시점은 `x,z,회전,거리`이고 여러 개면 `;`로 나눈다.
+
+```sh
+/Applications/Unity/Hub/Editor/6000.3.31f1/Unity.app/Contents/MacOS/Unity -batchmode -quit \
+  -projectPath "$PWD/unity" -buildTarget StandaloneOSX -executeMethod Sam11.Editor.Build.Mac -logFile -
+unity/Build/sam11.app/Contents/MacOS/sam11 -size 1920x1080 -shot /tmp/shot.png -view "160,-104,-14,122" -select lu_bu
+```
+
+Files:
+- `.gitignore` (modified)
+- `README.md` (modified)
+- `handsoff.md` (modified)
+- `docs/RULES.md` (modified)
+- `docs/DESIGN.md` (modified)
+- `docs/IMPLEMENT.md` (modified)
+- `docs/MANUAL_TEST_CHECKLIST.md` (modified)
+- `unity/Assets/Settings/DefaultVolumeProfile.asset` (modified)
+- `unity/Assets/Settings/PC_RPAsset.asset` (modified)
+- `unity/Assets/Settings/UniversalRenderPipelineGlobalSettings.asset` (modified)
+- `unity/Packages/com.sam11.core/Runtime/GameData.cs` (modified)
+- `unity/Packages/com.sam11.core/Tests/GameDataTests.cs` (modified)
+- `unity/ProjectSettings/EditorBuildSettings.asset` (modified)
+- `unity/ProjectSettings/ProjectSettings.asset` (modified)
+- `unity/Assets/Scenes/SampleScene.unity` (deleted)
+- `art/build.py` (added)
+- `art/build.sh` (added)
+- `art/castle.py` (added)
+- `art/mesh.py` (added)
+- `art/nature.py` (added)
+- `art/soldier.py` (added)
+- `art/textures.py` (added)
+- `unity/Assets/Art/Resources/Banners/lu.png` (added)
+- `unity/Assets/Art/Resources/Banners/shu.png` (added)
+- `unity/Assets/Art/Resources/Banners/wei.png` (added)
+- `unity/Assets/Art/Resources/Banners/yuan.png` (added)
+- `unity/Assets/Art/Resources/Models/banner.fbx` (added)
+- `unity/Assets/Art/Resources/Models/bow_0.fbx` (added)
+- `unity/Assets/Art/Resources/Models/bow_1.fbx` (added)
+- `unity/Assets/Art/Resources/Models/bow_2.fbx` (added)
+- `unity/Assets/Art/Resources/Models/broad0_0.fbx` (added)
+- `unity/Assets/Art/Resources/Models/broad0_1.fbx` (added)
+- `unity/Assets/Art/Resources/Models/broad0_2.fbx` (added)
+- `unity/Assets/Art/Resources/Models/broad1_0.fbx` (added)
+- `unity/Assets/Art/Resources/Models/broad1_1.fbx` (added)
+- `unity/Assets/Art/Resources/Models/broad1_2.fbx` (added)
+- `unity/Assets/Art/Resources/Models/broad2_0.fbx` (added)
+- `unity/Assets/Art/Resources/Models/broad2_1.fbx` (added)
+- `unity/Assets/Art/Resources/Models/broad2_2.fbx` (added)
+- `unity/Assets/Art/Resources/Models/castle.fbx` (added)
+- `unity/Assets/Art/Resources/Models/cavalry_0.fbx` (added)
+- `unity/Assets/Art/Resources/Models/cavalry_1.fbx` (added)
+- `unity/Assets/Art/Resources/Models/cavalry_2.fbx` (added)
+- `unity/Assets/Art/Resources/Models/grass0.fbx` (added)
+- `unity/Assets/Art/Resources/Models/grass1.fbx` (added)
+- `unity/Assets/Art/Resources/Models/grass2.fbx` (added)
+- `unity/Assets/Art/Resources/Models/halberd_0.fbx` (added)
+- `unity/Assets/Art/Resources/Models/halberd_1.fbx` (added)
+- `unity/Assets/Art/Resources/Models/halberd_2.fbx` (added)
+- `unity/Assets/Art/Resources/Models/palisade.fbx` (added)
+- `unity/Assets/Art/Resources/Models/pine0_0.fbx` (added)
+- `unity/Assets/Art/Resources/Models/pine0_1.fbx` (added)
+- `unity/Assets/Art/Resources/Models/pine0_2.fbx` (added)
+- `unity/Assets/Art/Resources/Models/pine1_0.fbx` (added)
+- `unity/Assets/Art/Resources/Models/pine1_1.fbx` (added)
+- `unity/Assets/Art/Resources/Models/pine1_2.fbx` (added)
+- `unity/Assets/Art/Resources/Models/pine2_0.fbx` (added)
+- `unity/Assets/Art/Resources/Models/pine2_1.fbx` (added)
+- `unity/Assets/Art/Resources/Models/pine2_2.fbx` (added)
+- `unity/Assets/Art/Resources/Models/rock0.fbx` (added)
+- `unity/Assets/Art/Resources/Models/rock1.fbx` (added)
+- `unity/Assets/Art/Resources/Models/rock2.fbx` (added)
+- `unity/Assets/Art/Resources/Models/spear_0.fbx` (added)
+- `unity/Assets/Art/Resources/Models/spear_1.fbx` (added)
+- `unity/Assets/Art/Resources/Models/spear_2.fbx` (added)
+- `unity/Assets/Art/Resources/Models/sword_0.fbx` (added)
+- `unity/Assets/Art/Resources/Models/sword_1.fbx` (added)
+- `unity/Assets/Art/Resources/Models/sword_2.fbx` (added)
+- `unity/Assets/Art/Resources/Models/tent.fbx` (added)
+- `unity/Assets/Art/Resources/Portraits/cao_cao.jpg` (added)
+- `unity/Assets/Art/Resources/Portraits/cao_hong.jpg` (added)
+- `unity/Assets/Art/Resources/Portraits/cao_ren.jpg` (added)
+- `unity/Assets/Art/Resources/Portraits/cao_xing.jpg` (added)
+- `unity/Assets/Art/Resources/Portraits/chen_deng.jpg` (added)
+- `unity/Assets/Art/Resources/Portraits/chen_gong.jpg` (added)
+- `unity/Assets/Art/Resources/Portraits/chen_gui.jpg` (added)
+- `unity/Assets/Art/Resources/Portraits/chen_ji.jpg` (added)
+- `unity/Assets/Art/Resources/Portraits/chen_lan.jpg` (added)
+- `unity/Assets/Art/Resources/Portraits/cheng_yu.jpg` (added)
+- `unity/Assets/Art/Resources/Portraits/dian_wei.jpg` (added)
+- `unity/Assets/Art/Resources/Portraits/gao_shun.jpg` (added)
+- `unity/Assets/Art/Resources/Portraits/guan_ping.jpg` (added)
+- `unity/Assets/Art/Resources/Portraits/guan_yu.jpg` (added)
+- `unity/Assets/Art/Resources/Portraits/guo_jia.jpg` (added)
+- `unity/Assets/Art/Resources/Portraits/han_yun.jpg` (added)
+- `unity/Assets/Art/Resources/Portraits/hao_meng.jpg` (added)
+- `unity/Assets/Art/Resources/Portraits/hou_cheng.jpg` (added)
+- `unity/Assets/Art/Resources/Portraits/ji_ling.jpg` (added)
+- `unity/Assets/Art/Resources/Portraits/jian_yong.jpg` (added)
+- `unity/Assets/Art/Resources/Portraits/lei_bo.jpg` (added)
+- `unity/Assets/Art/Resources/Portraits/li_dian.jpg` (added)
+- `unity/Assets/Art/Resources/Portraits/li_feng.jpg` (added)
+- `unity/Assets/Art/Resources/Portraits/liu_bei.jpg` (added)
+- `unity/Assets/Art/Resources/Portraits/liu_pi.jpg` (added)
+- `unity/Assets/Art/Resources/Portraits/liu_xun.jpg` (added)
+- `unity/Assets/Art/Resources/Portraits/lu_bu.jpg` (added)
+- `unity/Assets/Art/Resources/Portraits/mi_zhu.jpg` (added)
+- `unity/Assets/Art/Resources/Portraits/qiao_rui.jpg` (added)
+- `unity/Assets/Art/Resources/Portraits/song_xian.jpg` (added)
+- `unity/Assets/Art/Resources/Portraits/sun_qian.jpg` (added)
+- `unity/Assets/Art/Resources/Portraits/wei_xu.jpg` (added)
+- `unity/Assets/Art/Resources/Portraits/xiahou_dun.jpg` (added)
+- `unity/Assets/Art/Resources/Portraits/xiahou_yuan.jpg` (added)
+- `unity/Assets/Art/Resources/Portraits/xu_chu.jpg` (added)
+- `unity/Assets/Art/Resources/Portraits/xun_you.jpg` (added)
+- `unity/Assets/Art/Resources/Portraits/xun_yu.jpg` (added)
+- `unity/Assets/Art/Resources/Portraits/yan_xiang.jpg` (added)
+- `unity/Assets/Art/Resources/Portraits/yang_hong.jpg` (added)
+- `unity/Assets/Art/Resources/Portraits/yu_jin.jpg` (added)
+- `unity/Assets/Art/Resources/Portraits/yuan_shu.jpg` (added)
+- `unity/Assets/Art/Resources/Portraits/yue_jin.jpg` (added)
+- `unity/Assets/Art/Resources/Portraits/zang_ba.jpg` (added)
+- `unity/Assets/Art/Resources/Portraits/zhang_fei.jpg` (added)
+- `unity/Assets/Art/Resources/Portraits/zhang_liao.jpg` (added)
+- `unity/Assets/Art/Resources/Portraits/zhang_xun.jpg` (added)
+- `unity/Assets/Art/Resources/Portraits/zhao_yun.jpg` (added)
+- `unity/Assets/Art/Resources/Portraits/zhou_cang.jpg` (added)
+- `unity/Assets/Art/Resources/Shaders/Banner.shader` (added)
+- `unity/Assets/Art/Resources/Shaders/Building.shader` (added)
+- `unity/Assets/Art/Resources/Shaders/Common.hlsl` (added)
+- `unity/Assets/Art/Resources/Shaders/Foliage.shader` (added)
+- `unity/Assets/Art/Resources/Shaders/Grass.shader` (added)
+- `unity/Assets/Art/Resources/Shaders/Ground.shader` (added)
+- `unity/Assets/Art/Resources/Shaders/Passes.hlsl` (added)
+- `unity/Assets/Art/Resources/Shaders/Sky.shader` (added)
+- `unity/Assets/Art/Resources/Shaders/Soldier.shader` (added)
+- `unity/Assets/Art/Resources/Shaders/Water.shader` (added)
+- `unity/Assets/Art/Resources/Textures/bumps.png` (added)
+- `unity/Assets/Art/Resources/Textures/leaves.png` (added)
+- `unity/Assets/Art/Resources/Textures/noise.png` (added)
+- `unity/Assets/Art/Resources/rig.json` (added)
+- `unity/Assets/Scenes/Battlefield.unity` (added)
+- `unity/Assets/Scripts/Editor/Build.cs` (added)
+- `unity/Assets/Scripts/Editor/ModelImport.cs` (added)
+- `unity/Assets/Scripts/Editor/Sam11.Editor.asmdef` (added)
+- `unity/Assets/Scripts/Tests/ModelTests.cs` (added)
+- `unity/Assets/Scripts/Tests/Sam11.View.Tests.asmdef` (added)
+- `unity/Assets/Scripts/View/Art.cs` (added)
+- `unity/Assets/Scripts/View/Battlefield.cs` (added)
+- `unity/Assets/Scripts/View/CameraRig.cs` (added)
+- `unity/Assets/Scripts/View/DevCapture.cs` (added)
+- `unity/Assets/Scripts/View/Field.cs` (added)
+- `unity/Assets/Scripts/View/Ground.cs` (added)
+- `unity/Assets/Scripts/View/HexPaint.cs` (added)
+- `unity/Assets/Scripts/View/Hud.cs` (added)
+- `unity/Assets/Scripts/View/Mood.cs` (added)
+- `unity/Assets/Scripts/View/Sam11.View.asmdef` (added)
+- `unity/Assets/Scripts/View/Scatter.cs` (added)
+- `unity/Assets/Scripts/View/SoldierMotion.cs` (added)
+- `unity/Assets/Scripts/View/Troops.cs` (added)
+- `unity/Assets/Settings/Panel.asset` (added)
+- `unity/Assets/Settings/Theme.tss` (added)
+- `unity/Assets/StreamingAssets/Data/battle-puyang.json` (added)
+- `unity/ProjectSettings/SceneTemplateSettings.json` (added)
 
 ## Phase 21 — C# 규칙 엔진 2: 거점·내정·인물·작전·외교·AI (예정)
 

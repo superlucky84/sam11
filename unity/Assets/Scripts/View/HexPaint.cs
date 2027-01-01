@@ -1,0 +1,56 @@
+using Sam11.Core;
+using UnityEngine;
+using Terrain = Sam11.Core.Terrain;
+
+namespace Sam11.View
+{
+    public enum Mark : byte { None, Move, Select, Target, Hover }
+
+    /// <summary>칸마다 표시할 것을 땅 셰이더에 넘긴다.</summary>
+    public sealed class HexPaint
+    {
+        private readonly Texture2D _texture;
+        private readonly Color32[] _pixels;
+        private readonly int _width, _height;
+        private bool _dirty = true;
+
+        public HexPaint(HexMap map, Material ground)
+        {
+            _width = map.Width;
+            _height = map.Height;
+            _pixels = new Color32[_width * _height];
+            foreach (HexCoord c in map.Coords)
+            {
+                (int col, int row) = Hex.ToOffset(c);
+                bool lines = map[c] != Terrain.Mountain && map[c] != Terrain.City;
+                _pixels[row * _width + col] = new Color32(0, 0, (byte)(lines ? 255 : 0), 0);
+            }
+            _texture = new Texture2D(_width, _height, TextureFormat.RGBA32, false, true) { filterMode = FilterMode.Point };
+            ground.SetTexture("_HexPaint", _texture);
+            ground.SetVector("_HexSize", new Vector4(Field.HexSize, _width, _height, Ground.WaterLevel));
+            Apply();
+        }
+
+        public void Clear()
+        {
+            for (int i = 0; i < _pixels.Length; i++) _pixels[i].r = 0;
+            _dirty = true;
+        }
+
+        public void Set(HexCoord c, Mark mark)
+        {
+            (int col, int row) = Hex.ToOffset(c);
+            if (col < 0 || row < 0 || col >= _width || row >= _height) return;
+            _pixels[row * _width + col].r = (byte)mark;
+            _dirty = true;
+        }
+
+        public void Apply()
+        {
+            if (!_dirty) return;
+            _texture.SetPixels32(_pixels);
+            _texture.Apply(false);
+            _dirty = false;
+        }
+    }
+}

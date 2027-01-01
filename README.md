@@ -23,7 +23,7 @@ npm run dev
 ## 기술 스택
 
 - 웹판(동결): `TypeScript` + `Vite` + `React` + `Three.js` + `Vitest`. 규칙은 `src/core/`, 화면은 `src/ui/`에 나뉘어 있습니다.
-- Unity판: `unity/`를 Unity 6000.3.31f1로 엽니다. 규칙 엔진은 `unity/Packages/com.sam11.core`의 순수 C#이며 `core-tests/run.sh`로 시험합니다. 순서는 [구현 계획](docs/IMPLEMENT.md) Phase 19부터입니다.
+- Unity판: `unity/`를 Unity 6000.3.31f1로 엽니다. 규칙 엔진은 `unity/Packages/com.sam11.core`의 순수 C#이며 `core-tests/run.sh`로 시험합니다. 전장 장면은 메뉴 `sam11 > Mac 앱 빌드`로 만들어 `unity/Build/sam11.app`으로 실행합니다. 모델은 `art/`의 Blender 코드로 만듭니다. 순서는 [구현 계획](docs/IMPLEMENT.md) Phase 19부터입니다.
 
 ## 문서 검증
 
