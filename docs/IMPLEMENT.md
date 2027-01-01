@@ -119,18 +119,49 @@ Files:
 - `src/core/index.ts` (modified)
 - `tests/core/ai.test.ts` (added)
 
-## Phase 4 — 2D 수묵화 Canvas UI, QoL 미리보기 & AI 수묵화 에셋
+## Phase 4 — 2D 수묵화 Canvas UI, QoL 미리보기 & AI 수묵화 에셋 (완료)
 
 Refs: RQ-2, RQ-9, DC-2, DC-8, M-2, M-9
 
 진입 조건은 Phase 3 완료다. 기준 시험은 로컬 개발 서버 기동 후 브라우저 콘솔 오류 0건과 첫 턴 렌더링 확인이다.
 
-- [ ] DPR 대응 2D 수묵화 헥스 맵 렌더러(카메라 팬/줌, 지형/도시/구획/부대 깃발, 화염·전법 이펙트)를 구현한다.
-- [ ] 이동 가능 칸·ZOC 차단·공격/전법 예상 피해·화계 연쇄 범위의 실시간 미리보기 오버레이를 구현한다.
-- [ ] 상단 턴/AP 바, 도시 내정/구획 합병 패널, 부대 출진 편성 모달, 부대 명령 HUD, 쾌속 AI 턴 토글, localStorage 저장/불러오기를 구현한다.
-- [ ] 내장 AI 이미지 생성 도구로 대표 장수 8~12명의 오리지널 수묵화 초상화와 한지 텍스처를 제작·연결하고, 나머지 장수는 동양풍 낙관 폴백을 적용한다.
+- [x] DPR 대응 2D 수묵화 헥스 맵 렌더러(카메라 팬/줌, 지형/도시/구획/부대 깃발, 화염·전법 이펙트)를 구현한다.
+- [x] 이동 가능 칸·ZOC 차단·공격/전법 예상 피해·화계 연쇄 범위의 실시간 미리보기 오버레이를 구현한다.
+- [x] 상단 턴/AP 바, 도시 내정/구획 합병 패널, 부대 출진 편성 모달, 부대 명령 HUD, 쾌속 AI 턴 토글, localStorage 저장/불러오기를 구현한다.
+- [x] 내장 AI 이미지 생성 도구로 대표 장수 12명의 오리지널 수묵화 초상화와 한지 텍스처를 제작·연결하고, 나머지 장수는 동양풍 낙관 폴백을 적용한다.
 
 종료 조건은 브라우저에서 새 게임 → 내정 합병 → 출진 → 전법/화계 → 턴 종료 → 저장/불러오기 전체 조작이 정상 동작하는 것이다.
+
+`npm run typecheck`, `npm test`(8파일 36테스트), `npm run build` 통과(실제 브라우저 종단 조작은 Phase 6에서 수행).
+
+Files:
+- `docs/IMPLEMENT.md` (modified)
+- `public/assets/portraits/cao_cao.jpg` (added)
+- `public/assets/portraits/chen_gong.jpg` (added)
+- `public/assets/portraits/guan_yu.jpg` (added)
+- `public/assets/portraits/guo_jia.jpg` (added)
+- `public/assets/portraits/liu_bei.jpg` (added)
+- `public/assets/portraits/lu_bu.jpg` (added)
+- `public/assets/portraits/xiahou_dun.jpg` (added)
+- `public/assets/portraits/xun_yu.jpg` (added)
+- `public/assets/portraits/yuan_shu.jpg` (added)
+- `public/assets/portraits/zhang_fei.jpg` (added)
+- `public/assets/portraits/zhang_liao.jpg` (added)
+- `public/assets/portraits/zhao_yun.jpg` (added)
+- `public/assets/textures/hanji-bg.jpg` (added)
+- `src/App.tsx` (modified)
+- `src/main.tsx` (modified)
+- `src/ui/canvas/InkMapCanvas.tsx` (added)
+- `src/ui/components/BattleLog.tsx` (added)
+- `src/ui/components/CityPanel.tsx` (added)
+- `src/ui/components/MarchModal.tsx` (added)
+- `src/ui/components/NewGameModal.tsx` (added)
+- `src/ui/components/Portrait.tsx` (added)
+- `src/ui/components/TopBar.tsx` (added)
+- `src/ui/components/TransportModal.tsx` (added)
+- `src/ui/components/UnitPanel.tsx` (added)
+- `src/ui/store.ts` (added)
+- `src/ui/styles.css` (added)
 
 ## Phase 5 — Test Hardening
 

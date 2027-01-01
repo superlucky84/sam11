@@ -1,0 +1,206 @@
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import {
+  createInitialGameState,
+  deserializeGameState,
+  dispatchCommand,
+  getActiveFactionId,
+  getUnitReachableHexes,
+  runAiFactionTurn,
+  serializeGameState,
+  type GameCommand,
+  type GameState,
+  type TacticId,
+} from '../core';
+import { loadZhongyuanScenario } from '../data';
+
+export const SAVE_STORAGE_KEY = 'sam11_mvp_save_v1';
+
+export type ActionMode =
+  | { kind: 'idle' }
+  | { kind: 'move' }
+  | { kind: 'attack' }
+  | { kind: 'tactic'; tacticId: TacticId }
+  | { kind: 'attack_city' }
+  | { kind: 'cast_fire' }
+  | { kind: 'cast_confuse' }
+  | { kind: 'place_trap'; trapKind: 'orb' | 'inferno' };
+
+const SCENARIO = loadZhongyuanScenario();
+
+export function useGameController() {
+  const [state, setState] = useState<GameState>(() =>
+    createInitialGameState(SCENARIO, { seed: 1960101, playerFactionId: 'wei' }),
+  );
+  const [selectedCityId, setSelectedCityId] = useState<string | null>('xuchang');
+  const [selectedUnitId, setSelectedUnitId] = useState<string | null>(null);
+  const [actionMode, setActionMode] = useState<ActionMode>({ kind: 'idle' });
+  const [fastAi, setFastAi] = useState<boolean>(true);
+  const [aiRunning, setAiRunning] = useState<boolean>(false);
+  const [toast, setToast] = useState<string | null>(null);
+
+  const showToast = useCallback((message: string) => {
+    setToast(message);
+  }, []);
+
+  useEffect(() => {
+    if (!toast) return;
+    const timer = window.setTimeout(() => setToast(null), 2600);
+    return () => window.clearTimeout(timer);
+  }, [toast]);
+
+  const activeFactionId = getActiveFactionId(state);
+  const activeFaction = state.factions[activeFactionId]!;
+  const isPlayerTurn = activeFaction.isPlayer && state.winnerFactionId === null;
+
+  const reachableHexes = useMemo(() => {
+    if (!selectedUnitId || !isPlayerTurn) return new Map();
+    const unit = state.units[selectedUnitId];
+    if (!unit || unit.factionId !== activeFactionId || unit.acted || unit.confusedTurns > 0) {
+      return new Map();
+    }
+    if (actionMode.kind !== 'idle' && actionMode.kind !== 'move') {
+      return new Map();
+    }
+    return getUnitReachableHexes(state, selectedUnitId);
+  }, [state, selectedUnitId, isPlayerTurn, activeFactionId, actionMode.kind]);
+
+  const runCommand = useCallback(
+    (command: GameCommand): boolean => {
+      let succeeded = false;
+      setState((prev) => {
+        const res = dispatchCommand(prev, command);
+        if (!res.ok) {
+          showToast(res.error ?? '명령을 실행할 수 없습니다.');
+          return prev;
+        }
+        succeeded = true;
+        return res.state;
+      });
+      if (succeeded) {
+        if (command.type !== 'move_unit') {
+          setActionMode({ kind: 'idle' });
+        }
+      }
+      return succeeded;
+    },
+    [showToast],
+  );
+
+  // Automatic AI turn progression when active faction is not the player
+  useEffect(() => {
+    if (state.winnerFactionId !== null) {
+      setAiRunning(false);
+      return;
+    }
+    const currentId = getActiveFactionId(state);
+    const current = state.factions[currentId];
+    if (!current || current.isPlayer) {
+      setAiRunning(false);
+      return;
+    }
+
+    setAiRunning(true);
+    const delayMs = fastAi ? 30 : 220;
+    const timer = window.setTimeout(() => {
+      setState((prev) => {
+        if (prev.winnerFactionId !== null) return prev;
+        const fid = getActiveFactionId(prev);
+        if (prev.factions[fid]?.isPlayer) return prev;
+        return runAiFactionTurn(prev).state;
+      });
+    }, delayMs);
+
+    return () => window.clearTimeout(timer);
+  }, [state, fastAi]);
+
+  const selectCity = useCallback((cityId: string | null) => {
+    setSelectedCityId(cityId);
+    if (cityId) {
+      setSelectedUnitId(null);
+      setActionMode({ kind: 'idle' });
+    }
+  }, []);
+
+  const selectUnit = useCallback((unitId: string | null) => {
+    setSelectedUnitId(unitId);
+    if (unitId) {
+      setSelectedCityId(null);
+      setActionMode({ kind: 'idle' });
+    }
+  }, []);
+
+  const startNewGame = useCallback(
+    (playerFactionId: string, seed?: number) => {
+      const next = createInitialGameState(SCENARIO, {
+        seed: seed ?? Math.floor(Math.random() * 900000 + 100000),
+        playerFactionId,
+      });
+      const firstCity = Object.values(next.cities).find((c) => c.factionId === playerFactionId);
+      setState(next);
+      setSelectedCityId(firstCity?.id ?? null);
+      setSelectedUnitId(null);
+      setActionMode({ kind: 'idle' });
+      showToast(`${next.factions[playerFactionId]?.name ?? ''} 세력으로 새 게임을 시작했습니다.`);
+    },
+    [showToast],
+  );
+
+  const saveGame = useCallback(() => {
+    try {
+      const json = serializeGameState(state);
+      window.localStorage.setItem(SAVE_STORAGE_KEY, json);
+      showToast(`현재 진행(${state.year}년 ${state.month}월)을 저장했습니다.`);
+    } catch {
+      showToast('저장에 실패했습니다.');
+    }
+  }, [state, showToast]);
+
+  const loadGame = useCallback(() => {
+    const raw = window.localStorage.getItem(SAVE_STORAGE_KEY);
+    if (!raw) {
+      showToast('저장된 게임이 없습니다.');
+      return;
+    }
+    const parsed = deserializeGameState(raw);
+    if (!parsed.ok) {
+      showToast(parsed.error);
+      return;
+    }
+    setState(parsed.state);
+    const playerFaction = Object.values(parsed.state.factions).find((f) => f.isPlayer);
+    const firstCity = Object.values(parsed.state.cities).find(
+      (c) => c.factionId === playerFaction?.id,
+    );
+    setSelectedCityId(firstCity?.id ?? null);
+    setSelectedUnitId(null);
+    setActionMode({ kind: 'idle' });
+    showToast(`저장된 게임(${parsed.state.year}년 ${parsed.state.month}월)을 불러왔습니다.`);
+  }, [showToast]);
+
+  const hasSavedGame = typeof window !== 'undefined' && Boolean(window.localStorage.getItem(SAVE_STORAGE_KEY));
+
+  return {
+    state,
+    scenario: SCENARIO,
+    activeFaction,
+    activeFactionId,
+    isPlayerTurn,
+    aiRunning,
+    selectedCityId,
+    selectedUnitId,
+    actionMode,
+    setActionMode,
+    reachableHexes,
+    fastAi,
+    setFastAi,
+    toast,
+    showToast,
+    selectCity,
+    selectUnit,
+    runCommand,
+    startNewGame,
+    saveGame,
+    loadGame,
+    hasSavedGame,
+  };
+}

@@ -1,51 +1,201 @@
-import { loadZhongyuanScenario, TRAITS } from './data';
-
-const scenario = loadZhongyuanScenario();
+import { useState } from 'react';
+import { InkMapCanvas } from './ui/canvas/InkMapCanvas';
+import { BattleLog } from './ui/components/BattleLog';
+import { CityPanel } from './ui/components/CityPanel';
+import { MarchModal } from './ui/components/MarchModal';
+import { NewGameModal } from './ui/components/NewGameModal';
+import { TopBar } from './ui/components/TopBar';
+import { TransportModal } from './ui/components/TransportModal';
+import { UnitPanel } from './ui/components/UnitPanel';
+import { useGameController } from './ui/store';
 
 export function App() {
+  const {
+    state,
+    scenario,
+    activeFaction,
+    activeFactionId,
+    isPlayerTurn,
+    aiRunning,
+    selectedCityId,
+    selectedUnitId,
+    actionMode,
+    setActionMode,
+    reachableHexes,
+    fastAi,
+    setFastAi,
+    toast,
+    selectCity,
+    selectUnit,
+    runCommand,
+    startNewGame,
+    saveGame,
+    loadGame,
+  } = useGameController();
+
+  const [showMarchModal, setShowMarchModal] = useState(false);
+  const [showTransportModal, setShowTransportModal] = useState(false);
+  const [showNewGameModal, setShowNewGameModal] = useState(false);
+
+  const selectedCity = selectedCityId ? state.cities[selectedCityId] : undefined;
+  const selectedUnit = selectedUnitId ? state.units[selectedUnitId] : undefined;
+
+  const playerFaction = Object.values(state.factions).find((f) => f.isPlayer);
+  const playerDefeated = Boolean(playerFaction?.eliminated);
+  const winnerFaction = state.winnerFactionId ? state.factions[state.winnerFactionId] : undefined;
+
   return (
-    <main
-      style={{
-        minHeight: '100vh',
-        padding: '32px',
-        background: '#f5efe2',
-        color: '#231f1b',
-        fontFamily: 'system-ui, -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", sans-serif',
-      }}
-    >
-      <h1 style={{ margin: '0 0 8px', fontSize: '28px' }}>{scenario.name}</h1>
-      <p style={{ margin: '0 0 24px', color: '#5c5346' }}>{scenario.description}</p>
-      <section
-        style={{
-          display: 'grid',
-          gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))',
-          gap: '12px',
-          maxWidth: '840px',
-        }}
-      >
-        <div style={{ padding: '16px', background: '#fbf7ee', border: '1px solid #d5c7ad' }}>
-          <strong>맵 규모</strong>
-          <div>
-            {scenario.mapWidth} × {scenario.mapHeight} ({scenario.tiles.length} 헥스)
+    <div className="app-shell">
+      <TopBar
+        state={state}
+        activeFaction={activeFaction}
+        isPlayerTurn={isPlayerTurn}
+        aiRunning={aiRunning}
+        fastAi={fastAi}
+        onToggleFastAi={() => setFastAi((v) => !v)}
+        onEndTurn={() => runCommand({ type: 'end_turn' })}
+        onSave={saveGame}
+        onLoad={loadGame}
+        onOpenNewGame={() => setShowNewGameModal(true)}
+      />
+
+      <div className="workspace">
+        <InkMapCanvas
+          state={state}
+          selectedCityId={selectedCityId}
+          selectedUnitId={selectedUnitId}
+          actionMode={actionMode}
+          reachableHexes={reachableHexes}
+          isPlayerTurn={isPlayerTurn}
+          onSelectCity={selectCity}
+          onSelectUnit={selectUnit}
+          onCancelMode={() => setActionMode({ kind: 'idle' })}
+          onCommand={runCommand}
+        />
+
+        <aside className="sidebar">
+          <div className="sidebar-scroll">
+            {/* Quick switcher for player's cities and active field units */}
+            <div className="panel-section" style={{ padding: '8px 10px' }}>
+              <div style={{ display: 'flex', gap: 5, flexWrap: 'wrap' }}>
+                {Object.values(state.cities)
+                  .filter((c) => c.factionId === playerFaction?.id)
+                  .map((c) => (
+                    <button
+                      key={c.id}
+                      type="button"
+                      className={`btn ${selectedCityId === c.id ? 'btn-active' : ''}`}
+                      style={{ padding: '3px 8px', fontSize: 11 }}
+                      onClick={() => selectCity(c.id)}
+                    >
+                      {c.name}
+                    </button>
+                  ))}
+                {Object.values(state.units)
+                  .filter((u) => u.factionId === playerFaction?.id && u.troops > 0)
+                  .map((u) => {
+                    const leader = state.officers[u.officerIds[0]!];
+                    return (
+                      <button
+                        key={u.id}
+                        type="button"
+                        className={`btn ${selectedUnitId === u.id ? 'btn-primary' : ''}`}
+                        style={{ padding: '3px 8px', fontSize: 11 }}
+                        onClick={() => selectUnit(u.id)}
+                      >
+                        ⚔ {leader?.name ?? u.id}
+                      </button>
+                    );
+                  })}
+              </div>
+            </div>
+
+            {selectedUnit ? (
+              <UnitPanel
+                state={state}
+                unit={selectedUnit}
+                isOwnerTurn={isPlayerTurn && selectedUnit.factionId === activeFactionId}
+                actionMode={actionMode}
+                onSetActionMode={setActionMode}
+                onCommand={runCommand}
+              />
+            ) : selectedCity ? (
+              <CityPanel
+                state={state}
+                city={selectedCity}
+                isOwnerTurn={isPlayerTurn && selectedCity.factionId === activeFactionId}
+                onCommand={runCommand}
+                onOpenMarch={() => setShowMarchModal(true)}
+                onOpenTransport={() => setShowTransportModal(true)}
+              />
+            ) : (
+              <div className="panel-section">
+                <p style={{ margin: 0, fontSize: 13, color: 'var(--ink-secondary)' }}>
+                  지도에서 도시나 부대를 클릭해 내정·출진·전술 명령을 내려보세요.
+                </p>
+              </div>
+            )}
+          </div>
+
+          <BattleLog logs={state.logs} />
+        </aside>
+      </div>
+
+      {toast && (
+        <div className="toast-banner" role="status" data-testid="toast-banner">
+          {toast}
+        </div>
+      )}
+
+      {showMarchModal && selectedCity && (
+        <MarchModal
+          state={state}
+          city={selectedCity}
+          onClose={() => setShowMarchModal(false)}
+          onConfirm={runCommand}
+        />
+      )}
+
+      {showTransportModal && selectedCity && (
+        <TransportModal
+          state={state}
+          fromCity={selectedCity}
+          onClose={() => setShowTransportModal(false)}
+          onConfirm={runCommand}
+        />
+      )}
+
+      {showNewGameModal && (
+        <NewGameModal
+          scenario={scenario}
+          onClose={() => setShowNewGameModal(false)}
+          onStart={(factionId) => startNewGame(factionId)}
+        />
+      )}
+
+      {(winnerFaction || playerDefeated) && (
+        <div className="modal-backdrop">
+          <div className="modal-card" style={{ maxWidth: 420, textAlign: 'center' }}>
+            <h2 className="serif-title" style={{ fontSize: 24 }}>
+              {winnerFaction?.isPlayer
+                ? '중원 통일 달성!'
+                : playerDefeated
+                  ? '세력 멸망…'
+                  : `${winnerFaction?.name} 중원 통일`}
+            </h2>
+            <p style={{ fontSize: 14, color: 'var(--ink-secondary)', marginBottom: 18 }}>
+              {state.year}년 {state.month}월 ({state.turn}턴)에 중원 패권의 향방이 결정되었습니다.
+            </p>
+            <button
+              type="button"
+              className="btn btn-primary"
+              onClick={() => setShowNewGameModal(true)}
+            >
+              새 게임 시작
+            </button>
           </div>
         </div>
-        <div style={{ padding: '16px', background: '#fbf7ee', border: '1px solid #d5c7ad' }}>
-          <strong>도시 / 관문</strong>
-          <div>
-            도시 {scenario.cities.length} · 관문 {scenario.gates.length}
-          </div>
-        </div>
-        <div style={{ padding: '16px', background: '#fbf7ee', border: '1px solid #d5c7ad' }}>
-          <strong>세력 / 장수</strong>
-          <div>
-            {scenario.factions.length}세력 · {scenario.officers.length}명
-          </div>
-        </div>
-        <div style={{ padding: '16px', background: '#fbf7ee', border: '1px solid #d5c7ad' }}>
-          <strong>오리지널 특기</strong>
-          <div>{TRAITS.length}종 등록</div>
-        </div>
-      </section>
-    </main>
+      )}
+    </div>
   );
 }
