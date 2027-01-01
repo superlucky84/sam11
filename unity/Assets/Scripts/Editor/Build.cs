@@ -90,8 +90,16 @@ namespace Sam11.Editor
             PlayerSettings.colorSpace = ColorSpace.Linear;
             PlayerSettings.runInBackground = true;
             PlayerSettings.SplashScreen.show = false;
-            PlayerSettings.fullScreenMode = FullScreenMode.FullScreenWindow;
+            PlayerSettings.fullScreenMode = FullScreenMode.Windowed;
             PlayerSettings.resizableWindow = true;
+        }
+
+        /// <summary>명령줄에서 -out 경로를 주면 그곳에 빌드한다. 켜 둔 앱을 덮어쓰지 않을 때 쓴다.</summary>
+        private static string Out()
+        {
+            string[] args = Environment.GetCommandLineArgs();
+            int i = Array.IndexOf(args, "-out");
+            return i >= 0 ? args[i + 1] : null;
         }
 
         [MenuItem("sam11/Mac 앱 빌드")]
@@ -101,7 +109,7 @@ namespace Sam11.Editor
             BuildReport report = BuildPipeline.BuildPlayer(new BuildPlayerOptions
             {
                 scenes = EditorBuildSettings.scenes.Select(s => s.path).ToArray(),
-                locationPathName = "Build/sam11.app",
+                locationPathName = Out() ?? "Build/sam11.app",
                 target = BuildTarget.StandaloneOSX,
                 options = BuildOptions.None,
             });

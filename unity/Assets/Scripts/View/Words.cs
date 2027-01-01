@@ -16,6 +16,10 @@ namespace Sam11.View
         public static string Of(Terrain terrain) => Terrains[(int)terrain];
         public static string Of(Stance stance) => Stances[(int)stance];
 
+        /// <summary>맡긴 일의 이름 (규칙서 RL-116)</summary>
+        public static string Of(OrderKind kind) => kind == OrderKind.Destroy ? "계속 추격하기" : kind == OrderKind.Capture ? "성으로 진격하기"
+            : kind == OrderKind.Enter ? "성으로 돌아가기" : "이곳까지 행군하기";
+
         public static string Of(Disposition nature) => nature == null ? "모름" : nature.Name;
 
         /// <summary>시나리오가 시작한 날에서 지난 턴만큼 나아간 날짜 (한 턴은 열흘)</summary>
@@ -31,7 +35,7 @@ namespace Sam11.View
 
         public static IEnumerable<string> Of(IReadOnlyList<AttackForecast> forecasts, int troops)
         {
-            if (forecasts.Count > 1) yield return "기질을 몰라 세 가지 모두 가능합니다.";
+            if (forecasts.Count > 1) yield return "적장의 기질을 아직 몰라 셋 중 무엇으로 나올지 모릅니다.";
             foreach (AttackForecast f in forecasts)
             {
                 string stance = f.Stance.HasValue ? Of(f.Stance.Value) : "혼란으로 대응 못 함";

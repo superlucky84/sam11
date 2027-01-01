@@ -414,7 +414,7 @@ namespace Sam11.Core
                 Tell(unit.FactionId, $"앞선 싸움으로 상황이 바뀌어 {unit.Name}의 움직임이 예상과 달라졌습니다: {step.Reason}.");
             if (step.OrderDone)
             {
-                Tell(unit.FactionId, $"{unit.Name}의 목표를 지웠습니다: {step.Reason}.");
+                Tell(unit.FactionId, $"{Korean.Topic(unit.Name)} 맡은 일을 끝냈습니다: {step.Reason}.");
                 unit.Order = null;
             }
             if (step.Studied.Count > 0)

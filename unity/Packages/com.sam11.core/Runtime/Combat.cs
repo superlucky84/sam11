@@ -93,17 +93,30 @@ namespace Sam11.Core
             return forecast;
         }
 
+        private static double Power(AttackRules rules, OfficerStats stats) => stats.Lead * rules.LeadWeight + stats.Might * rules.MightWeight;
+
+        private static double Guard(AttackRules rules, OfficerStats stats) =>
+            Math.Max(rules.MinGuard, stats.Lead * rules.GuardLeadWeight + stats.Might * rules.GuardMightWeight);
+
+        /// <summary>적성과 기력이 공격에 곱하는 값</summary>
+        private static double Readiness(Rules rules, ICombatant unit) => rules.Aptitude[unit.Profile.Aptitude]
+            * (rules.Attack.MoraleBase + unit.Morale / 100.0 * rules.Attack.MoraleWeight);
+
+        /// <summary>화면에 보여 주는 공격력 (규칙서 RL-216). 병력은 들어 있지 않다.</summary>
+        public static int AttackPower(Rules rules, ICombatant unit) =>
+            Rules.Round(Power(rules.Attack, unit.Profile.Stats) * Readiness(rules, unit));
+
+        /// <summary>화면에 보여 주는 방어력 (규칙서 RL-216)</summary>
+        public static int DefensePower(Rules rules, ICombatant unit) =>
+            Rules.Round(Guard(rules.Attack, unit.Profile.Stats) / TraitRules.DamageTaken(unit));
+
         private static int Damage(IBattlefield field, ICombatant from, ICombatant to, double factor, double traits)
         {
             AttackRules rules = field.Rules.Attack;
-            OfficerStats a = from.Profile.Stats, d = to.Profile.Stats;
-            double power = a.Lead * rules.LeadWeight + a.Might * rules.MightWeight;
-            double guard = Math.Max(rules.MinGuard, d.Lead * rules.GuardLeadWeight + d.Might * rules.GuardMightWeight);
             double damage = Math.Sqrt(Math.Max(rules.MinTroops, from.Troops)) * rules.Scale
-                * Math.Max(rules.MinRatio, Math.Min(rules.MaxRatio, power / guard))
-                * field.Rules.Aptitude[from.Profile.Aptitude]
+                * Math.Max(rules.MinRatio, Math.Min(rules.MaxRatio, Power(rules, from.Profile.Stats) / Guard(rules, to.Profile.Stats)))
+                * Readiness(field.Rules, from)
                 * field.Rules.Matchup[from.Profile.Branch][to.Profile.Branch]
-                * (rules.MoraleBase + from.Morale / 100.0 * rules.MoraleWeight)
                 * field.Rules.Terrain[field.Map[to.Coord]]
                 * factor;
             return Math.Max((int)rules.MinDamage, Rules.Round(damage * traits * TraitRules.DamageTaken(to)));

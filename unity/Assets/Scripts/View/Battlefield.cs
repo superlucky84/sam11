@@ -28,6 +28,7 @@ namespace Sam11.View
         private float _frameTime = 1 / 60f, _nextStatus;
 
         public CameraRig Rig => rig;
+        public Ground Ground => _ground;
         public Hud Hud { get; private set; }
         public Director Director { get; private set; }
         public CommandDesk Desk { get; private set; }
@@ -56,12 +57,12 @@ namespace Sam11.View
             rig.Limit = Rect.MinMaxRect(a.x, a.z, b.x, b.z);
             foreach (City city in _scenario.Cities) BuildCastle(city, art);
 
-            Hud = new Hud(document, _scenario.Name);
+            Hud = new Hud(document, _scenario.Name, amount => rig.Zoom(amount));
             Director = new Director(_scenario, _ground, art, Hud, rig, _camera, Density);
             Desk = new CommandDesk(new Battle(data, Seed ?? (uint)Environment.TickCount), _scenario, player, Hud, _paint, rig, Director,
                 StartCoroutine, () => SceneManager.LoadScene(SceneManager.GetActiveScene().buildIndex));
-            Hud.Log("내 부대를 누르면 갈 수 있는 칸이 보입니다. 명령하지 않은 부대는 목표대로 움직입니다.", Hud.Dim);
-            Hud.Log("끌기·WASD 이동, 휠 확대, 오른쪽 끌기·Q E 회전, Tab 다음 부대, Enter 진행", Hud.Dim);
+            Hud.Log("내 부대를 누르고 파란 칸이나 적을 누르세요. 명령하지 않은 부대는 맡긴 일을 합니다.", Hud.Dim);
+            Hud.Log("끌기 이동, 휠·두 손가락 확대, 오른쪽 끌기 회전, Tab 다음 부대, Enter 진행", Hud.Dim);
             rig.Look(Field.Center(Hex.FromOffset(10, 8)), -14, 122, true);
         }
 

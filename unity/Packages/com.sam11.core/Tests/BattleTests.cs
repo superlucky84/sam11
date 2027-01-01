@@ -59,7 +59,7 @@ namespace Sam11.Core.Tests
             battle.SetOrder("wei-1", Order.March(TestBattle.At(11, 7))).Do();
             Outcome outcome = battle.EndTurn().Do();
             Assert.IsNull(battle.ViewFor("wei").Unit("wei-1").Own.Order);
-            StringAssert.Contains("목표를 지웠습니다", outcome.Describe());
+            StringAssert.Contains("맡은 일을 끝냈습니다", outcome.Describe());
         }
 
         [Test]
@@ -75,6 +75,51 @@ namespace Sam11.Core.Tests
             foreach (UnitMoved move in outcome.Events.OfType<UnitMoved>())
                 Assert.AreEqual(plan[move.UnitId].MoveTo, (HexCoord?)move.Path.Last(), move.UnitId);
             Assert.AreEqual(plan.Values.Count(s => s.MoveTo.HasValue), outcome.Events.OfType<UnitMoved>().Count());
+        }
+
+        [Test]
+        public void 다가가서_칠_자리를_골라_이동과_공격을_한다()
+        {
+            Battle battle = TestBattle.Start(3, new[] { "wei-1 xiahou_yuan bow 5000 9,7", "lu-1 gao_shun spear 5000 12,7", "lu-2 cao_xing bow 5000 1,9" });
+            FactionView view = battle.ViewFor("wei");
+            KnownUnit mine = view.Unit("wei-1"), foe = view.Unit("lu-1");
+            HexCoord spot = view.SpotAgainst(mine, foe).Value;
+            Assert.AreEqual(2, Hex.Distance(spot, foe.Coord), "노병은 반격받지 않는 두 칸 거리를 고른다");
+            Assert.IsNull(view.SpotAgainst(mine, view.Unit("lu-2")), "이번 턴에 닿지 않는 적");
+
+            FactionView there = view.WithUnitAt("wei-1", spot);
+            IReadOnlyList<AttackForecast> forecasts = there.PreviewAttack(there.Unit("wei-1"), foe);
+            battle.Move("wei-1", spot).Do();
+            var hit = (UnitAttacked)battle.Act("wei-1", UnitAction.Attack("lu-1")).Do().Events.First(e => e is UnitAttacked);
+            Assert.IsTrue(forecasts.Any(f => hit.Damage == (hit.Crit ? f.CritDamage : f.Damage)), "옮기기 전에 본 결과와 같다");
+            view = battle.ViewFor("wei");
+            Assert.IsNull(view.SpotAgainst(view.Unit("wei-1"), view.Unit("lu-2")), "움직인 뒤에는 다시 다가갈 수 없다");
+        }
+
+        [Test]
+        public void 성으로_다가가서_칠_자리는_성_바로_옆이다()
+        {
+            Battle battle = TestBattle.Start(3, new[] { "wei-1 yue_jin spear 5000 6,3", "lu-1 gao_shun spear 5000 14,9" });
+            FactionView view = battle.ViewFor("wei");
+            HexCoord spot = view.SpotAgainst(view.Unit("wei-1"), view.Castle("castle")).Value;
+            Assert.AreEqual(1, Battlefields.Distance(spot, view.Castle("castle")));
+            battle.Move("wei-1", spot).Do();
+            battle.Act("wei-1", UnitAction.Siege("castle")).Do();
+        }
+
+        [Test]
+        public void 부장은_부대의_공격력과_방어력을_올리고_깎지_않는다()
+        {
+            FactionView view = TestBattle.Puyang(1).ViewFor("wei");
+            foreach (KnownUnit unit in view.Units)
+            {
+                OfficerStats all = unit.Profile.Stats, lead = unit.Commander.Stats;
+                Assert.IsTrue(all.Lead >= lead.Lead && all.Might >= lead.Might && all.Intel >= lead.Intel, unit.Name);
+                Assert.IsTrue(Combat.AttackPower(view.Rules, unit) > 0 && Combat.DefensePower(view.Rules, unit) > 0, unit.Name);
+            }
+            KnownUnit lu = view.Units.First(u => u.Commander.Id == "lu_bu");
+            Assert.AreEqual(91, lu.Profile.Stats.Intel, "진궁의 지력을 쓴다");
+            Assert.IsNull(lu.Officers[1].Disposition, "부장의 기질도 처음에는 모른다");
         }
 
         // ── 지배 영역과 거점 ────────────────────────────────────

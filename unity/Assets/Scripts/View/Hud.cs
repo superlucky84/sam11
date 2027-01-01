@@ -24,6 +24,10 @@ namespace Sam11.View
         public string Title;
         public Color Accent;
         public List<string> Lines = new List<string>();
+        /// <summary>부대 전체의 능력. 크게 보여 준다.</summary>
+        public List<(string Name, string Value)> Powers = new List<(string, string)>();
+        /// <summary>주장과 부장. 얼굴 옆에 이름과 능력을 적는다.</summary>
+        public List<(Texture2D Face, string Name, string Text)> Officers = new List<(Texture2D, string, string)>();
         /// <summary>명령의 결과를 미리 보여 주는 줄</summary>
         public List<string> Forecast = new List<string>();
         /// <summary>단추 줄. Label이 있으면 앞에 적는다.</summary>
@@ -78,7 +82,8 @@ namespace Sam11.View
         private readonly List<Pop> _pops = new List<Pop>();
         private float _noticeUntil;
 
-        public Hud(UIDocument document, string heading)
+        /// <param name="zoom">확대 단추를 누르면 부른다. 양수면 가까이</param>
+        public Hud(UIDocument document, string heading, Action<float> zoom)
         {
             _root = document.rootVisualElement;
             _root.pickingMode = PickingMode.Ignore;
@@ -101,6 +106,9 @@ namespace Sam11.View
             _goal = Text(bar, "", 13, Dim);
             _goal.style.flexGrow = 1;
             _fps = Text(bar, "", 12, Dim);
+            _fps.style.marginRight = 12;
+            Press(bar, new Choice { Text = "축소 −", Do = () => zoom(-.35f) });
+            Press(bar, new Choice { Text = "확대 +", Do = () => zoom(.35f) }).style.marginRight = 0;
 
             _cards = Box(_root, 16, null, null, 16);
             _cards.pickingMode = PickingMode.Ignore;
@@ -178,6 +186,15 @@ namespace Sam11.View
             if (bold) label.style.unityFontStyleAndWeight = FontStyle.Bold;
             parent.Add(label);
             return label;
+        }
+
+        private static VisualElement Row(VisualElement parent)
+        {
+            var row = new VisualElement();
+            row.style.flexDirection = FlexDirection.Row;
+            row.style.alignItems = Align.Center;
+            parent.Add(row);
+            return row;
         }
 
         private static void Dress(Button button, bool strong, bool chosen = false)
@@ -298,11 +315,32 @@ namespace Sam11.View
             words.style.justifyContent = Justify.Center;
             head.Add(words);
             Text(words, card.Title, 19, Paper, true).style.marginBottom = 3;
+            if (card.Powers.Count > 0)
+            {
+                VisualElement powers = Row(words);
+                powers.style.marginBottom = 3;
+                foreach ((string name, string value) in card.Powers)
+                {
+                    Text(powers, name, 12, Dim).style.marginRight = 4;
+                    Text(powers, value, 19, Gold, true).style.marginRight = 14;
+                }
+            }
             foreach (string line in card.Lines)
             {
                 Label label = Text(words, line, 13, line.StartsWith("→") ? Green : Paper);
                 label.style.whiteSpace = WhiteSpace.Normal;
                 label.style.marginBottom = 1;
+            }
+            foreach ((Texture2D face, string name, string text) in card.Officers)
+            {
+                VisualElement row = Row(box);
+                row.style.marginTop = 5;
+                var image = new Image { image = face, scaleMode = ScaleMode.ScaleAndCrop };
+                image.style.width = image.style.height = 26;
+                image.style.marginRight = 8;
+                row.Add(image);
+                Text(row, name, 12, Paper, true).style.width = 78;
+                Text(row, text, 12, Dim);
             }
             if (card.Forecast.Count > 0)
             {

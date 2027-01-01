@@ -13,6 +13,8 @@ namespace Sam11.View
     /// 개발용. 실행할 때 준 인자대로 마우스와 글쇠를 흉내 내 조작하고, 화면을 찍고, 초당 프레임 수를 잰 뒤 끝낸다.
     /// -shot 저장경로 -size 가로x세로 -density 배율 -seed 시드
     /// -do "할 일; 할 일": look 열,행,회전,거리 | unit 장수 | cell 열,행 | press 단추 | key 글쇠 | idle | wait 초 | fps 초 | shot 이름
+    /// eye 가로,세로 (화면 비율): 그 자리에 보이는 땅과 거리를 적는다 | zoom 가로,세로,양: 그 자리를 붙잡고 확대한다
+    /// drag 시작x,시작y,끝x,끝y (화면 비율): 끌면서 잡은 땅이 마우스에서 얼마나 벗어나는지 잰다
     /// </summary>
     public sealed class DevCapture : MonoBehaviour
     {
@@ -91,6 +93,23 @@ namespace Sam11.View
                 case "wait":
                     yield return new WaitForSecondsRealtime(float.Parse(with));
                     break;
+                case "eye":
+                    Vector2 at = new Vector2(float.Parse(with.Split(',')[0]) * Screen.width, float.Parse(with.Split(',')[1]) * Screen.height);
+                    InputSystem.QueueStateEvent(Mouse.current, new MouseState { position = at });
+                    yield return new WaitForSecondsRealtime(.1f);
+                    Camera eye = _field.Rig.GetComponent<Camera>();
+                    _field.Ground.Raycast(eye.ScreenPointToRay(at), out Vector3 seen);
+                    Debug.Log($"[측정] 눈에서 땅까지 {(eye.transform.position - seen).magnitude:0.0}m, 그 자리의 땅 ({seen.x:0.00}, {seen.z:0.00})");
+                    break;
+                case "zoom":
+                    float[] z = with.Split(',').Select(float.Parse).ToArray();
+                    _field.Rig.Zoom(z[2], new Vector2(z[0] * Screen.width, z[1] * Screen.height));
+                    yield return new WaitForSecondsRealtime(1.2f);
+                    break;
+                case "drag":
+                    float[] d = with.Split(',').Select(float.Parse).ToArray();
+                    yield return Drag(new Vector2(d[0] * Screen.width, d[1] * Screen.height), new Vector2(d[2] * Screen.width, d[3] * Screen.height));
+                    break;
                 case "fps":
                     yield return Measure(float.Parse(with));
                     break;
@@ -116,6 +135,26 @@ namespace Sam11.View
             yield return new WaitForSecondsRealtime(.08f);
             InputSystem.QueueStateEvent(Mouse.current, new MouseState { position = at });
             yield return new WaitForSecondsRealtime(.25f);
+        }
+
+        private IEnumerator Drag(Vector2 from, Vector2 to)
+        {
+            Camera camera = _field.Rig.GetComponent<Camera>();
+            InputSystem.QueueStateEvent(Mouse.current, new MouseState { position = from });
+            yield return new WaitForSecondsRealtime(.1f);
+            _field.Ground.Raycast(camera.ScreenPointToRay(from), out Vector3 held);
+            float worst = 0;
+            for (int i = 0; i <= 30; i++)
+            {
+                Vector2 at = Vector2.Lerp(from, to, i / 30f);
+                InputSystem.QueueStateEvent(Mouse.current, new MouseState { position = at }.WithButton(MouseButton.Left));
+                yield return null;
+                yield return new WaitForEndOfFrame();
+                if (i > 2) worst = Mathf.Max(worst, ((Vector2)camera.WorldToScreenPoint(held) - at).magnitude);
+            }
+            Debug.Log($"[측정] 끌기 {(to - from).magnitude:0}픽셀, 잡은 땅이 마우스에서 가장 멀어진 거리 {worst:0.0}픽셀");
+            InputSystem.QueueStateEvent(Mouse.current, new MouseState { position = to });
+            yield return new WaitForSecondsRealtime(.3f);
         }
 
         private IEnumerator Measure(float seconds)

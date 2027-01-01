@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
 
@@ -48,6 +49,8 @@ namespace Sam11.Core
         /// <summary>적과 맞붙어 기질을 들켰는지</summary>
         public bool Exposed { get; }
         public Duty Duty { get; }
+        /// <summary>이번 턴에 아직 움직일 수 있는지</summary>
+        public bool CanMove { get; }
 
         internal OwnUnit(UnitState unit)
         {
@@ -61,6 +64,7 @@ namespace Sam11.Core
             Duty = Acted || Moved ? Duty.Commanded
                 : unit.Composure == Composure.Confused ? Duty.Confused
                 : Order != null ? Duty.Auto : Duty.Idle;
+            CanMove = !Moved && !Acted && unit.Composure != Composure.Confused;
         }
     }
 
@@ -186,7 +190,7 @@ namespace Sam11.Core
         }
 
         /// <summary>부대 하나가 그 칸으로 옮겨 갔다고 치고 본 전장</summary>
-        internal FactionView WithUnitAt(string unitId, HexCoord coord) =>
+        public FactionView WithUnitAt(string unitId, HexCoord coord) =>
             new FactionView(this, Units.Select(u => u.Id == unitId ? u.At(coord) : u).ToList());
 
         public KnownUnit Unit(string id) => Units.FirstOrDefault(u => u.Id == id);
@@ -199,6 +203,29 @@ namespace Sam11.Core
         public IEnumerable<ReachableHex> Reachable(KnownUnit unit) =>
             Movement.Reachable(unit.Coord, unit.Own?.RemainingMove ?? unit.Profile.MoveBudget, this.Query(unit)).Values
                 .Where(r => r.CanEndHere && r.Coord != unit.Coord);
+
+        /// <summary>
+        /// 이번 턴에 그 적을 칠 수 있는 자리 (규칙서 RL-115). 지금 닿으면 제자리, 닿을 수 없으면 null이다.
+        /// 주는 피해에서 받을 반격을 뺀 값이 큰 곳, 다른 적과 덜 맞닿는 곳, 가까운 곳 순으로 고른다.
+        /// </summary>
+        public HexCoord? SpotAgainst(KnownUnit unit, KnownUnit enemy) => Combat.InRange(unit, enemy.Coord) ? unit.Coord
+            : Spots(unit, c => Hex.Distance(c, enemy.Coord) <= unit.Profile.Range, c =>
+            {
+                FactionView view = WithUnitAt(unit.Id, c);
+                return view.PreviewAttack(view.Unit(unit.Id), enemy).Average(f => (double)f.Damage - f.CounterDamage);
+            });
+
+        /// <summary>이번 턴에 그 거점을 칠 수 있는 자리 (규칙서 RL-115)</summary>
+        public HexCoord? SpotAgainst(KnownUnit unit, KnownCastle castle) => Combat.InRange(unit, castle) ? unit.Coord
+            : Spots(unit, c => Battlefields.Distance(c, castle) <= unit.Profile.Range, c => 0);
+
+        private HexCoord? Spots(KnownUnit unit, Func<HexCoord, bool> near, Func<HexCoord, double> gain)
+        {
+            if (!unit.Own.CanMove) return null;
+            int Foes(HexCoord c) => Units.Count(u => !IsOwn(u) && Hex.Distance(u.Coord, c) <= 1);
+            return Reachable(unit).Where(r => near(r.Coord)).OrderByDescending(r => gain(r.Coord)).ThenBy(r => Foes(r.Coord))
+                .ThenBy(r => r.Cost).ThenBy(r => r.Coord.Q).ThenBy(r => r.Coord.R).Select(r => (HexCoord?)r.Coord).FirstOrDefault();
+        }
 
         /// <summary>상대가 취할 수 있는 태세. 기질을 알면 하나, 모르면 셋, 혼란이면 없음(null) 하나다 (규칙서 RL-213).</summary>
         private static IEnumerable<Stance?> Stances(KnownUnit attacker, KnownUnit defender)
@@ -230,10 +257,10 @@ namespace Sam11.Core
         {
             switch (order.Kind)
             {
-                case OrderKind.Capture: return Castle(order.TargetId)?.Name + " 공략";
-                case OrderKind.Enter: return Castle(order.TargetId)?.Name + " 입성";
-                case OrderKind.Destroy: return (Unit(order.TargetId)?.Name ?? "사라진 부대") + " 섬멸";
-                default: return "지정한 칸으로 이동";
+                case OrderKind.Capture: return Castle(order.TargetId)?.Name + "성으로 진격";
+                case OrderKind.Enter: return Castle(order.TargetId)?.Name + "성으로 귀환";
+                case OrderKind.Destroy: return (Unit(order.TargetId)?.Name ?? "사라진 부대") + " 추격";
+                default: return "지정한 칸으로 행군";
             }
         }
 

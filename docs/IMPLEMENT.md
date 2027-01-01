@@ -622,6 +622,7 @@ Refs: RQ-20, RQ-21, RQ-22, RQ-24, RQ-25, RQ-27, RQ-29, RQ-30, DC-21, DC-22, DC-2
 - [x] Phase 20-1: 성 하나, 산과 강이 있는 지형, 작은 병사 대열이 맞붙는 장면과 팬·줌·회전 카메라, 헥스 선택을 만든다. 병사 수를 늘려 가며 M4에서 초당 프레임 수를 잰다. 조조군이 여포의 복양성을 치는 작은 전장을 쓴다.
 - [x] Phase 20-2: 턴 조작, 이동, 일반 공격, 공성, 혼란 계략, 기질에 따른 자동 진행, 대응 태세를 엔진에 옮기고 화면에서 조작한다. 상대 세력은 AI가 움직인다.
 - [x] Phase 20-2: 실제 상태와 세력이 아는 정보를 나누고, AI와 미리보기가 실제 상태를 읽지 못하게 막는다.
+- [x] Phase 20-3: 사용자가 해 보고 준 의견을 고친다. 창 크기, 지도 끌기와 확대, 부대의 공격력과 방어력, 다가가서 공격(RL-115, RL-116, RL-216, DC-36).
 - [ ] 병과 기본 전법, 장수와 지형이 만드는 전법, 계략, 불, 공성을 데이터 파일 기반으로 구현한다.
 - [ ] 병과 숙련과 진화(규칙서 15장)를 기병과 노병에서 시험한다. 노병의 단계별 효과는 만들기 전에 규칙서에 먼저 적는다.
 - [ ] 둑, 언 강, 진창, 불탄 숲을 칸의 상태로 구현한다.
@@ -917,6 +918,55 @@ Files:
 - `unity/Packages/com.sam11.core/Tests/CombatTests.cs.meta` (added)
 - `unity/Packages/com.sam11.core/Tests/TestBattle.cs` (added)
 - `unity/Packages/com.sam11.core/Tests/TestBattle.cs.meta` (added)
+
+### Phase 20-3 결과 (2027-01-02)
+
+사용자가 Phase 20-2를 해 보고 준 의견을 고쳤다.
+
+| 의견 | 고친 것 |
+|---|---|
+| 창이 너무 작다 | 시험 때 쓴 작은 크기가 저장돼 그대로 열렸다. 이제 늘 화면 높이의 80%로 가운데에 열린다. 1470×956 화면에서 1182×767로 확인 |
+| 끌어도 지도가 덜 따라온다 | 잡은 땅이 마우스 끝에 그대로 붙는다. 앱에서 여섯 방향으로 끌어 잰 차이가 0.0픽셀 |
+| 확대와 축소가 안 된다 | 휠, 두 손가락 밀기, 벌리기, `+`·`-` 글쇠, 위쪽 단추로 된다. macOS 휠·벌리기 이벤트를 앱 안에 흘려 넣어 확인. 가리킨 곳은 제자리에 있다 |
+| 대표 장수와 부대의 능력이 안 보인다 | 카드에 공격력, 방어력, 주장과 부장의 능력이 나온다. 부장이 올려 준 능력에는 그 이름이 붙는다. 복양 전장의 다섯 부대에 부장을 태웠다 |
+| 붙어 있어야만 공격되는 것이 어색하다 | 이번 턴에 닿는 적이면 [다가가서 공격] 한 번으로 옮겨 가서 친다. 설 칸은 초록으로 미리 보인다 |
+| "목표로 정하기"가 어색하다 | "이번 턴에 바로"와 "여러 턴 맡기기"로 나누고 [계속 추격하기], [성으로 진격하기], [이곳까지 행군하기]로 바꿨다 |
+
+- 명령줄 시험 43개, Unity 시험 64개가 통과했다. 부장을 태운 뒤에도 AI끼리 400판의 승률은 52:48이다.
+- 확대와 끌기의 실제 손 느낌, Windows의 휠은 미검증이다.
+- 회피와 반격 확률, 공격받을 때 고르는 방법은 사용자 결정을 기다린다(DC-37).
+- 켜 둔 앱을 덮어쓰지 않고 시험하려면 빌드 명령에 `-out 경로`를 붙인다.
+
+Files:
+- `docs/DESIGN.md` (modified)
+- `docs/IMPLEMENT.md` (modified)
+- `docs/MANUAL_TEST_CHECKLIST.md` (modified)
+- `docs/RULES.md` (modified)
+- `handsoff.md` (modified)
+- `unity/Assets/Scenes/Battlefield.unity` (modified)
+- `unity/Assets/Scripts/Editor/Build.cs` (modified)
+- `unity/Assets/Scripts/View/Battlefield.cs` (modified)
+- `unity/Assets/Scripts/View/CameraRig.cs` (modified)
+- `unity/Assets/Scripts/View/CommandDesk.cs` (modified)
+- `unity/Assets/Scripts/View/DevCapture.cs` (modified)
+- `unity/Assets/Scripts/View/Hud.cs` (modified)
+- `unity/Assets/Scripts/View/Words.cs` (modified)
+- `unity/Assets/StreamingAssets/Data/battle-puyang.json` (modified)
+- `unity/Packages/com.sam11.core/Runtime/Battle.cs` (modified)
+- `unity/Packages/com.sam11.core/Runtime/Combat.cs` (modified)
+- `unity/Packages/com.sam11.core/Runtime/FactionView.cs` (modified)
+- `unity/Packages/com.sam11.core/Tests/BattleTests.cs` (modified)
+- `unity/ProjectSettings/ProjectSettings.asset` (modified)
+- `unity/Assets/Plugins.meta` (added)
+- `unity/Assets/Plugins/macOS.meta` (added)
+- `unity/Assets/Plugins/macOS/Sam11Zoom.dylib` (added)
+- `unity/Assets/Plugins/macOS/Sam11Zoom.dylib.meta` (added)
+- `unity/Assets/Scripts/View/WindowStart.cs` (added)
+- `unity/Assets/Scripts/View/WindowStart.cs.meta` (added)
+- `unity/Assets/Scripts/View/ZoomInput.cs` (added)
+- `unity/Assets/Scripts/View/ZoomInput.cs.meta` (added)
+- `unity/Native/build.sh` (added)
+- `unity/Native/zoom.m` (added)
 
 ## Phase 21 — C# 규칙 엔진 2: 거점·내정·인물·작전·외교·AI (예정)
 
