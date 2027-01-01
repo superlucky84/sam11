@@ -163,16 +163,22 @@ Files:
 - `src/ui/store.ts` (added)
 - `src/ui/styles.css` (added)
 
-## Phase 5 — Test Hardening
+## Phase 5 — Test Hardening (완료)
 
 Refs: RQ-1, RQ-4, RQ-5, RQ-6, RQ-7, RQ-8, RQ-10, DC-1, DC-5, DC-6, DC-7, M-1, M-4, M-5, M-6, M-7, M-8, M-10
 
 진입 조건은 Phase 4 완료다. 기준 시험은 전체 단위/시뮬레이션 테스트와 경계값 회귀 스위트 통과다.
 
-- [ ] 경계 조건(AP 0, 병량 고갈, 포위 ZOC, 맵 가장자리 강제 이동, 3중 화구 연쇄, 최후 도시 함락 시 멸망/승리, 손상된 세이브 JSON 복원 거부)을 테스트로 보강한다.
-- [ ] 저작권 클린 점검(타사 상표·추출 데이터 미포함 검증) 및 타입/린트/빌드 무경고 상태를 확보한다.
+- [x] 경계 조건(AP 0, 병량 고갈, 포위 ZOC, 맵 가장자리 강제 이동, 3중 화구 연쇄, 최후 도시 함락 시 멸망/승리, 손상된 세이브 JSON 복원 거부)을 테스트로 보강한다.
+- [x] 저작권 클린 점검(타사 상표·추출 데이터 미포함 검증, 12종 초상화·한지 에셋 무결성) 및 타입/린트/빌드 무경고 상태를 확보한다.
 
 종료 조건은 모든 자동 테스트와 빌드·클린 점검이 오류 없이 통과하는 것이다.
+
+`npm run typecheck`, `npm test`(9파일 44테스트 통과), `npm run build` 통과를 확인했다.
+
+Files:
+- `docs/IMPLEMENT.md` (modified)
+- `tests/core/hardening.test.ts` (added)
 
 ## Phase 6 — Integration Test
 
