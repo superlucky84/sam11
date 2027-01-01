@@ -67,18 +67,35 @@ Files:
 - `tsconfig.json` (added)
 - `vite.config.ts` (added)
 
-## Phase 2 — 내정·전투·화계·특기 30종 시뮬레이션 엔진
+## Phase 2 — 내정·전투·화계·특기 30종 시뮬레이션 엔진 (완료)
 
 Refs: RQ-4, RQ-5, RQ-6, RQ-7, RQ-10, DC-4, DC-5, DC-6, M-4, M-5, M-6, M-7, M-10
 
 진입 조건은 Phase 1 완료다. 기준 시험은 결정론적 시드 기반 단위 테스트 스위트 통과다.
 
-- [ ] 10일(순) 턴 정산, 세력 행동력(AP), 도시 개발 구획 건설 및 인접 시설 흡수 합병(Lv1→3), 모병·훈련·치안·수송(`src/core/domestic.ts`)을 구현한다.
-- [ ] 5병과 상성, 주장+부장 부대 편성, 전법(강제 이동·범위 타격·회심), 도시 공성·점령(`src/core/combat.ts`)을 구현한다.
-- [ ] 화계, 화구 설치, 풍향 확산, BFS 연쇄 폭발 및 연쇄 범위 미리보기 계산(`src/core/fire.ts`)을 구현한다.
-- [ ] 이벤트 훅 기반 오리지널 특기 30종(`src/core/traits.ts`)과 상태 직렬화/승패 판정(`src/core/engine.ts`)을 구현한다.
+- [x] 10일(순) 턴 정산, 세력 행동력(AP), 도시 개발 구획 건설 및 인접 시설 흡수 합병(Lv1→3), 모병·훈련·치안·수송(`src/core/domestic.ts`)을 구현한다.
+- [x] 5병과 상성, 주장+부장 부대 편성, 전법(강제 이동·범위 타격·회심), 도시 공성·점령(`src/core/combat.ts`)을 구현한다.
+- [x] 화계, 화구 설치, 풍향 확산, BFS 연쇄 폭발 및 연쇄 범위 미리보기 계산(`src/core/fire.ts`)을 구현한다.
+- [x] 이벤트 훅 기반 오리지널 특기 30종(`src/core/traits.ts`)과 상태 직렬화/승패 판정(`src/core/engine.ts`)을 구현한다.
 
 종료 조건은 내정 합병, 5병과 전법, 화계 연쇄, 특기 30종 각각의 회귀 테스트 100% 통과다.
+
+`npm run typecheck`, `npm test`(7파일 34테스트 통과), `npm run build` 통과 및 `src/core/` DOM 의존성 0건을 확인했다.
+
+Files:
+- `docs/IMPLEMENT.md` (modified)
+- `docs/MANUAL_TEST_CHECKLIST.md` (modified)
+- `handsoff.md` (modified)
+- `src/core/combat.ts` (added)
+- `src/core/domestic.ts` (added)
+- `src/core/engine.ts` (added)
+- `src/core/fire.ts` (added)
+- `src/core/index.ts` (added)
+- `src/core/traits.ts` (added)
+- `tests/core/combat.test.ts` (added)
+- `tests/core/domestic.test.ts` (added)
+- `tests/core/fire.test.ts` (added)
+- `tests/core/traits.test.ts` (added)
 
 ## Phase 3 — 계층형 Utility AI & 헤드리스 자동 시뮬레이션
 

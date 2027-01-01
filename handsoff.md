@@ -1,27 +1,25 @@
 # sam11 · 개발 인수인계
 
-**Phase 1 완료 · 2026-12-31** — Vite + TypeScript + React + Vitest 스캐폴딩, 순수 결정론적 헥스·ZOC·경로탐색·시드 RNG 코어, 그리고 저작권 클린 오리지널 중원 6도시·4세력·48장수·30특기 DB와 단위 테스트를 완료했다.
+**Phase 2 완료 · 2026-12-31** — 내정 구획 흡수 합병(Lv1→3), 5병과 전투·전법·공성·점령, 화계 및 화구 BFS 연쇄 폭발, 이벤트 훅 기반 오리지널 특기 30종, 마스터 엔진·저장/복원 직렬화와 34개 자동 회귀 테스트를 완료했다.
 
 ## 완료된 작업
 
 - **Phase 0**: 피벗 브랜치 `pivot/original-hex-strategy` 생성, 기존 `lab/` 제거, 4종 정본 문서 확정 (커밋 `977861a`)
-- **Phase 1**:
-  - Vite 6 + TypeScript 5.7(strict + `noUncheckedIndexedAccess`) + React 19 + Vitest 3 스캐폴딩 및 최소 `src/App.tsx` 셸 구축
-  - `src/core/types.ts`: 헥스·지형·장수·특기·도시·구획·부대·화계·직렬화 가능 `GameState` 도메인 모델 정의
-  - `src/core/rng.ts`: 직렬화 가능한 결정론적 `Mulberry32` PRNG
-  - `src/core/hex.ts`: Pointy-top Axial ↔ odd-r 변환, 거리/이웃/링/픽셀 변환, 지형·병과·특기 이동 비용, ZOC 정지 및 ZOC→ZOC 횡이동 차단, Dijkstra 이동 범위 탐색(`computeReachableHexes`), A* 최단 경로(`findShortestPath`)
-  - `src/data/`: 오리지널 특기 30종(`traits.json`), 역사 장수 48명(`officers.json`, 대표 12명 `portraitKey` 지정), 중원 32×24(768헥스)·6도시(각 12개발 구획)·2관문·4세력 시나리오(`scenario-zhongyuan.json`), 스키마 검증기(`index.ts`)
-  - 검증: `npm run typecheck`, `npm test`(3파일 16테스트 통과 — 30특기 전수 커버, 6도시 간 상호 경로 연결성, `src/core/` DOM 의존성 0건, 저작권 클린 문자열 감사), `npm run build` 통과
+- **Phase 1**: Vite/TS/React/Vitest 스캐폴딩, 헥스·ZOC·A*·Mulberry32 RNG, 오리지널 중원 32×24·6도시·4세력·48장수·30특기 DB 구축 (커밋 `270cf6b`)
+- **Phase 2**:
+  - `src/core/traits.ts`: 8종 이벤트 훅 기반 오리지널 특기 30종 전수 레지스트리
+  - `src/core/domestic.ts`: 10일(순) 턴 정산, AP 회복/차감, 구획 건설 및 인접 동일 시설 흡수 합병(Lv1→2→3), 모병·훈련·치안·수송, 부대 병량 소모·탈영
+  - `src/core/fire.ts`: 화구/업화구 설치, 풍향 확산, BFS 연쇄 폭발 및 UI·실행 공용 `previewFireChain`
+  - `src/core/combat.ts`: 5병과 상성, 주장+부장 2명 편성(최고 능력치·최고 적성·특기 합산), 8종 병과 전법(강제 이동·횡소·관통·화시 등), 혼란 계략, 공성/도시 점령/세력 멸망
+  - `src/core/engine.ts`: 시나리오 초기 상태, 불변 스타일 `dispatchCommand`, 턴/달력/풍향 진행, 천하통일 판정, JSON 저장/복원 검증
+  - 검증: `npm run typecheck`, `npm test`(7파일 34테스트 통과 — 특기 30종 전수, 내정 합병, 5병과 전법, 화계 1:1 미리보기 일치, 공성 점령, 저장/복원, `src/core/` DOM 의존성 0건), `npm run build` 통과
 
 ## 다음 재개 지점
 
-1. **Phase 2 착수**: [IMPLEMENT.md](docs/IMPLEMENT.md) 기준 내정·전투·화계·특기 30종 시뮬레이션 엔진 구현
-   - `src/core/traits.ts`: 이벤트 훅 기반 오리지널 특기 30종 레지스트리
-   - `src/core/domestic.ts`: 10일 턴 정산, AP, 개발 구획 건설 및 Lv1→3 흡수 합병, 모병·훈련·치안·수송
-   - `src/core/combat.ts`: 5병과 상성, 주장+부장 편성, 전법(강제 이동·범위 타격·회심), 도시 공성·점령
-   - `src/core/fire.ts`: 화계, 화구 설치, 풍향 확산, BFS 연쇄 폭발 및 미리보기 계산
-   - `src/core/engine.ts`: 시나리오 초기 상태 생성, Command 적용, 승패 판정, JSON 저장/복원
-2. Phase 2 단위 테스트(내정 합병, 5병과 전법, 화계 연쇄, 특기 30종 전수 회귀 테스트) 통과 후 Phase 3(Utility AI) 진행
+1. **Phase 3 착수**: [IMPLEMENT.md](docs/IMPLEMENT.md) 기준 계층형 Utility AI (`src/core/ai.ts`) 구현
+   - 세력 전략(공격/방어/내정 우선 도시 선정) → 도시 내정·합병·모병·출진 → 부대 전술(이동·전법·화계·집중 공격·공성·퇴각)
+   - 다중 시드(최소 5개 시드) AI vs AI 50턴 헤드리스 시뮬레이션 테스트(`tests/core/ai.test.ts`) 통과
+2. 이후 Phase 4(2D 수묵화 Canvas UI, QoL 미리보기, 대표 장수 AI 수묵화 초상화 8~12장 생성) → Phase 5(Test Hardening) → Phase 6(Integration Test) 진행
 
 ## 미결 사항 (TBD) 및 블로커
 
@@ -31,5 +29,5 @@
 
 ## 최신 기준 커밋
 
-- Phase 0 커밋: `977861a`
-- 현재 브랜치: `pivot/original-hex-strategy` (Phase 1 커밋 및 푸시 예정)
+- Phase 1 커밋: `270cf6b`
+- 현재 브랜치: `pivot/original-hex-strategy` (Phase 2 커밋 및 푸시 예정)
