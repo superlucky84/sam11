@@ -15,7 +15,6 @@ namespace Sam11.Core
         public int Troops { get; set; }
         public int Morale { get; set; }
         public Composure Composure { get; set; }
-        public bool YieldSpent { get; set; }
         public bool Focused { get; set; }
 
         public int Food, RemainingMove;

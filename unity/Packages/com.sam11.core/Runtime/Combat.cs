@@ -179,7 +179,6 @@ namespace Sam11.Core
         /// <summary>흘려 물러날 칸. 공격자에게서 멀어지고, 다른 적과 떨어져 있고, 곧은 방향인 칸을 먼저 고른다.</summary>
         private static HexCoord? YieldTo(IBattlefield field, ICombatant attacker, ICombatant defender)
         {
-            if (defender.YieldSpent) return null;
             int distance = Hex.Distance(attacker.Coord, defender.Coord);
             HexCoord straight = defender.Coord * 2 - attacker.Coord;
             int Score(HexCoord c) =>

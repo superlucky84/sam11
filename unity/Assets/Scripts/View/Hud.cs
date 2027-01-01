@@ -39,7 +39,7 @@ namespace Sam11.View
     /// <summary>공격받았을 때 고르는 대응 하나</summary>
     public sealed class Reply
     {
-        public string Title, Chance, Damage, After;
+        public string Title, About, Chance, Damage, After;
         /// <summary>주장이 스스로 고를 대응이면 붙이는 말</summary>
         public string Tag;
         /// <summary>고를 수 없으면 그 이유</summary>
@@ -438,7 +438,8 @@ namespace Sam11.View
                 button.style.alignItems = Align.Center;
                 Pad(button, 10, 9);
                 row.Add(button);
-                Text(button, reply.Title, 16, Paper, true).style.marginBottom = 4;
+                Text(button, reply.Title, 16, Paper, true).style.marginBottom = 2;
+                Text(button, reply.About, 12, Dim).style.marginBottom = 6;
                 if (reply.Blocked != null) Text(button, reply.Blocked, 12, Dim);
                 else
                 {

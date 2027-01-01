@@ -17,7 +17,6 @@ namespace Sam11.Core.Tests
             public int Morale { get; set; }
             public UnitProfile Profile { get; set; }
             public Composure Composure => Composure.Steady;
-            public bool YieldSpent => false;
             public bool Focused => false;
         }
 

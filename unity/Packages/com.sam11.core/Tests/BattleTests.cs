@@ -263,22 +263,22 @@ namespace Sam11.Core.Tests
         }
 
         [Test]
-        public void 흘려_물러나기는_맞더라도_한_턴에_한_번만_쓴다()
+        public void 물러날_칸이_있으면_한_턴에_여러_번_흘려_물러난다()
         {
-            for (uint seed = 1; seed < 50; seed++)
+            Battle battle = TestBattle.Start(3, new[]
             {
-                Battle battle = TestBattle.Start(seed, Facing, player: "wei");
-                battle.EndTurn().Do();
-                battle.Act("lu-1", UnitAction.Attack("wei-1")).Do();
-                if (!Hit(battle.Respond(Response.Yield).Do()).Hit) continue;
-                FactionView view = battle.ViewFor("wei");
-                Assert.IsFalse(view.PreviewAttack(view.Unit("lu-1"), view.Unit("wei-1")).Any(f => f.Response == Response.Yield));
-                battle.EndTurn().Do();
-                view = battle.ViewFor("wei");
-                Assert.AreEqual(3, view.PreviewAttack(view.Unit("lu-1"), view.Unit("wei-1")).Count, "자기 차례가 오면 다시 쓴다");
-                return;
+                "wei-1 xiahou_dun cavalry 9000 9,7", "lu-1 gao_shun spear 3000 8,7", "lu-2 cao_xing bow 3000 7,7",
+            }, player: "wei");
+            battle.EndTurn().Do();
+            for (int i = 1; i <= 2; i++)
+            {
+                FactionView view = battle.ViewFor("lu");
+                KnownUnit foe = view.Unit("lu-" + i);
+                HexCoord spot = view.SpotAgainst(foe, view.Unit("wei-1")).Value;
+                if (spot != foe.Coord) battle.Move(foe.Id, spot).Do();
+                battle.Act(foe.Id, UnitAction.Attack("wei-1")).Do();
+                Assert.AreEqual(Response.Yield, Hit(battle.Respond(Response.Yield).Do()).Response, $"{i}번째");
             }
-            Assert.IsTrue(false, "한 번도 맞지 않았다");
         }
 
         [Test]

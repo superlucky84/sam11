@@ -10,11 +10,14 @@ namespace Sam11.View
         private static readonly string[] Branches = { "검병", "창병", "극병", "노병", "기병" };
         private static readonly string[] Terrains = { "평지", "숲", "산", "강", "여울", "길", "성", "관문", "구획" };
         private static readonly string[] Responses = { "맞받아치기", "굳게 지키기", "흘려 물러나기" };
+        private static readonly string[] Meanings = { "다 맞더라도 세게 되친다", "덜 다치고 약하게 되친다", "잘 피하지만 맞으면 크게 다친다" };
         private static readonly string[] Decades = { "상순", "중순", "하순" };
 
         public static string Of(Branch branch) => Branches[(int)branch];
         public static string Of(Terrain terrain) => Terrains[(int)terrain];
         public static string Of(Response response) => Responses[(int)response];
+        /// <summary>대응의 얻는 것과 약점 (규칙서 RL-211)</summary>
+        public static string About(Response response) => Meanings[(int)response];
 
         /// <summary>맡긴 일의 이름 (규칙서 RL-116)</summary>
         public static string Of(OrderKind kind) => kind == OrderKind.Destroy ? "계속 추격하기" : kind == OrderKind.Capture ? "성으로 진격하기"

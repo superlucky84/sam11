@@ -13,8 +13,6 @@ namespace Sam11.Core
         int MaxTroops { get; }
         int Morale { get; }
         Composure Composure { get; }
-        /// <summary>이번 턴에 이미 흘려 물러나기를 썼는지 (규칙서 RL-212)</summary>
-        bool YieldSpent { get; }
         /// <summary>집중하고 있는지 (규칙서 RL-219)</summary>
         bool Focused { get; }
     }

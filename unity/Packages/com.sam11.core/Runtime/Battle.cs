@@ -261,7 +261,6 @@ namespace Sam11.Core
                 AttackerId = attacker.Id, DefenderId = defender.Id, Response = response, Hit = _random.Chance(odds.HitChance),
             };
             bool confused = false;
-            if (response == Response.Yield) defender.YieldSpent = true;
             if (e.Hit)
             {
                 AttackRules rules = _state.Rules.Attack;
@@ -517,7 +516,7 @@ namespace Sam11.Core
             }
             foreach (UnitState unit in units)
             {
-                unit.Acted = unit.YieldSpent = unit.Focused = false;
+                unit.Acted = unit.Focused = false;
                 unit.Spirit = Math.Min(unit.Profile.Stats.Charm, unit.Spirit + (int)_state.Rules.Focus.Regen);
                 unit.MovedFrom = null;
                 unit.RemainingMove = unit.Profile.MoveBudget;

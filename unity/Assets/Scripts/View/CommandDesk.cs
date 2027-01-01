@@ -163,11 +163,11 @@ namespace Sam11.View
 
             Reply Show(Response response)
             {
-                var reply = new Reply { Title = $"{(int)response + 1}  {Words.Of(response)}", Do = () => Answer(response) };
+                var reply = new Reply { Title = $"{(int)response + 1}  {Words.Of(response)}", About = Words.About(response), Do = () => Answer(response) };
                 AttackForecast f = forecasts.FirstOrDefault(x => x.Response == response);
                 if (f == null)
                 {
-                    reply.Blocked = response == Response.Counter ? "반격이 닿지 않습니다" : mine.YieldSpent ? "이번 턴에 이미 썼습니다" : "물러날 칸이 없습니다";
+                    reply.Blocked = response == Response.Counter ? "반격이 닿지 않습니다" : "물러날 칸이 없습니다";
                     return reply;
                 }
                 reply.Chance = "맞을 확률 " + Words.Percent(f.HitChance);

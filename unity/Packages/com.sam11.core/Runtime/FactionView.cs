@@ -76,7 +76,6 @@ namespace Sam11.Core
         public int MaxTroops { get; }
         public int Morale { get; }
         public Composure Composure { get; }
-        public bool YieldSpent { get; }
         public bool Focused { get; }
         /// <summary>적 부대면 null</summary>
         public OwnUnit Own { get; }
@@ -96,7 +95,6 @@ namespace Sam11.Core
             MaxTroops = unit.MaxTroops;
             Morale = unit.Morale;
             Composure = unit.Composure;
-            YieldSpent = unit.YieldSpent;
             Focused = unit.Focused;
             Own = own ? new OwnUnit(unit) : null;
         }
@@ -111,7 +109,6 @@ namespace Sam11.Core
             MaxTroops = unit.MaxTroops;
             Morale = unit.Morale;
             Composure = unit.Composure;
-            YieldSpent = unit.YieldSpent;
             Focused = unit.Focused;
             Own = unit.Own;
             Coord = coord;
