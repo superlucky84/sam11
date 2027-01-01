@@ -4,12 +4,14 @@ import {
   BRANCH_LABELS,
   evaluateMoveModifiers,
   getTraitDefinition,
+  hexDistance,
   TACTIC_CATALOG,
   type AptitudeGrade,
   type CityState,
   type GameCommand,
   type GameState,
   type UnitBranch,
+  type UnitOrder,
 } from '../../core';
 import { Portrait } from './Portrait';
 
@@ -17,6 +19,7 @@ const BRANCHES: UnitBranch[] = ['cavalry', 'spear', 'halberd', 'bow', 'sword'];
 const APT_RANK: Record<AptitudeGrade, number> = { S: 4, A: 3, B: 2, C: 1 };
 
 type MarchSortKey = 'lead' | 'might' | 'intel' | 'aptitude';
+type OrderMode = 'none' | 'attack_city' | 'destroy_unit';
 
 interface MarchModalProps {
   state: GameState;
@@ -33,6 +36,36 @@ export function MarchModal({ state, city, onClose, onConfirm }: MarchModalProps)
     if (city.weapons.spear >= 3000) return 'spear';
     return 'sword';
   });
+
+  const enemyCities = useMemo(
+    () =>
+      Object.values(state.cities)
+        .filter((c) => c.factionId !== city.factionId)
+        .sort((a, b) => hexDistance(city.coord, a.coord) - hexDistance(city.coord, b.coord)),
+    [state.cities, city.factionId, city.coord],
+  );
+
+  const enemyUnits = useMemo(
+    () =>
+      Object.values(state.units)
+        .filter((u) => u.troops > 0 && u.factionId !== city.factionId)
+        .sort((a, b) => hexDistance(city.coord, a.coord) - hexDistance(city.coord, b.coord)),
+    [state.units, city.factionId, city.coord],
+  );
+
+  const [orderMode, setOrderMode] = useState<OrderMode>('none');
+  const [targetCityId, setTargetCityId] = useState<string>(() => enemyCities[0]?.id ?? '');
+  const [targetUnitId, setTargetUnitId] = useState<string>(() => enemyUnits[0]?.id ?? '');
+
+  const resolvedOrder: UnitOrder | null = useMemo(() => {
+    if (orderMode === 'attack_city' && targetCityId) {
+      return { kind: 'attack_city', targetCityId };
+    }
+    if (orderMode === 'destroy_unit' && targetUnitId) {
+      return { kind: 'destroy_unit', targetUnitId };
+    }
+    return null;
+  }, [orderMode, targetCityId, targetUnitId]);
 
   const availableOfficers = useMemo(() => {
     const list = Object.values(state.officers).filter(
@@ -316,6 +349,128 @@ export function MarchModal({ state, city, onClose, onConfirm }: MarchModalProps)
           })}
         </div>
 
+        {/* 4. Mission / Order Target Picker */}
+        <div
+          className="panel-section"
+          style={{
+            marginBottom: 12,
+            background: '#f7f0df',
+            borderColor: '#bfa987',
+          }}
+          data-testid="march-order-section"
+        >
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
+            <div style={{ fontSize: 12, fontWeight: 700 }}>
+              4. 부대 목표 설정 (자동 행군 · 경로상 적 부대 자동 교전)
+            </div>
+            <div style={{ display: 'flex', gap: 4 }}>
+              <button
+                type="button"
+                className={`btn ${orderMode === 'none' ? 'btn-active' : ''}`}
+                style={{ padding: '3px 8px', fontSize: 11 }}
+                onClick={() => setOrderMode('none')}
+              >
+                수동 지휘
+              </button>
+              <button
+                type="button"
+                className={`btn ${orderMode === 'attack_city' ? 'btn-active' : ''}`}
+                style={{ padding: '3px 8px', fontSize: 11 }}
+                disabled={enemyCities.length === 0}
+                data-testid="order-mode-city-btn"
+                onClick={() => {
+                  setOrderMode('attack_city');
+                  if (!targetCityId && enemyCities[0]) setTargetCityId(enemyCities[0].id);
+                }}
+              >
+                거점 공략
+              </button>
+              <button
+                type="button"
+                className={`btn ${orderMode === 'destroy_unit' ? 'btn-active' : ''}`}
+                style={{ padding: '3px 8px', fontSize: 11 }}
+                disabled={enemyUnits.length === 0}
+                data-testid="order-mode-unit-btn"
+                onClick={() => {
+                  setOrderMode('destroy_unit');
+                  if (!targetUnitId && enemyUnits[0]) setTargetUnitId(enemyUnits[0].id);
+                }}
+              >
+                부대 섬멸 ({enemyUnits.length})
+              </button>
+            </div>
+          </div>
+
+          {orderMode === 'none' && (
+            <div style={{ fontSize: 11, color: 'var(--ink-secondary)' }}>
+              목표 없이 성 밖에 출진합니다. 출진 후 직접 이동·전법 명령을 내릴 수 있습니다.
+            </div>
+          )}
+
+          {orderMode === 'attack_city' && (
+            <div>
+              <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 5 }}>
+                {enemyCities.map((c) => {
+                  const cf = state.factions[c.factionId]!;
+                  const selected = targetCityId === c.id;
+                  return (
+                    <button
+                      key={c.id}
+                      type="button"
+                      className={`btn ${selected ? 'btn-active' : ''}`}
+                      style={{ padding: '4px 8px', fontSize: 11 }}
+                      data-testid={`target-city-${c.id}`}
+                      onClick={() => setTargetCityId(c.id)}
+                    >
+                      <span style={{ color: cf.color }}>●</span> {c.name} ({cf.shortName} ·{' '}
+                      {hexDistance(city.coord, c.coord)}칸 · 병력 {(c.troops / 1000).toFixed(1)}k)
+                    </button>
+                  );
+                })}
+              </div>
+              <div style={{ fontSize: 11, color: 'var(--ink-secondary)' }}>
+                출진 즉시 목표 거점으로 진군하며, 중간에 만나는 타국 부대는 장애물로 판단해 자동 교전하며 돌파합니다.
+              </div>
+            </div>
+          )}
+
+          {orderMode === 'destroy_unit' && (
+            <div>
+              {enemyUnits.length === 0 ? (
+                <div style={{ fontSize: 11, color: 'var(--ink-muted)' }}>
+                  현재 전장에 출진 중인 타국 부대가 없습니다.
+                </div>
+              ) : (
+                <>
+                  <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 5 }}>
+                    {enemyUnits.map((eu) => {
+                      const ef = state.factions[eu.factionId]!;
+                      const eLeader = state.officers[eu.officerIds[0]!]?.name ?? eu.id;
+                      const selected = targetUnitId === eu.id;
+                      return (
+                        <button
+                          key={eu.id}
+                          type="button"
+                          className={`btn ${selected ? 'btn-active' : ''}`}
+                          style={{ padding: '4px 8px', fontSize: 11 }}
+                          data-testid={`target-unit-${eu.id}`}
+                          onClick={() => setTargetUnitId(eu.id)}
+                        >
+                          <span style={{ color: ef.color }}>●</span> {eLeader} ({BRANCH_LABELS[eu.branch]}{' '}
+                          {eu.troops.toLocaleString()} · {hexDistance(city.coord, eu.coord)}칸)
+                        </button>
+                      );
+                    })}
+                  </div>
+                  <div style={{ fontSize: 11, color: 'var(--ink-secondary)' }}>
+                    선택한 적 부대를 추적해 섬멸하며, 이동 중 가로막는 다른 적 부대와도 자동 교전합니다.
+                  </div>
+                </>
+              )}
+            </div>
+          )}
+        </div>
+
         <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
           <button type="button" className="btn" onClick={onClose}>
             취소
@@ -333,11 +488,12 @@ export function MarchModal({ state, city, onClose, onConfirm }: MarchModalProps)
                 branch,
                 troops: clampedTroops,
                 food: recommendedFood,
+                order: resolvedOrder,
               });
               onClose();
             }}
           >
-            출진 확정
+            {resolvedOrder ? '목표 출진 확정' : '출진 확정'}
           </button>
         </div>
       </div>

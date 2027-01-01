@@ -1,3 +1,4 @@
+import { useMemo, useState } from 'react';
 import {
   BRANCH_LABELS,
   CONFUSE_MORALE_COST,
@@ -6,9 +7,11 @@ import {
   getAvailableTacticsForUnit,
   getTraitDefinition,
   getUnitDerivedStats,
+  getUnitOrderSummary,
   hexDistance,
   type GameCommand,
   type GameState,
+  type UnitOrder,
   type UnitState,
 } from '../../core';
 import type { ActionMode } from '../store';
@@ -36,12 +39,36 @@ export function UnitPanel({
   const commander = state.officers[unit.officerIds[0]!]!;
   const deputies = unit.officerIds.slice(1).map((id) => state.officers[id]).filter(Boolean);
   const tactics = getAvailableTacticsForUnit(unit);
+  const orderSummary = getUnitOrderSummary(state, unit.factionId, unit.order);
+
+  const [editingOrder, setEditingOrder] = useState(false);
+
+  const enemyCities = useMemo(
+    () =>
+      Object.values(state.cities)
+        .filter((c) => c.factionId !== unit.factionId)
+        .sort((a, b) => hexDistance(unit.coord, a.coord) - hexDistance(unit.coord, b.coord)),
+    [state.cities, unit.factionId, unit.coord],
+  );
+
+  const enemyUnits = useMemo(
+    () =>
+      Object.values(state.units)
+        .filter((u) => u.troops > 0 && u.factionId !== unit.factionId)
+        .sort((a, b) => hexDistance(unit.coord, a.coord) - hexDistance(unit.coord, b.coord)),
+    [state.units, unit.factionId, unit.coord],
+  );
 
   const adjacentFriendlyCity = Object.values(state.cities).find(
     (c) => c.factionId === unit.factionId && hexDistance(c.coord, unit.coord) <= 1,
   );
 
   const canAct = isOwnerTurn && !unit.acted && unit.confusedTurns === 0;
+
+  const applyOrder = (order: UnitOrder | null) => {
+    onCommand({ type: 'set_unit_order', unitId: unit.id, order });
+    setEditingOrder(false);
+  };
 
   return (
     <>
@@ -118,6 +145,131 @@ export function UnitPanel({
             );
           })}
         </div>
+      </div>
+
+      {/* Mission / Order Management Panel */}
+      <div className="panel-section" data-testid="unit-order-panel">
+        <h3>
+          <span>부대 목표 (자동 행군 · 교전)</span>
+          <span
+            style={{
+              fontWeight: 700,
+              fontSize: 11,
+              color: orderSummary?.valid ? 'var(--cinnabar)' : 'var(--ink-muted)',
+            }}
+          >
+            {orderSummary?.valid ? orderSummary.label : '수동 지휘'}
+          </span>
+        </h3>
+        <div style={{ fontSize: 11, color: 'var(--ink-secondary)', marginBottom: 8 }}>
+          {orderSummary?.valid
+            ? '턴 종료 시 자동 진군하며, 경로에서 조우한 적 부대는 장애물로 판단해 자동 교전합니다.'
+            : '목표를 지정하면 매 턴 자동으로 진군하며 만나는 적과 자동 전투를 벌입니다.'}
+        </div>
+        {isOwnerTurn && (
+          <>
+            <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+              <button
+                type="button"
+                className={`btn ${editingOrder ? 'btn-active' : ''}`}
+                style={{ padding: '4px 9px', fontSize: 11.5 }}
+                onClick={() => setEditingOrder((v) => !v)}
+              >
+                {editingOrder ? '선택 닫기' : orderSummary?.valid ? '목표 변경' : '목표 설정'}
+              </button>
+              {orderSummary?.valid && (
+                <>
+                  <button
+                    type="button"
+                    className="btn btn-primary"
+                    style={{ padding: '4px 9px', fontSize: 11.5 }}
+                    disabled={!canAct}
+                    data-testid="execute-order-btn"
+                    onClick={() => onCommand({ type: 'execute_unit_order', unitId: unit.id })}
+                  >
+                    즉시 임무 수행
+                  </button>
+                  <button
+                    type="button"
+                    className="btn"
+                    style={{ padding: '4px 9px', fontSize: 11.5 }}
+                    onClick={() => applyOrder(null)}
+                  >
+                    목표 해제
+                  </button>
+                </>
+              )}
+            </div>
+
+            {editingOrder && (
+              <div
+                style={{
+                  marginTop: 8,
+                  padding: 8,
+                  borderRadius: 5,
+                  background: '#f7efdc',
+                  border: '1px solid #cbb58d',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: 6,
+                }}
+              >
+                <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--ink-primary)' }}>
+                  거점 공략 (타국 도시 선택)
+                </div>
+                <div style={{ display: 'flex', gap: 5, flexWrap: 'wrap' }}>
+                  {enemyCities.map((c) => {
+                    const cf = state.factions[c.factionId]!;
+                    const active =
+                      unit.order?.kind === 'attack_city' && unit.order.targetCityId === c.id;
+                    return (
+                      <button
+                        key={c.id}
+                        type="button"
+                        className={`btn ${active ? 'btn-active' : ''}`}
+                        style={{ padding: '3px 7px', fontSize: 11 }}
+                        onClick={() => applyOrder({ kind: 'attack_city', targetCityId: c.id })}
+                      >
+                        <span style={{ color: cf.color }}>●</span> {c.name} (
+                        {hexDistance(unit.coord, c.coord)}칸)
+                      </button>
+                    );
+                  })}
+                </div>
+
+                <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--ink-primary)', marginTop: 2 }}>
+                  부대 섬멸 (타국 야전 부대 선택)
+                </div>
+                {enemyUnits.length === 0 ? (
+                  <div style={{ fontSize: 11, color: 'var(--ink-muted)' }}>
+                    출진 중인 적 부대가 없습니다.
+                  </div>
+                ) : (
+                  <div style={{ display: 'flex', gap: 5, flexWrap: 'wrap' }}>
+                    {enemyUnits.map((eu) => {
+                      const ef = state.factions[eu.factionId]!;
+                      const eLeader = state.officers[eu.officerIds[0]!]?.name ?? eu.id;
+                      const active =
+                        unit.order?.kind === 'destroy_unit' && unit.order.targetUnitId === eu.id;
+                      return (
+                        <button
+                          key={eu.id}
+                          type="button"
+                          className={`btn ${active ? 'btn-active' : ''}`}
+                          style={{ padding: '3px 7px', fontSize: 11 }}
+                          onClick={() => applyOrder({ kind: 'destroy_unit', targetUnitId: eu.id })}
+                        >
+                          <span style={{ color: ef.color }}>●</span> {eLeader} (
+                          {eu.troops.toLocaleString()} · {hexDistance(unit.coord, eu.coord)}칸)
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            )}
+          </>
+        )}
       </div>
 
       {isOwnerTurn && (

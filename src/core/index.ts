@@ -5,5 +5,6 @@ export * from './traits';
 export * from './domestic';
 export * from './fire';
 export * from './combat';
+export * from './orders';
 export * from './engine';
 export * from './ai';

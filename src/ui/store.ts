@@ -81,6 +81,7 @@ export function useGameController() {
     (command: GameCommand): boolean => {
       let succeeded = false;
       let emittedVisuals: CommandVisualEvent[] = [];
+      let spawnedUnitId: string | null = null;
       setState((prev) => {
         const res = dispatchCommand(prev, command);
         if (!res.ok) {
@@ -89,9 +90,17 @@ export function useGameController() {
         }
         succeeded = true;
         emittedVisuals = res.visuals;
+        if (command.type === 'march_unit') {
+          const created = Object.keys(res.state.units).find((id) => !(id in prev.units));
+          if (created) spawnedUnitId = created;
+        }
         return res.state;
       });
       if (succeeded) {
+        if (spawnedUnitId) {
+          setSelectedUnitId(spawnedUnitId);
+          setSelectedCityId(null);
+        }
         if (emittedVisuals.length > 0) {
           setVisualBatch((prev) => ({
             id: (prev?.id ?? 0) + 1,

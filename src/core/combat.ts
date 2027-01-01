@@ -33,6 +33,7 @@ import type {
   OfficerStats,
   TerrainType,
   UnitBranch,
+  UnitOrder,
   UnitState,
 } from './types';
 
@@ -317,6 +318,7 @@ export interface MarchUnitParams {
   troops: number;
   food?: number;
   spawnCoord?: HexCoord;
+  order?: UnitOrder | null;
 }
 
 export function marchUnit(
@@ -372,7 +374,15 @@ export function marchUnit(
     return { ok: false, error: '출진 병량이 부족합니다 (최소 200).' };
   }
 
-  // Choose spawn hex: requested valid adjacent/city hex or first free neighbor around city
+  // Resolve target coordinate for target-facing spawn hex selection
+  let orderTargetCoord: HexCoord | null = null;
+  if (params.order?.kind === 'attack_city') {
+    orderTargetCoord = state.cities[params.order.targetCityId]?.coord ?? null;
+  } else if (params.order?.kind === 'destroy_unit') {
+    orderTargetCoord = state.units[params.order.targetUnitId]?.coord ?? null;
+  }
+
+  // Choose spawn hex: requested valid adjacent/city hex or best free neighbor facing order target
   let chosenSpawn: HexCoord | null = null;
   if (params.spawnCoord) {
     const d = hexDistance(city.coord, params.spawnCoord);
@@ -382,6 +392,11 @@ export function marchUnit(
   }
   if (!chosenSpawn) {
     const candidates = [...hexNeighbors(city.coord), city.coord];
+    if (orderTargetCoord) {
+      candidates.sort(
+        (a, b) => hexDistance(a, orderTargetCoord!) - hexDistance(b, orderTargetCoord!),
+      );
+    }
     for (const c of candidates) {
       if (isHexFreeForUnit(state, c, params.factionId)) {
         chosenSpawn = { ...c };
@@ -420,6 +435,7 @@ export function marchUnit(
     remainingMove: initialMove,
     acted: false,
     confusedTurns: 0,
+    order: params.order ?? null,
   };
 
   faction.ap -= AP_COST.march;
@@ -437,10 +453,19 @@ export function marchUnit(
 
   state.units[unitId] = unit;
   const leaderName = state.officers[params.officerIds[0]!]?.name ?? unitId;
+  let orderText = '';
+  if (params.order?.kind === 'attack_city') {
+    const targetCityName = state.cities[params.order.targetCityId]?.name ?? params.order.targetCityId;
+    orderText = ` [목표: ${targetCityName} 공략]`;
+  } else if (params.order?.kind === 'destroy_unit') {
+    const tu = state.units[params.order.targetUnitId];
+    const enemyLeader = tu ? (state.officers[tu.officerIds[0]!]?.name ?? tu.id) : params.order.targetUnitId;
+    orderText = ` [목표: ${enemyLeader} 부대 섬멸]`;
+  }
   pushLog?.(
     'combat',
     params.factionId,
-    `${city.name}에서 ${leaderName} 부대(${BRANCH_LABELS[params.branch]} ${troops.toLocaleString()}명)가 출진했습니다.`,
+    `${city.name}에서 ${leaderName} 부대(${BRANCH_LABELS[params.branch]} ${troops.toLocaleString()}명)가 출진했습니다.${orderText}`,
   );
   return { ok: true, unit };
 }

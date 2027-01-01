@@ -275,6 +275,7 @@ describe('core/combat & engine — 5 branches, tactics, siege, capture, and save
       remainingMove: 16,
       acted: false,
       confusedTurns: 0,
+      order: null,
     };
 
     const preview = previewCityAttack(state, 'u_siege', 'puyang');

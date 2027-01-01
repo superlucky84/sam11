@@ -8,6 +8,7 @@ import {
   getTile,
   getTraitDefinition,
   getUnitDerivedStats,
+  getUnitOrderSummary,
   hexDistance,
   hexEqual,
   hexKey,
@@ -22,6 +23,7 @@ import {
   type GameCommand,
   type GameState,
   type HexCoord,
+  type OfficerState,
   type ReachableHexInfo,
   type TerrainType,
   type UnitBranch,
@@ -161,40 +163,71 @@ function drawExtrudedCliff(
 
 function drawInkMountain25D(ctx: CanvasRenderingContext2D, cx: number, cy: number, r: number): void {
   ctx.save();
-  // Tall sumi-e twin mountain peaks rising above the plateau
-  ctx.fillStyle = '#6c665c';
+  // Distant misty ridge behind main peaks
+  ctx.fillStyle = 'rgba(116, 114, 104, 0.55)';
   ctx.beginPath();
-  ctx.moveTo(cx - r * 0.72, cy + r * 0.15);
-  ctx.lineTo(cx - r * 0.18, cy - r * 0.95);
-  ctx.lineTo(cx + r * 0.34, cy + r * 0.18);
+  ctx.moveTo(cx - r * 0.85, cy + r * 0.08);
+  ctx.lineTo(cx - r * 0.45, cy - r * 0.62);
+  ctx.lineTo(cx + r * 0.08, cy + r * 0.06);
   ctx.closePath();
   ctx.fill();
 
-  ctx.fillStyle = '#504a42';
+  // Main tall sumi-e mountain peak (lit left slope + shaded right slope)
+  ctx.fillStyle = '#787164';
   ctx.beginPath();
-  ctx.moveTo(cx - r * 0.1, cy + r * 0.22);
-  ctx.lineTo(cx + r * 0.3, cy - r * 0.74);
-  ctx.lineTo(cx + r * 0.76, cy + r * 0.22);
+  ctx.moveTo(cx - r * 0.72, cy + r * 0.18);
+  ctx.lineTo(cx - r * 0.16, cy - r * 1.04);
+  ctx.lineTo(cx - r * 0.02, cy + r * 0.18);
   ctx.closePath();
   ctx.fill();
 
-  // Snow/mist ink highlights on ridge crest
-  ctx.strokeStyle = 'rgba(248, 242, 228, 0.52)';
+  ctx.fillStyle = '#534d44';
+  ctx.beginPath();
+  ctx.moveTo(cx - r * 0.16, cy - r * 1.04);
+  ctx.lineTo(cx + r * 0.36, cy + r * 0.2);
+  ctx.lineTo(cx - r * 0.02, cy + r * 0.18);
+  ctx.closePath();
+  ctx.fill();
+
+  // Secondary rocky peak on right flank
+  ctx.fillStyle = '#686258';
+  ctx.beginPath();
+  ctx.moveTo(cx - r * 0.06, cy + r * 0.24);
+  ctx.lineTo(cx + r * 0.32, cy - r * 0.78);
+  ctx.lineTo(cx + r * 0.38, cy + r * 0.24);
+  ctx.closePath();
+  ctx.fill();
+
+  ctx.fillStyle = '#47413a';
+  ctx.beginPath();
+  ctx.moveTo(cx + r * 0.32, cy - r * 0.78);
+  ctx.lineTo(cx + r * 0.78, cy + r * 0.24);
+  ctx.lineTo(cx + r * 0.38, cy + r * 0.24);
+  ctx.closePath();
+  ctx.fill();
+
+  // Snow/mist ink highlights on ridge crest & base mist
+  ctx.strokeStyle = 'rgba(248, 242, 228, 0.58)';
   ctx.lineWidth = 1.4;
   ctx.beginPath();
-  ctx.moveTo(cx - r * 0.18, cy - r * 0.95);
-  ctx.lineTo(cx - r * 0.42, cy - r * 0.4);
-  ctx.moveTo(cx + r * 0.3, cy - r * 0.74);
-  ctx.lineTo(cx + r * 0.12, cy - r * 0.35);
+  ctx.moveTo(cx - r * 0.16, cy - r * 1.04);
+  ctx.lineTo(cx - r * 0.44, cy - r * 0.42);
+  ctx.moveTo(cx + r * 0.32, cy - r * 0.78);
+  ctx.lineTo(cx + r * 0.14, cy - r * 0.34);
   ctx.stroke();
 
-  ctx.strokeStyle = 'rgba(28, 24, 20, 0.6)';
+  ctx.fillStyle = 'rgba(244, 238, 224, 0.24)';
+  ctx.beginPath();
+  ctx.ellipse(cx, cy + r * 0.2, r * 0.68, r * 0.14, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.strokeStyle = 'rgba(28, 24, 20, 0.62)';
   ctx.lineWidth = 1.2;
   ctx.beginPath();
-  ctx.moveTo(cx - r * 0.18, cy - r * 0.95);
+  ctx.moveTo(cx - r * 0.16, cy - r * 1.04);
   ctx.lineTo(cx + r * 0.18, cy - r * 0.15);
-  ctx.moveTo(cx + r * 0.3, cy - r * 0.74);
-  ctx.lineTo(cx + r * 0.66, cy + r * 0.16);
+  ctx.moveTo(cx + r * 0.32, cy - r * 0.78);
+  ctx.lineTo(cx + r * 0.68, cy + r * 0.18);
   ctx.stroke();
   ctx.restore();
 }
@@ -235,13 +268,140 @@ function drawInkForest25D(ctx: CanvasRenderingContext2D, cx: number, cy: number,
 
 function drawInkWater(ctx: CanvasRenderingContext2D, cx: number, cy: number, r: number, ford: boolean): void {
   ctx.save();
-  ctx.strokeStyle = ford ? 'rgba(248, 242, 228, 0.7)' : 'rgba(230, 245, 250, 0.42)';
-  ctx.lineWidth = ford ? 1.5 : 1.1;
-  for (const dy of [-0.18, 0.14]) {
+  // Deep water inner shade for river channel depth
+  if (!ford) {
+    ctx.fillStyle = 'rgba(31, 68, 89, 0.28)';
     ctx.beginPath();
-    ctx.moveTo(cx - r * 0.42, cy + dy * r);
-    ctx.quadraticCurveTo(cx - r * 0.12, cy + (dy - 0.08) * r, cx + r * 0.12, cy + dy * r);
-    ctx.quadraticCurveTo(cx + r * 0.3, cy + (dy + 0.07) * r, cx + r * 0.44, cy + dy * r);
+    ctx.ellipse(cx, cy + 1, r * 0.56, r * 0.34, 0, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.strokeStyle = ford ? 'rgba(248, 242, 228, 0.76)' : 'rgba(232, 246, 252, 0.52)';
+  ctx.lineWidth = ford ? 1.6 : 1.15;
+  for (const dy of [-0.2, 0.02, 0.22]) {
+    ctx.beginPath();
+    ctx.moveTo(cx - r * 0.44, cy + dy * r);
+    ctx.quadraticCurveTo(cx - r * 0.14, cy + (dy - 0.08) * r, cx + r * 0.1, cy + dy * r);
+    ctx.quadraticCurveTo(cx + r * 0.3, cy + (dy + 0.07) * r, cx + r * 0.46, cy + dy * r);
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
+function drawRoundedRectPath(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  radius: number,
+): void {
+  ctx.beginPath();
+  ctx.moveTo(x + radius, y);
+  ctx.lineTo(x + w - radius, y);
+  ctx.quadraticCurveTo(x + w, y, x + w, y + radius);
+  ctx.lineTo(x + w, y + h - radius);
+  ctx.quadraticCurveTo(x + w, y + h, x + w - radius, y + h);
+  ctx.lineTo(x + radius, y + h);
+  ctx.quadraticCurveTo(x, y + h, x, y + h - radius);
+  ctx.lineTo(x, y + radius);
+  ctx.quadraticCurveTo(x, y, x + radius, y);
+  ctx.closePath();
+}
+
+/**
+ * Draws an RTK11-style commander portrait frame right next to a deployed unit on the map.
+ * Uses the cached AI ink-wash portrait JPEG when available, or draws an ink-wash archetype bust + hanja seal.
+ */
+function drawUnitCommanderBadge(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  size: number,
+  officer: OfficerState | undefined,
+  factionColor: string,
+  accentColor: string,
+  isSelected: boolean,
+  portraitImg: HTMLImageElement | null,
+): void {
+  ctx.save();
+  // Soft drop shadow
+  ctx.fillStyle = 'rgba(18, 14, 10, 0.38)';
+  drawRoundedRectPath(ctx, x + 1.5, y + 2, size, size, 4);
+  ctx.fill();
+
+  // Clipped portrait interior
+  ctx.save();
+  drawRoundedRectPath(ctx, x, y, size, size, 4);
+  ctx.clip();
+
+  if (portraitImg && portraitImg.complete && portraitImg.naturalWidth > 0) {
+    ctx.drawImage(portraitImg, x, y, size, size);
+  } else {
+    // Ink-wash parchment backdrop + archetype bust for non-AI officers
+    const grad = ctx.createRadialGradient(
+      x + size * 0.4,
+      y + size * 0.3,
+      2,
+      x + size * 0.5,
+      y + size * 0.5,
+      size * 0.85,
+    );
+    grad.addColorStop(0, '#faf3e3');
+    grad.addColorStop(1, '#dac8a6');
+    ctx.fillStyle = grad;
+    ctx.fillRect(x, y, size, size);
+
+    const isScholar =
+      officer && (officer.stats.intel >= 76 || officer.stats.politics >= 76) && officer.stats.might < 65;
+
+    // Cloak / armor shoulders
+    ctx.fillStyle = factionColor;
+    ctx.beginPath();
+    ctx.ellipse(x + size * 0.5, y + size * 0.96, size * 0.42, size * 0.34, 0, Math.PI, Math.PI * 2);
+    ctx.fill();
+
+    // Head
+    ctx.fillStyle = '#e7cca3';
+    ctx.beginPath();
+    ctx.arc(x + size * 0.5, y + size * 0.47, size * 0.19, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = '#33291f';
+    ctx.lineWidth = 0.9;
+    ctx.stroke();
+
+    // Scholar cap vs martial helmet
+    ctx.fillStyle = isScholar ? '#2b241d' : '#3d3730';
+    ctx.beginPath();
+    if (isScholar) {
+      ctx.rect(x + size * 0.35, y + size * 0.18, size * 0.3, size * 0.15);
+    } else {
+      ctx.arc(x + size * 0.5, y + size * 0.36, size * 0.2, Math.PI, Math.PI * 2);
+    }
+    ctx.fill();
+
+    // Tiny cinnabar hanja surname stamp
+    if (officer?.hanja) {
+      ctx.fillStyle = 'rgba(248, 241, 226, 0.9)';
+      ctx.fillRect(x + size - 10, y + 1.5, 8.5, 8.5);
+      ctx.fillStyle = '#a62c22';
+      ctx.font = `bold ${Math.max(7, Math.round(size * 0.3))}px serif`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(officer.hanja.slice(0, 1), x + size - 5.8, y + 6);
+    }
+  }
+  ctx.restore();
+
+  // Crisp faction-colored frame border
+  drawRoundedRectPath(ctx, x, y, size, size, 4);
+  ctx.strokeStyle = isSelected ? '#ffe066' : factionColor;
+  ctx.lineWidth = isSelected ? 2.2 : 1.7;
+  ctx.stroke();
+
+  if (isSelected) {
+    drawRoundedRectPath(ctx, x - 1, y - 1, size + 2, size + 2, 5);
+    ctx.strokeStyle = accentColor;
+    ctx.lineWidth = 0.9;
     ctx.stroke();
   }
   ctx.restore();
@@ -548,6 +708,8 @@ export function InkMapCanvas({
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const paperImageRef = useRef<HTMLImageElement | null>(null);
   const [paperLoaded, setPaperLoaded] = useState(false);
+  const portraitCacheRef = useRef<Map<string, HTMLImageElement | 'loading' | 'error'>>(new Map());
+  const [portraitTick, setPortraitTick] = useState(0);
 
   const [camera, setCamera] = useState<{ x: number; y: number; zoom: number }>({
     x: -720,
@@ -591,6 +753,27 @@ export function InkMapCanvas({
       setPaperLoaded(true);
     };
   }, []);
+
+  // Preload commander portraits for any unit currently deployed on the map
+  useEffect(() => {
+    const cache = portraitCacheRef.current;
+    for (const unit of Object.values(state.units)) {
+      if (unit.troops <= 0) continue;
+      const leader = state.officers[unit.officerIds[0]!];
+      const key = leader?.portraitKey;
+      if (!key || cache.has(key)) continue;
+      cache.set(key, 'loading');
+      const img = new Image();
+      img.onload = () => {
+        cache.set(key, img);
+        setPortraitTick((t) => t + 1);
+      };
+      img.onerror = () => {
+        cache.set(key, 'error');
+      };
+      img.src = `/assets/portraits/${key}.jpg`;
+    }
+  }, [state.units, state.officers]);
 
   // Center map on initial mount
   useEffect(() => {
@@ -1117,11 +1300,55 @@ export function InkMapCanvas({
       ctx.restore();
     }
 
-    // 6. Field Units with Smooth Path Interpolation, Charge Lunge & Zoom LOD Soldier Formations!
-    const zoomedInLOD = camera.zoom >= LOD_TROOPS_ZOOM;
+    // 5.5 Mission Trajectory Lines & Target Reticles for Ordered Units
     const sortedUnits = Object.values(state.units)
       .filter((u) => u.troops > 0)
       .sort((a, b) => a.coord.r - b.coord.r);
+
+    for (const unit of sortedUnits) {
+      const orderSummary = getUnitOrderSummary(state, unit.factionId, unit.order);
+      if (!orderSummary?.valid || !orderSummary.targetCoord) continue;
+      const isSelected = unit.id === selectedUnitId;
+      const faction = state.factions[unit.factionId]!;
+      // Show trajectory for selected unit or any player faction unit
+      if (!isSelected && !faction.isPlayer) continue;
+
+      const from = hexToWorld(unit.coord);
+      const to = hexToWorld(orderSummary.targetCoord);
+
+      ctx.save();
+      ctx.strokeStyle = isSelected ? '#d9381e' : 'rgba(184, 52, 34, 0.45)';
+      ctx.lineWidth = isSelected ? 2.6 : 1.5;
+      ctx.setLineDash([7, 5]);
+      ctx.beginPath();
+      ctx.moveTo(from.x, from.y);
+      ctx.lineTo(to.x, to.y);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      // Target reticle ring at objective
+      ctx.strokeStyle = isSelected ? '#ffd86b' : 'rgba(217, 56, 30, 0.6)';
+      ctx.lineWidth = isSelected ? 2.2 : 1.4;
+      ctx.beginPath();
+      ctx.arc(to.x, to.y - 4, isSelected ? 22 : 17, 0, Math.PI * 2);
+      ctx.stroke();
+
+      if (isSelected) {
+        const badgeText = unit.order?.kind === 'attack_city' ? '목표: 공략' : '목표: 섬멸';
+        ctx.font = 'bold 9.5px sans-serif';
+        const bw = ctx.measureText(badgeText).width + 10;
+        ctx.fillStyle = 'rgba(166, 44, 34, 0.92)';
+        ctx.fillRect(to.x - bw / 2, to.y - 38, bw, 14);
+        ctx.fillStyle = '#fff9ee';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(badgeText, to.x, to.y - 31);
+      }
+      ctx.restore();
+    }
+
+    // 6. Field Units with Commander Portrait Medallion, Smooth Path Interpolation, Charge Lunge & Zoom LOD!
+    const zoomedInLOD = camera.zoom >= LOD_TROOPS_ZOOM;
 
     for (const unit of sortedUnits) {
       let { x, y } = hexToWorld(unit.coord);
@@ -1157,11 +1384,13 @@ export function InkMapCanvas({
 
       const faction = state.factions[unit.factionId]!;
       const derived = getUnitDerivedStats(state, unit);
+      const commander = state.officers[unit.officerIds[0]!];
+      const orderSummary = getUnitOrderSummary(state, unit.factionId, unit.order);
       const isSelected = unit.id === selectedUnitId;
 
       ctx.save();
       if (unit.acted) {
-        ctx.globalAlpha = 0.72;
+        ctx.globalAlpha = 0.78;
       }
 
       if (zoomedInLOD) {
@@ -1194,6 +1423,26 @@ export function InkMapCanvas({
         ctx.fillText(BRANCH_HANJA[unit.branch], x, y - 2.5);
       }
 
+      // RTK11-style Commander Portrait Frame right next to the unit!
+      const cachedPortrait = commander?.portraitKey
+        ? portraitCacheRef.current.get(commander.portraitKey)
+        : null;
+      const portraitImg = cachedPortrait instanceof HTMLImageElement ? cachedPortrait : null;
+      const badgeSize = zoomedInLOD ? 26 : 22;
+      const badgeX = x - (zoomedInLOD ? 38 : 34);
+      const badgeY = y - (zoomedInLOD ? 19 : 16);
+      drawUnitCommanderBadge(
+        ctx,
+        badgeX,
+        badgeY,
+        badgeSize,
+        commander,
+        faction.color,
+        faction.accentColor,
+        isSelected,
+        portraitImg,
+      );
+
       // Troop HP bar & commander pill
       const barW = 36;
       const ratio = Math.max(0, Math.min(1, unit.troops / unit.maxTroops));
@@ -1203,16 +1452,29 @@ export function InkMapCanvas({
       ctx.fillStyle = ratio > 0.4 ? '#7fd18b' : '#e66753';
       ctx.fillRect(x - barW / 2, barY, barW * ratio, 4);
 
-      const tagY = zoomedInLOD ? y - 28 : y - 28;
+      const tagY = zoomedInLOD ? y - 29 : y - 28;
       const tag = `${derived.leaderName.slice(0, 2)} ${(unit.troops / 1000).toFixed(1)}k`;
       ctx.font = 'bold 9.5px sans-serif';
       const w = ctx.measureText(tag).width + 8;
-      ctx.fillStyle = 'rgba(26, 22, 18, 0.86)';
+      ctx.fillStyle = 'rgba(26, 22, 18, 0.88)';
       ctx.fillRect(x - w / 2, tagY, w, 13);
       ctx.fillStyle = '#f8f0df';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       ctx.fillText(tag, x, tagY + 6.5);
+
+      // Mission objective mini-tag below HP bar when unit has an active order
+      if (orderSummary?.valid) {
+        ctx.font = 'bold 8.5px sans-serif';
+        const mLabel = orderSummary.shortLabel;
+        const mw = ctx.measureText(mLabel).width + 7;
+        ctx.fillStyle = 'rgba(156, 36, 26, 0.9)';
+        ctx.fillRect(x - mw / 2, barY + 5.5, mw, 11.5);
+        ctx.fillStyle = '#fff8ea';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(mLabel, x, barY + 11.2);
+      }
 
       if (unit.confusedTurns > 0) {
         ctx.fillStyle = '#d9381e';
@@ -1296,6 +1558,7 @@ export function InkMapCanvas({
     sortedTiles,
     camera,
     paperLoaded,
+    portraitTick,
     selectedCityId,
     selectedUnitId,
     reachableHexes,

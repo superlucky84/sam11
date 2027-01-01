@@ -133,6 +133,10 @@ export interface CityState extends Omit<CityDefinition, 'plotCoords'> {
   plots: DevelopmentPlot[];
 }
 
+export type UnitOrder =
+  | { kind: 'attack_city'; targetCityId: string }
+  | { kind: 'destroy_unit'; targetUnitId: string };
+
 export interface UnitState {
   id: string;
   factionId: string;
@@ -147,6 +151,7 @@ export interface UnitState {
   remainingMove: number; // 이번 턴 잔여 이동력
   acted: boolean;
   confusedTurns: number;
+  order?: UnitOrder | null;
 }
 
 export interface FireTileState {

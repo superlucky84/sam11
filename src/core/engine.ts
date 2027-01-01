@@ -31,6 +31,12 @@ import {
   isFlammableTerrain,
   placeFireTrap,
 } from './fire';
+import {
+  executeUnitOrder,
+  getUnitOrderSummary,
+  runFactionOrderedUnits,
+  validateUnitOrder,
+} from './orders';
 import { getTile, hexDistance, WIND_LABELS } from './hex';
 import { createRngState, nextInt } from './rng';
 import type {
@@ -44,6 +50,7 @@ import type {
   OfficerState,
   ScenarioDefinition,
   UnitBranch,
+  UnitOrder,
   WindDirection,
 } from './types';
 
@@ -244,7 +251,10 @@ export type GameCommand =
       troops: number;
       food?: number;
       spawnCoord?: HexCoord;
+      order?: UnitOrder | null;
     }
+  | { type: 'set_unit_order'; unitId: string; order: UnitOrder | null }
+  | { type: 'execute_unit_order'; unitId: string }
   | { type: 'move_unit'; unitId: string; destination: HexCoord }
   | { type: 'attack_unit'; attackerId: string; defenderId: string }
   | { type: 'use_tactic'; attackerId: string; defenderId: string; tacticId: TacticId }
@@ -487,6 +497,10 @@ export function dispatchCommand(currentState: GameState, command: GameCommand): 
     }
 
     case 'march_unit': {
+      if (command.order) {
+        const orderCheck = validateUnitOrder(next, activeFactionId, command.order);
+        if (!orderCheck.ok) return fail(orderCheck.error);
+      }
       const res = marchUnit(
         next,
         {
@@ -497,9 +511,45 @@ export function dispatchCommand(currentState: GameState, command: GameCommand): 
           troops: command.troops,
           food: command.food,
           spawnCoord: command.spawnCoord,
+          order: command.order ?? null,
         },
         pushLog,
       );
+      if (!res.ok) return fail(res.error);
+      if (res.unit && command.order) {
+        executeUnitOrder(next, res.unit.id, pushLog, visuals);
+      }
+      break;
+    }
+
+    case 'set_unit_order': {
+      const unit = next.units[command.unitId];
+      if (!unit || unit.factionId !== activeFactionId) {
+        return fail('현재 턴 세력의 부대가 아닙니다.');
+      }
+      if (command.order) {
+        const orderCheck = validateUnitOrder(next, activeFactionId, command.order);
+        if (!orderCheck.ok) return fail(orderCheck.error);
+      }
+      unit.order = command.order;
+      const leaderName = next.officers[unit.officerIds[0]!]?.name ?? unit.id;
+      const summary = getUnitOrderSummary(next, activeFactionId, command.order);
+      pushLog(
+        'system',
+        activeFactionId,
+        summary
+          ? `${leaderName} 부대의 목표를 [${summary.label}](으)로 지정했습니다.`
+          : `${leaderName} 부대의 목표를 해제하고 수동 지휘로 전환했습니다.`,
+      );
+      break;
+    }
+
+    case 'execute_unit_order': {
+      const unit = next.units[command.unitId];
+      if (!unit || unit.factionId !== activeFactionId) {
+        return fail('현재 턴 세력의 부대가 아닙니다.');
+      }
+      const res = executeUnitOrder(next, command.unitId, pushLog, visuals);
       if (!res.ok) return fail(res.error);
       break;
     }
@@ -701,6 +751,13 @@ export function dispatchCommand(currentState: GameState, command: GameCommand): 
     }
 
     case 'end_turn': {
+      if (next.factions[activeFactionId]?.isPlayer) {
+        runFactionOrderedUnits(next, activeFactionId, pushLog, visuals);
+        checkVictoryCondition(next);
+        if (next.winnerFactionId !== null) {
+          break;
+        }
+      }
       advanceToNextFactionTurn(next, pushLog);
       break;
     }
@@ -757,10 +814,13 @@ export function deserializeGameState(
   }
 
   const hydrated = candidate as GameState;
-  // Backward-compatible migration for v0.1 saves lacking remainingMove
+  // Backward-compatible migration for v0.1/v0.2 saves lacking remainingMove or order
   for (const unit of Object.values(hydrated.units)) {
     if (typeof unit.remainingMove !== 'number') {
       unit.remainingMove = unit.acted ? 0 : getUnitDerivedStats(hydrated, unit).moveBudget;
+    }
+    if (unit.order === undefined) {
+      unit.order = null;
     }
   }
 

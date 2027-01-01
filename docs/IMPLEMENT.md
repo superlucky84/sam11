@@ -305,4 +305,51 @@ Files:
 - `docs/MANUAL_TEST_CHECKLIST.md` (modified)
 - `handsoff.md` (modified)
 
+## Phase 12 — v0.3 전장 부대 대표장수 초상화 & 목표 설정(거점 공략·부대 섬멸·장애물 자동 교전) (완료)
+
+Refs: RQ-17, RQ-18, DC-18, DC-19, M-17, M-18
+
+진입 조건은 Phase 11 완료와 v0.3 문서 확정이다. 기준 시험은 `npm run typecheck && npm test && npm run build` 통과다.
+
+- [x] `UnitState.order`(`attack_city` | `destroy_unit`) 타입과 순수 엔진 모듈 `src/core/orders.ts`(`executeUnitOrder`, `runFactionOrderedUnits`)를 구현해, 출진 시 목표 방향 스폰·즉시 임무 수행, 턴 종료 시 미행동 목표 부대 자동 행군, 경로상 조우한 적 부대(장애물) 자동 교전(전법/일반 공격), 목표 달성 시 자동 해제를 지원한다.
+- [x] `MarchModal.tsx`에 출진 목표 선택(수동 지휘 / 거점 공략 / 부대 섬멸) UI를 추가하고, `UnitPanel.tsx`에 현재 목표 배지·목표 변경/해제·즉시 임무 수행 버튼, `store.ts`에 출진 부대 자동 선택을 구현했다.
+- [x] `InkMapCanvas.tsx`에 초상화 이미지 캐시와 Canvas 수묵화 흉상 폴백을 도입해 모든 야전 부대 옆에 주장 초상화 프레임을 렌더링하고, 선택 부대의 목표 지점까지 점선 작전선·목표 표식 및 음영 산봉우리/하천 디테일을 강화했다.
+
+종료 조건은 출진 부대 옆 주장 초상화 렌더링과 거점 공략/부대 섬멸/장애물 자동 교전 전 흐름이 오류 없이 동작하는 것이다.
+
+`npm run typecheck`, `npm test`(11파일 53테스트 통과), `npm run build` 무오류 통과를 확인했다.
+
+Files:
+- `docs/DESIGN.md` (modified)
+- `docs/REQUIREMENTS.md` (modified)
+- `src/core/combat.ts` (modified)
+- `src/core/engine.ts` (modified)
+- `src/core/index.ts` (modified)
+- `src/core/orders.ts` (added)
+- `src/core/types.ts` (modified)
+- `src/ui/canvas/InkMapCanvas.tsx` (modified)
+- `src/ui/components/MarchModal.tsx` (modified)
+- `src/ui/components/UnitPanel.tsx` (modified)
+- `src/ui/store.ts` (modified)
+
+## Phase 13 — v0.3 Test Hardening & Integration Test (완료)
+
+Refs: RQ-17, RQ-18, DC-18, DC-19, M-17, M-18
+
+진입 조건은 Phase 12 완료다. 기준 시험은 신규 목표/장애물 자동 교전 단위·경계 테스트와 실브라우저 E2E 검증 통과다.
+
+- [x] `tests/core/orders.test.ts`에 거점 공략 자동 행군·턴 종료 자동 진군, 경로상 조우한 타국 부대 장애물 자동 교전, 특정 적 부대 추적·섬멸 후 목표 해제, 아군 목표 거부 및 구버전 세이브 `order: null` 마이그레이션 테스트를 추가했다.
+- [x] 실브라우저(`vite preview`, 1440×900)에서 허창 → `수춘 거점 공략` 목표 출진, `조조 부대` 자동 행군·자동 선택, `174% · 병사 군집 뷰`에서 부대 옆 주장 초상화 프레임·점선 작전선·AI 적 부대(`관평`·`조운`) 초상화·2.5D 지형 렌더링 및 턴 2 전환을 종단 검증했다.
+
+종료 조건은 전체 자동 테스트(`npm test`), `docatlas check --strict`, 실브라우저 E2E 통과와 푸시다.
+
+Files:
+- `docs/IMPLEMENT.md` (modified)
+- `docs/MANUAL_TEST_CHECKLIST.md` (modified)
+- `handsoff.md` (modified)
+- `tests/core/combat.test.ts` (modified)
+- `tests/core/orders.test.ts` (added)
+
+
+
 
