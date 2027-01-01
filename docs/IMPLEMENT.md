@@ -30,17 +30,42 @@ Files:
 - `lab/style.css` (deleted)
 - `tests/lab.cjs` (deleted)
 
-## Phase 1 — 프로젝트 스캐폴딩 & 오리지널 중원 DB·헥스 코어
+## Phase 1 — 프로젝트 스캐폴딩 & 오리지널 중원 DB·헥스 코어 (완료)
 
 Refs: RQ-1, RQ-2, RQ-3, RQ-10, DC-1, DC-2, DC-3, M-1, M-2, M-3, M-10
 
 진입 조건은 Phase 0 완료와 Node.js 22 환경 확보다. 기준 시험은 빈 프로젝트에서 `npm run typecheck && npm test && npm run build` 통과다.
 
-- [ ] Vite + TypeScript + React + Vitest 프로젝트 구조를 초기화한다.
-- [ ] Axial 헥스 좌표, 거리, 지형 이동 비용, ZOC, A* 경로 탐색, 시드 RNG(`src/core/hex.ts`, `rng.ts`, `types.ts`)를 구현한다.
-- [ ] 저작권 클린 오리지널 DB(`src/data/`: 중원 32×24 맵, 6도시, 4세력, 역사 장수 40~50명, 특기 30종 메타데이터)를 작성하고 스키마 유효성 테스트를 추가한다.
+- [x] Vite + TypeScript + React + Vitest 프로젝트 구조를 초기화한다.
+- [x] Axial 헥스 좌표, 거리, 지형 이동 비용, ZOC, A* 경로 탐색, 시드 RNG(`src/core/hex.ts`, `rng.ts`, `types.ts`)를 구현한다.
+- [x] 저작권 클린 오리지널 DB(`src/data/`: 중원 32×24 맵, 6도시, 4세력, 역사 장수 48명, 특기 30종 메타데이터)를 작성하고 스키마 유효성 테스트를 추가한다.
 
 종료 조건은 코어 헥스·ZOC·DB 스키마 단위 테스트와 프로덕션 빌드 통과다.
+
+`npm run typecheck`, `npm test`(3파일 16테스트 통과), `npm run build`(Vite 프로덕션 번들 성공)를 확인했다.
+
+Files:
+- `.gitignore` (modified)
+- `docs/IMPLEMENT.md` (modified)
+- `docs/MANUAL_TEST_CHECKLIST.md` (modified)
+- `handsoff.md` (modified)
+- `index.html` (added)
+- `package-lock.json` (added)
+- `package.json` (modified)
+- `src/App.tsx` (added)
+- `src/core/hex.ts` (added)
+- `src/core/rng.ts` (added)
+- `src/core/types.ts` (added)
+- `src/data/index.ts` (added)
+- `src/data/officers.json` (added)
+- `src/data/scenario-zhongyuan.json` (added)
+- `src/data/traits.json` (added)
+- `src/main.tsx` (added)
+- `tests/core/data.test.ts` (added)
+- `tests/core/hex.test.ts` (added)
+- `tests/core/rng.test.ts` (added)
+- `tsconfig.json` (added)
+- `vite.config.ts` (added)
 
 ## Phase 2 — 내정·전투·화계·특기 30종 시뮬레이션 엔진
 
