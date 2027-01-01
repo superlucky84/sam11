@@ -1,0 +1,117 @@
+[
+  {
+    "id": "bold",
+    "name": "맹진",
+    "hanja": "猛進",
+    "summary": "물러서지 않고 맞받아친다. 아군이 무너지면 분노해 기력이 오른다.",
+    "stance": {
+      "even": "counter",
+      "outnumbered": "counter"
+    },
+    "morale": {
+      "defeatEnemy": 15,
+      "allyFallen": 10,
+      "endureHit": 0,
+      "tacticHit": 3
+    },
+    "auto": {
+      "chase": true,
+      "stand": false,
+      "watch": false,
+      "trick": false,
+      "retreatRatio": 0
+    }
+  },
+  {
+    "id": "steadfast",
+    "name": "견수",
+    "hanja": "堅守",
+    "summary": "자리를 지킨다. 공격을 버텨 낼수록 기력이 덜 꺾이고, 아군이 무너져도 흔들리지 않는다.",
+    "stance": {
+      "even": "hold",
+      "outnumbered": "hold"
+    },
+    "morale": {
+      "defeatEnemy": 8,
+      "allyFallen": 0,
+      "endureHit": 4,
+      "tacticHit": 0
+    },
+    "auto": {
+      "chase": false,
+      "stand": true,
+      "watch": false,
+      "trick": false,
+      "retreatRatio": 0
+    }
+  },
+  {
+    "id": "cautious",
+    "name": "신중",
+    "hanja": "愼重",
+    "summary": "병력이 밀리면 물러나고 아니면 지킨다. 아군이 무너지면 기력이 크게 떨어진다.",
+    "stance": {
+      "even": "hold",
+      "outnumbered": "yield"
+    },
+    "morale": {
+      "defeatEnemy": 8,
+      "allyFallen": -12,
+      "endureHit": -3,
+      "tacticHit": 3
+    },
+    "auto": {
+      "chase": false,
+      "stand": false,
+      "watch": false,
+      "trick": false,
+      "retreatRatio": 1.3
+    }
+  },
+  {
+    "id": "wary",
+    "name": "의심",
+    "hanja": "疑心",
+    "summary": "병력이 밀리지 않을 때만 맞받아치고 아니면 지킨다. 아군이 무너지면 기력이 떨어진다.",
+    "stance": {
+      "even": "counter",
+      "outnumbered": "hold"
+    },
+    "morale": {
+      "defeatEnemy": 8,
+      "allyFallen": -8,
+      "endureHit": 0,
+      "tacticHit": 3
+    },
+    "auto": {
+      "chase": false,
+      "stand": false,
+      "watch": true,
+      "trick": false,
+      "retreatRatio": 0
+    }
+  },
+  {
+    "id": "cunning",
+    "name": "기책",
+    "hanja": "奇策",
+    "summary": "한 칸 내주며 흘린다. 전법과 계략이 통하면 기력이 크게 오른다.",
+    "stance": {
+      "even": "yield",
+      "outnumbered": "yield"
+    },
+    "morale": {
+      "defeatEnemy": 8,
+      "allyFallen": -4,
+      "endureHit": 0,
+      "tacticHit": 7
+    },
+    "auto": {
+      "chase": false,
+      "stand": false,
+      "watch": false,
+      "trick": true,
+      "retreatRatio": 0
+    }
+  }
+]

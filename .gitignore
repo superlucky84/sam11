@@ -24,3 +24,17 @@ Media/
 *.mpg
 *.wma
 *.log
+
+# Unity
+/unity/Library/
+/unity/Temp/
+/unity/Logs/
+/unity/UserSettings/
+/unity/obj/
+/unity/Build/
+/unity/Builds/
+/unity/*.csproj
+/unity/*.sln
+/unity/*.slnx
+/core-tests/bin/
+/core-tests/obj/

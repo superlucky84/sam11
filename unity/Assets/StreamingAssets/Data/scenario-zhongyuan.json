@@ -1,0 +1,6017 @@
+{
+  "id": "zhongyuan_196",
+  "name": "196년 중원 패권",
+  "year": 196,
+  "month": 1,
+  "decade": 1,
+  "description": "허창에 도읍을 옮긴 조조, 소패와 여남의 유비, 복양의 여포, 수춘의 원술이 중원의 패권을 두고 격돌하는 축소 시나리오입니다.",
+  "mapWidth": 32,
+  "mapHeight": 24,
+  "tiles": [
+    {
+      "coord": {
+        "q": 0,
+        "r": 0
+      },
+      "terrain": "river"
+    },
+    {
+      "coord": {
+        "q": 1,
+        "r": 0
+      },
+      "terrain": "river"
+    },
+    {
+      "coord": {
+        "q": 2,
+        "r": 0
+      },
+      "terrain": "river"
+    },
+    {
+      "coord": {
+        "q": 3,
+        "r": 0
+      },
+      "terrain": "river"
+    },
+    {
+      "coord": {
+        "q": 4,
+        "r": 0
+      },
+      "terrain": "river"
+    },
+    {
+      "coord": {
+        "q": 5,
+        "r": 0
+      },
+      "terrain": "river"
+    },
+    {
+      "coord": {
+        "q": 6,
+        "r": 0
+      },
+      "terrain": "river"
+    },
+    {
+      "coord": {
+        "q": 7,
+        "r": 0
+      },
+      "terrain": "river"
+    },
+    {
+      "coord": {
+        "q": 8,
+        "r": 0
+      },
+      "terrain": "river"
+    },
+    {
+      "coord": {
+        "q": 9,
+        "r": 0
+      },
+      "terrain": "river"
+    },
+    {
+      "coord": {
+        "q": 10,
+        "r": 0
+      },
+      "terrain": "river"
+    },
+    {
+      "coord": {
+        "q": 11,
+        "r": 0
+      },
+      "terrain": "river"
+    },
+    {
+      "coord": {
+        "q": 12,
+        "r": 0
+      },
+      "terrain": "river"
+    },
+    {
+      "coord": {
+        "q": 13,
+        "r": 0
+      },
+      "terrain": "river"
+    },
+    {
+      "coord": {
+        "q": 14,
+        "r": 0
+      },
+      "terrain": "river"
+    },
+    {
+      "coord": {
+        "q": 15,
+        "r": 0
+      },
+      "terrain": "river"
+    },
+    {
+      "coord": {
+        "q": 16,
+        "r": 0
+      },
+      "terrain": "river"
+    },
+    {
+      "coord": {
+        "q": 17,
+        "r": 0
+      },
+      "terrain": "river"
+    },
+    {
+      "coord": {
+        "q": 18,
+        "r": 0
+      },
+      "terrain": "river"
+    },
+    {
+      "coord": {
+        "q": 19,
+        "r": 0
+      },
+      "terrain": "river"
+    },
+    {
+      "coord": {
+        "q": 20,
+        "r": 0
+      },
+      "terrain": "river"
+    },
+    {
+      "coord": {
+        "q": 21,
+        "r": 0
+      },
+      "terrain": "river"
+    },
+    {
+      "coord": {
+        "q": 22,
+        "r": 0
+      },
+      "terrain": "river"
+    },
+    {
+      "coord": {
+        "q": 23,
+        "r": 0
+      },
+      "terrain": "river"
+    },
+    {
+      "coord": {
+        "q": 24,
+        "r": 0
+      },
+      "terrain": "river"
+    },
+    {
+      "coord": {
+        "q": 25,
+        "r": 0
+      },
+      "terrain": "river"
+    },
+    {
+      "coord": {
+        "q": 26,
+        "r": 0
+      },
+      "terrain": "river"
+    },
+    {
+      "coord": {
+        "q": 27,
+        "r": 0
+      },
+      "terrain": "river"
+    },
+    {
+      "coord": {
+        "q": 28,
+        "r": 0
+      },
+      "terrain": "river"
+    },
+    {
+      "coord": {
+        "q": 29,
+        "r": 0
+      },
+      "terrain": "river"
+    },
+    {
+      "coord": {
+        "q": 30,
+        "r": 0
+      },
+      "terrain": "river"
+    },
+    {
+      "coord": {
+        "q": 31,
+        "r": 0
+      },
+      "terrain": "river"
+    },
+    {
+      "coord": {
+        "q": 0,
+        "r": 1
+      },
+      "terrain": "river"
+    },
+    {
+      "coord": {
+        "q": 1,
+        "r": 1
+      },
+      "terrain": "river"
+    },
+    {
+      "coord": {
+        "q": 2,
+        "r": 1
+      },
+      "terrain": "river"
+    },
+    {
+      "coord": {
+        "q": 3,
+        "r": 1
+      },
+      "terrain": "river"
+    },
+    {
+      "coord": {
+        "q": 4,
+        "r": 1
+      },
+      "terrain": "river"
+    },
+    {
+      "coord": {
+        "q": 5,
+        "r": 1
+      },
+      "terrain": "river"
+    },
+    {
+      "coord": {
+        "q": 6,
+        "r": 1
+      },
+      "terrain": "river"
+    },
+    {
+      "coord": {
+        "q": 7,
+        "r": 1
+      },
+      "terrain": "river"
+    },
+    {
+      "coord": {
+        "q": 8,
+        "r": 1
+      },
+      "terrain": "river"
+    },
+    {
+      "coord": {
+        "q": 9,
+        "r": 1
+      },
+      "terrain": "river"
+    },
+    {
+      "coord": {
+        "q": 10,
+        "r": 1
+      },
+      "terrain": "river"
+    },
+    {
+      "coord": {
+        "q": 11,
+        "r": 1
+      },
+      "terrain": "river"
+    },
+    {
+      "coord": {
+        "q": 12,
+        "r": 1
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": 13,
+        "r": 1
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": 14,
+        "r": 1
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": 15,
+        "r": 1
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": 16,
+        "r": 1
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": 17,
+        "r": 1
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": 18,
+        "r": 1
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": 19,
+        "r": 1
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": 20,
+        "r": 1
+      },
+      "terrain": "river"
+    },
+    {
+      "coord": {
+        "q": 21,
+        "r": 1
+      },
+      "terrain": "river"
+    },
+    {
+      "coord": {
+        "q": 22,
+        "r": 1
+      },
+      "terrain": "river"
+    },
+    {
+      "coord": {
+        "q": 23,
+        "r": 1
+      },
+      "terrain": "river"
+    },
+    {
+      "coord": {
+        "q": 24,
+        "r": 1
+      },
+      "terrain": "river"
+    },
+    {
+      "coord": {
+        "q": 25,
+        "r": 1
+      },
+      "terrain": "river"
+    },
+    {
+      "coord": {
+        "q": 26,
+        "r": 1
+      },
+      "terrain": "river"
+    },
+    {
+      "coord": {
+        "q": 27,
+        "r": 1
+      },
+      "terrain": "river"
+    },
+    {
+      "coord": {
+        "q": 28,
+        "r": 1
+      },
+      "terrain": "river"
+    },
+    {
+      "coord": {
+        "q": 29,
+        "r": 1
+      },
+      "terrain": "river"
+    },
+    {
+      "coord": {
+        "q": 30,
+        "r": 1
+      },
+      "terrain": "river"
+    },
+    {
+      "coord": {
+        "q": 31,
+        "r": 1
+      },
+      "terrain": "river"
+    },
+    {
+      "coord": {
+        "q": -1,
+        "r": 2
+      },
+      "terrain": "mountain"
+    },
+    {
+      "coord": {
+        "q": 0,
+        "r": 2
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": 1,
+        "r": 2
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": 2,
+        "r": 2
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": 3,
+        "r": 2
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": 4,
+        "r": 2
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": 5,
+        "r": 2
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": 6,
+        "r": 2
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": 7,
+        "r": 2
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": 8,
+        "r": 2
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": 9,
+        "r": 2
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": 10,
+        "r": 2
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": 11,
+        "r": 2
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": 12,
+        "r": 2
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": 13,
+        "r": 2
+      },
+      "terrain": "plot",
+      "cityId": "puyang"
+    },
+    {
+      "coord": {
+        "q": 14,
+        "r": 2
+      },
+      "terrain": "plot",
+      "cityId": "puyang"
+    },
+    {
+      "coord": {
+        "q": 15,
+        "r": 2
+      },
+      "terrain": "plot",
+      "cityId": "puyang"
+    },
+    {
+      "coord": {
+        "q": 16,
+        "r": 2
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": 17,
+        "r": 2
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": 18,
+        "r": 2
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": 19,
+        "r": 2
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": 20,
+        "r": 2
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": 21,
+        "r": 2
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": 22,
+        "r": 2
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": 23,
+        "r": 2
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": 24,
+        "r": 2
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": 25,
+        "r": 2
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": 26,
+        "r": 2
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": 27,
+        "r": 2
+      },
+      "terrain": "river"
+    },
+    {
+      "coord": {
+        "q": 28,
+        "r": 2
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": 29,
+        "r": 2
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": 30,
+        "r": 2
+      },
+      "terrain": "mountain"
+    },
+    {
+      "coord": {
+        "q": -1,
+        "r": 3
+      },
+      "terrain": "mountain"
+    },
+    {
+      "coord": {
+        "q": 0,
+        "r": 3
+      },
+      "terrain": "mountain"
+    },
+    {
+      "coord": {
+        "q": 1,
+        "r": 3
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": 2,
+        "r": 3
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": 3,
+        "r": 3
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": 4,
+        "r": 3
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": 5,
+        "r": 3
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": 6,
+        "r": 3
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": 7,
+        "r": 3
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": 8,
+        "r": 3
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": 9,
+        "r": 3
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": 10,
+        "r": 3
+      },
+      "terrain": "forest"
+    },
+    {
+      "coord": {
+        "q": 11,
+        "r": 3
+      },
+      "terrain": "forest"
+    },
+    {
+      "coord": {
+        "q": 12,
+        "r": 3
+      },
+      "terrain": "plot",
+      "cityId": "puyang"
+    },
+    {
+      "coord": {
+        "q": 13,
+        "r": 3
+      },
+      "terrain": "plot",
+      "cityId": "puyang"
+    },
+    {
+      "coord": {
+        "q": 14,
+        "r": 3
+      },
+      "terrain": "plot",
+      "cityId": "puyang"
+    },
+    {
+      "coord": {
+        "q": 15,
+        "r": 3
+      },
+      "terrain": "plot",
+      "cityId": "puyang"
+    },
+    {
+      "coord": {
+        "q": 16,
+        "r": 3
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": 17,
+        "r": 3
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": 18,
+        "r": 3
+      },
+      "terrain": "forest"
+    },
+    {
+      "coord": {
+        "q": 19,
+        "r": 3
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": 20,
+        "r": 3
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": 21,
+        "r": 3
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": 22,
+        "r": 3
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": 23,
+        "r": 3
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": 24,
+        "r": 3
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": 25,
+        "r": 3
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": 26,
+        "r": 3
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": 27,
+        "r": 3
+      },
+      "terrain": "river"
+    },
+    {
+      "coord": {
+        "q": 28,
+        "r": 3
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": 29,
+        "r": 3
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": 30,
+        "r": 3
+      },
+      "terrain": "mountain"
+    },
+    {
+      "coord": {
+        "q": -2,
+        "r": 4
+      },
+      "terrain": "mountain"
+    },
+    {
+      "coord": {
+        "q": -1,
+        "r": 4
+      },
+      "terrain": "mountain"
+    },
+    {
+      "coord": {
+        "q": 0,
+        "r": 4
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": 1,
+        "r": 4
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": 2,
+        "r": 4
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": 3,
+        "r": 4
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": 4,
+        "r": 4
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": 5,
+        "r": 4
+      },
+      "terrain": "mountain"
+    },
+    {
+      "coord": {
+        "q": 6,
+        "r": 4
+      },
+      "terrain": "mountain"
+    },
+    {
+      "coord": {
+        "q": 7,
+        "r": 4
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": 8,
+        "r": 4
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": 9,
+        "r": 4
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": 10,
+        "r": 4
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": 11,
+        "r": 4
+      },
+      "terrain": "plot",
+      "cityId": "puyang"
+    },
+    {
+      "coord": {
+        "q": 12,
+        "r": 4
+      },
+      "terrain": "plot",
+      "cityId": "puyang"
+    },
+    {
+      "coord": {
+        "q": 13,
+        "r": 4
+      },
+      "terrain": "city",
+      "cityId": "puyang"
+    },
+    {
+      "coord": {
+        "q": 14,
+        "r": 4
+      },
+      "terrain": "plot",
+      "cityId": "puyang"
+    },
+    {
+      "coord": {
+        "q": 15,
+        "r": 4
+      },
+      "terrain": "road"
+    },
+    {
+      "coord": {
+        "q": 16,
+        "r": 4
+      },
+      "terrain": "road"
+    },
+    {
+      "coord": {
+        "q": 17,
+        "r": 4
+      },
+      "terrain": "road"
+    },
+    {
+      "coord": {
+        "q": 18,
+        "r": 4
+      },
+      "terrain": "road"
+    },
+    {
+      "coord": {
+        "q": 19,
+        "r": 4
+      },
+      "terrain": "road"
+    },
+    {
+      "coord": {
+        "q": 20,
+        "r": 4
+      },
+      "terrain": "road"
+    },
+    {
+      "coord": {
+        "q": 21,
+        "r": 4
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": 22,
+        "r": 4
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": 23,
+        "r": 4
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": 24,
+        "r": 4
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": 25,
+        "r": 4
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": 26,
+        "r": 4
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": 27,
+        "r": 4
+      },
+      "terrain": "river"
+    },
+    {
+      "coord": {
+        "q": 28,
+        "r": 4
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": 29,
+        "r": 4
+      },
+      "terrain": "mountain"
+    },
+    {
+      "coord": {
+        "q": -2,
+        "r": 5
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": -1,
+        "r": 5
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": 0,
+        "r": 5
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": 1,
+        "r": 5
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": 2,
+        "r": 5
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": 3,
+        "r": 5
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": 4,
+        "r": 5
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": 5,
+        "r": 5
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": 6,
+        "r": 5
+      },
+      "terrain": "mountain"
+    },
+    {
+      "coord": {
+        "q": 7,
+        "r": 5
+      },
+      "terrain": "mountain"
+    },
+    {
+      "coord": {
+        "q": 8,
+        "r": 5
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": 9,
+        "r": 5
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": 10,
+        "r": 5
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": 11,
+        "r": 5
+      },
+      "terrain": "plot",
+      "cityId": "puyang"
+    },
+    {
+      "coord": {
+        "q": 12,
+        "r": 5
+      },
+      "terrain": "plot",
+      "cityId": "puyang"
+    },
+    {
+      "coord": {
+        "q": 13,
+        "r": 5
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": 14,
+        "r": 5
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": 15,
+        "r": 5
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": 16,
+        "r": 5
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": 17,
+        "r": 5
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": 18,
+        "r": 5
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": 19,
+        "r": 5
+      },
+      "terrain": "forest"
+    },
+    {
+      "coord": {
+        "q": 20,
+        "r": 5
+      },
+      "terrain": "road"
+    },
+    {
+      "coord": {
+        "q": 21,
+        "r": 5
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": 22,
+        "r": 5
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": 23,
+        "r": 5
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": 24,
+        "r": 5
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": 25,
+        "r": 5
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": 26,
+        "r": 5
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": 27,
+        "r": 5
+      },
+      "terrain": "river"
+    },
+    {
+      "coord": {
+        "q": 28,
+        "r": 5
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": 29,
+        "r": 5
+      },
+      "terrain": "mountain"
+    },
+    {
+      "coord": {
+        "q": -3,
+        "r": 6
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": -2,
+        "r": 6
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": -1,
+        "r": 6
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": 0,
+        "r": 6
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": 1,
+        "r": 6
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": 2,
+        "r": 6
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": 3,
+        "r": 6
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": 4,
+        "r": 6
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": 5,
+        "r": 6
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": 6,
+        "r": 6
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": 7,
+        "r": 6
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": 8,
+        "r": 6
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": 9,
+        "r": 6
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": 10,
+        "r": 6
+      },
+      "terrain": "gate",
+      "gateId": "guandu_gate"
+    },
+    {
+      "coord": {
+        "q": 11,
+        "r": 6
+      },
+      "terrain": "road"
+    },
+    {
+      "coord": {
+        "q": 12,
+        "r": 6
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": 13,
+        "r": 6
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": 14,
+        "r": 6
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": 15,
+        "r": 6
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": 16,
+        "r": 6
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": 17,
+        "r": 6
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": 18,
+        "r": 6
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": 19,
+        "r": 6
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": 20,
+        "r": 6
+      },
+      "terrain": "road"
+    },
+    {
+      "coord": {
+        "q": 21,
+        "r": 6
+      },
+      "terrain": "plot",
+      "cityId": "xiaopei"
+    },
+    {
+      "coord": {
+        "q": 22,
+        "r": 6
+      },
+      "terrain": "plot",
+      "cityId": "xiaopei"
+    },
+    {
+      "coord": {
+        "q": 23,
+        "r": 6
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": 24,
+        "r": 6
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": 25,
+        "r": 6
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": 26,
+        "r": 6
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": 27,
+        "r": 6
+      },
+      "terrain": "river"
+    },
+    {
+      "coord": {
+        "q": 28,
+        "r": 6
+      },
+      "terrain": "mountain"
+    },
+    {
+      "coord": {
+        "q": -3,
+        "r": 7
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": -2,
+        "r": 7
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": -1,
+        "r": 7
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": 0,
+        "r": 7
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": 1,
+        "r": 7
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": 2,
+        "r": 7
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": 3,
+        "r": 7
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": 4,
+        "r": 7
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": 5,
+        "r": 7
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": 6,
+        "r": 7
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": 7,
+        "r": 7
+      },
+      "terrain": "plot",
+      "cityId": "chenliu"
+    },
+    {
+      "coord": {
+        "q": 8,
+        "r": 7
+      },
+      "terrain": "plot",
+      "cityId": "chenliu"
+    },
+    {
+      "coord": {
+        "q": 9,
+        "r": 7
+      },
+      "terrain": "road"
+    },
+    {
+      "coord": {
+        "q": 10,
+        "r": 7
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": 11,
+        "r": 7
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": 12,
+        "r": 7
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": 13,
+        "r": 7
+      },
+      "terrain": "road"
+    },
+    {
+      "coord": {
+        "q": 14,
+        "r": 7
+      },
+      "terrain": "road"
+    },
+    {
+      "coord": {
+        "q": 15,
+        "r": 7
+      },
+      "terrain": "road"
+    },
+    {
+      "coord": {
+        "q": 16,
+        "r": 7
+      },
+      "terrain": "road"
+    },
+    {
+      "coord": {
+        "q": 17,
+        "r": 7
+      },
+      "terrain": "road"
+    },
+    {
+      "coord": {
+        "q": 18,
+        "r": 7
+      },
+      "terrain": "road"
+    },
+    {
+      "coord": {
+        "q": 19,
+        "r": 7
+      },
+      "terrain": "road"
+    },
+    {
+      "coord": {
+        "q": 20,
+        "r": 7
+      },
+      "terrain": "plot",
+      "cityId": "xiaopei"
+    },
+    {
+      "coord": {
+        "q": 21,
+        "r": 7
+      },
+      "terrain": "plot",
+      "cityId": "xiaopei"
+    },
+    {
+      "coord": {
+        "q": 22,
+        "r": 7
+      },
+      "terrain": "plot",
+      "cityId": "xiaopei"
+    },
+    {
+      "coord": {
+        "q": 23,
+        "r": 7
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": 24,
+        "r": 7
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": 25,
+        "r": 7
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": 26,
+        "r": 7
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": 27,
+        "r": 7
+      },
+      "terrain": "river"
+    },
+    {
+      "coord": {
+        "q": 28,
+        "r": 7
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": -4,
+        "r": 8
+      },
+      "terrain": "mountain"
+    },
+    {
+      "coord": {
+        "q": -3,
+        "r": 8
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": -2,
+        "r": 8
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": -1,
+        "r": 8
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": 0,
+        "r": 8
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": 1,
+        "r": 8
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": 2,
+        "r": 8
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": 3,
+        "r": 8
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": 4,
+        "r": 8
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": 5,
+        "r": 8
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": 6,
+        "r": 8
+      },
+      "terrain": "plot",
+      "cityId": "chenliu"
+    },
+    {
+      "coord": {
+        "q": 7,
+        "r": 8
+      },
+      "terrain": "plot",
+      "cityId": "chenliu"
+    },
+    {
+      "coord": {
+        "q": 8,
+        "r": 8
+      },
+      "terrain": "plot",
+      "cityId": "chenliu"
+    },
+    {
+      "coord": {
+        "q": 9,
+        "r": 8
+      },
+      "terrain": "plot",
+      "cityId": "chenliu"
+    },
+    {
+      "coord": {
+        "q": 10,
+        "r": 8
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": 11,
+        "r": 8
+      },
+      "terrain": "forest"
+    },
+    {
+      "coord": {
+        "q": 12,
+        "r": 8
+      },
+      "terrain": "road"
+    },
+    {
+      "coord": {
+        "q": 13,
+        "r": 8
+      },
+      "terrain": "mountain"
+    },
+    {
+      "coord": {
+        "q": 14,
+        "r": 8
+      },
+      "terrain": "mountain"
+    },
+    {
+      "coord": {
+        "q": 15,
+        "r": 8
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": 16,
+        "r": 8
+      },
+      "terrain": "forest"
+    },
+    {
+      "coord": {
+        "q": 17,
+        "r": 8
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": 18,
+        "r": 8
+      },
+      "terrain": "plot",
+      "cityId": "xiaopei"
+    },
+    {
+      "coord": {
+        "q": 19,
+        "r": 8
+      },
+      "terrain": "plot",
+      "cityId": "xiaopei"
+    },
+    {
+      "coord": {
+        "q": 20,
+        "r": 8
+      },
+      "terrain": "city",
+      "cityId": "xiaopei"
+    },
+    {
+      "coord": {
+        "q": 21,
+        "r": 8
+      },
+      "terrain": "plot",
+      "cityId": "xiaopei"
+    },
+    {
+      "coord": {
+        "q": 22,
+        "r": 8
+      },
+      "terrain": "plot",
+      "cityId": "xiaopei"
+    },
+    {
+      "coord": {
+        "q": 23,
+        "r": 8
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": 24,
+        "r": 8
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": 25,
+        "r": 8
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": 26,
+        "r": 8
+      },
+      "terrain": "river"
+    },
+    {
+      "coord": {
+        "q": 27,
+        "r": 8
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": -4,
+        "r": 9
+      },
+      "terrain": "mountain"
+    },
+    {
+      "coord": {
+        "q": -3,
+        "r": 9
+      },
+      "terrain": "mountain"
+    },
+    {
+      "coord": {
+        "q": -2,
+        "r": 9
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": -1,
+        "r": 9
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": 0,
+        "r": 9
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": 1,
+        "r": 9
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": 2,
+        "r": 9
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": 3,
+        "r": 9
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": 4,
+        "r": 9
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": 5,
+        "r": 9
+      },
+      "terrain": "plot",
+      "cityId": "chenliu"
+    },
+    {
+      "coord": {
+        "q": 6,
+        "r": 9
+      },
+      "terrain": "plot",
+      "cityId": "chenliu"
+    },
+    {
+      "coord": {
+        "q": 7,
+        "r": 9
+      },
+      "terrain": "city",
+      "cityId": "chenliu"
+    },
+    {
+      "coord": {
+        "q": 8,
+        "r": 9
+      },
+      "terrain": "plot",
+      "cityId": "chenliu"
+    },
+    {
+      "coord": {
+        "q": 9,
+        "r": 9
+      },
+      "terrain": "road"
+    },
+    {
+      "coord": {
+        "q": 10,
+        "r": 9
+      },
+      "terrain": "road"
+    },
+    {
+      "coord": {
+        "q": 11,
+        "r": 9
+      },
+      "terrain": "road"
+    },
+    {
+      "coord": {
+        "q": 12,
+        "r": 9
+      },
+      "terrain": "road"
+    },
+    {
+      "coord": {
+        "q": 13,
+        "r": 9
+      },
+      "terrain": "mountain"
+    },
+    {
+      "coord": {
+        "q": 14,
+        "r": 9
+      },
+      "terrain": "mountain"
+    },
+    {
+      "coord": {
+        "q": 15,
+        "r": 9
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": 16,
+        "r": 9
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": 17,
+        "r": 9
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": 18,
+        "r": 9
+      },
+      "terrain": "plot",
+      "cityId": "xiaopei"
+    },
+    {
+      "coord": {
+        "q": 19,
+        "r": 9
+      },
+      "terrain": "plot",
+      "cityId": "xiaopei"
+    },
+    {
+      "coord": {
+        "q": 20,
+        "r": 9
+      },
+      "terrain": "plot",
+      "cityId": "xiaopei"
+    },
+    {
+      "coord": {
+        "q": 21,
+        "r": 9
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": 22,
+        "r": 9
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": 23,
+        "r": 9
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": 24,
+        "r": 9
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": 25,
+        "r": 9
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": 26,
+        "r": 9
+      },
+      "terrain": "river"
+    },
+    {
+      "coord": {
+        "q": 27,
+        "r": 9
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": -5,
+        "r": 10
+      },
+      "terrain": "mountain"
+    },
+    {
+      "coord": {
+        "q": -4,
+        "r": 10
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": -3,
+        "r": 10
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": -2,
+        "r": 10
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": -1,
+        "r": 10
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": 0,
+        "r": 10
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": 1,
+        "r": 10
+      },
+      "terrain": "forest"
+    },
+    {
+      "coord": {
+        "q": 2,
+        "r": 10
+      },
+      "terrain": "forest"
+    },
+    {
+      "coord": {
+        "q": 3,
+        "r": 10
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": 4,
+        "r": 10
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": 5,
+        "r": 10
+      },
+      "terrain": "plot",
+      "cityId": "chenliu"
+    },
+    {
+      "coord": {
+        "q": 6,
+        "r": 10
+      },
+      "terrain": "plot",
+      "cityId": "chenliu"
+    },
+    {
+      "coord": {
+        "q": 7,
+        "r": 10
+      },
+      "terrain": "plot",
+      "cityId": "chenliu"
+    },
+    {
+      "coord": {
+        "q": 8,
+        "r": 10
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": 9,
+        "r": 10
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": 10,
+        "r": 10
+      },
+      "terrain": "road"
+    },
+    {
+      "coord": {
+        "q": 11,
+        "r": 10
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": 12,
+        "r": 10
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": 13,
+        "r": 10
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": 14,
+        "r": 10
+      },
+      "terrain": "forest"
+    },
+    {
+      "coord": {
+        "q": 15,
+        "r": 10
+      },
+      "terrain": "forest"
+    },
+    {
+      "coord": {
+        "q": 16,
+        "r": 10
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": 17,
+        "r": 10
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": 18,
+        "r": 10
+      },
+      "terrain": "road"
+    },
+    {
+      "coord": {
+        "q": 19,
+        "r": 10
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": 20,
+        "r": 10
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": 21,
+        "r": 10
+      },
+      "terrain": "forest"
+    },
+    {
+      "coord": {
+        "q": 22,
+        "r": 10
+      },
+      "terrain": "forest"
+    },
+    {
+      "coord": {
+        "q": 23,
+        "r": 10
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": 24,
+        "r": 10
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": 25,
+        "r": 10
+      },
+      "terrain": "river"
+    },
+    {
+      "coord": {
+        "q": 26,
+        "r": 10
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": -5,
+        "r": 11
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": -4,
+        "r": 11
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": -3,
+        "r": 11
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": -2,
+        "r": 11
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": -1,
+        "r": 11
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": 0,
+        "r": 11
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": 1,
+        "r": 11
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": 2,
+        "r": 11
+      },
+      "terrain": "forest"
+    },
+    {
+      "coord": {
+        "q": 3,
+        "r": 11
+      },
+      "terrain": "forest"
+    },
+    {
+      "coord": {
+        "q": 4,
+        "r": 11
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": 5,
+        "r": 11
+      },
+      "terrain": "road"
+    },
+    {
+      "coord": {
+        "q": 6,
+        "r": 11
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": 7,
+        "r": 11
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": 8,
+        "r": 11
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": 9,
+        "r": 11
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": 10,
+        "r": 11
+      },
+      "terrain": "road"
+    },
+    {
+      "coord": {
+        "q": 11,
+        "r": 11
+      },
+      "terrain": "mountain"
+    },
+    {
+      "coord": {
+        "q": 12,
+        "r": 11
+      },
+      "terrain": "mountain"
+    },
+    {
+      "coord": {
+        "q": 13,
+        "r": 11
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": 14,
+        "r": 11
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": 15,
+        "r": 11
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": 16,
+        "r": 11
+      },
+      "terrain": "forest"
+    },
+    {
+      "coord": {
+        "q": 17,
+        "r": 11
+      },
+      "terrain": "forest"
+    },
+    {
+      "coord": {
+        "q": 18,
+        "r": 11
+      },
+      "terrain": "road"
+    },
+    {
+      "coord": {
+        "q": 19,
+        "r": 11
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": 20,
+        "r": 11
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": 21,
+        "r": 11
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": 22,
+        "r": 11
+      },
+      "terrain": "forest"
+    },
+    {
+      "coord": {
+        "q": 23,
+        "r": 11
+      },
+      "terrain": "forest"
+    },
+    {
+      "coord": {
+        "q": 24,
+        "r": 11
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": 25,
+        "r": 11
+      },
+      "terrain": "river"
+    },
+    {
+      "coord": {
+        "q": 26,
+        "r": 11
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": -6,
+        "r": 12
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": -5,
+        "r": 12
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": -4,
+        "r": 12
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": -3,
+        "r": 12
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": -2,
+        "r": 12
+      },
+      "terrain": "plot",
+      "cityId": "xuchang"
+    },
+    {
+      "coord": {
+        "q": -1,
+        "r": 12
+      },
+      "terrain": "plot",
+      "cityId": "xuchang"
+    },
+    {
+      "coord": {
+        "q": 0,
+        "r": 12
+      },
+      "terrain": "plot",
+      "cityId": "xuchang"
+    },
+    {
+      "coord": {
+        "q": 1,
+        "r": 12
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": 2,
+        "r": 12
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": 3,
+        "r": 12
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": 4,
+        "r": 12
+      },
+      "terrain": "road"
+    },
+    {
+      "coord": {
+        "q": 5,
+        "r": 12
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": 6,
+        "r": 12
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": 7,
+        "r": 12
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": 8,
+        "r": 12
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": 9,
+        "r": 12
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": 10,
+        "r": 12
+      },
+      "terrain": "road"
+    },
+    {
+      "coord": {
+        "q": 11,
+        "r": 12
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": 12,
+        "r": 12
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": 13,
+        "r": 12
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": 14,
+        "r": 12
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": 15,
+        "r": 12
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": 16,
+        "r": 12
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": 17,
+        "r": 12
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": 18,
+        "r": 12
+      },
+      "terrain": "road"
+    },
+    {
+      "coord": {
+        "q": 19,
+        "r": 12
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": 20,
+        "r": 12
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": 21,
+        "r": 12
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": 22,
+        "r": 12
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": 23,
+        "r": 12
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": 24,
+        "r": 12
+      },
+      "terrain": "river"
+    },
+    {
+      "coord": {
+        "q": 25,
+        "r": 12
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": -6,
+        "r": 13
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": -5,
+        "r": 13
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": -4,
+        "r": 13
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": -3,
+        "r": 13
+      },
+      "terrain": "plot",
+      "cityId": "xuchang"
+    },
+    {
+      "coord": {
+        "q": -2,
+        "r": 13
+      },
+      "terrain": "plot",
+      "cityId": "xuchang"
+    },
+    {
+      "coord": {
+        "q": -1,
+        "r": 13
+      },
+      "terrain": "plot",
+      "cityId": "xuchang"
+    },
+    {
+      "coord": {
+        "q": 0,
+        "r": 13
+      },
+      "terrain": "plot",
+      "cityId": "xuchang"
+    },
+    {
+      "coord": {
+        "q": 1,
+        "r": 13
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": 2,
+        "r": 13
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": 3,
+        "r": 13
+      },
+      "terrain": "road"
+    },
+    {
+      "coord": {
+        "q": 4,
+        "r": 13
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": 5,
+        "r": 13
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": 6,
+        "r": 13
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": 7,
+        "r": 13
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": 8,
+        "r": 13
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": 9,
+        "r": 13
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": 10,
+        "r": 13
+      },
+      "terrain": "road"
+    },
+    {
+      "coord": {
+        "q": 11,
+        "r": 13
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": 12,
+        "r": 13
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": 13,
+        "r": 13
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": 14,
+        "r": 13
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": 15,
+        "r": 13
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": 16,
+        "r": 13
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": 17,
+        "r": 13
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": 18,
+        "r": 13
+      },
+      "terrain": "gate",
+      "gateId": "huainan_gate"
+    },
+    {
+      "coord": {
+        "q": 19,
+        "r": 13
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": 20,
+        "r": 13
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": 21,
+        "r": 13
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": 22,
+        "r": 13
+      },
+      "terrain": "river"
+    },
+    {
+      "coord": {
+        "q": 23,
+        "r": 13
+      },
+      "terrain": "river"
+    },
+    {
+      "coord": {
+        "q": 24,
+        "r": 13
+      },
+      "terrain": "river"
+    },
+    {
+      "coord": {
+        "q": 25,
+        "r": 13
+      },
+      "terrain": "river"
+    },
+    {
+      "coord": {
+        "q": -7,
+        "r": 14
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": -6,
+        "r": 14
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": -5,
+        "r": 14
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": -4,
+        "r": 14
+      },
+      "terrain": "plot",
+      "cityId": "xuchang"
+    },
+    {
+      "coord": {
+        "q": -3,
+        "r": 14
+      },
+      "terrain": "plot",
+      "cityId": "xuchang"
+    },
+    {
+      "coord": {
+        "q": -2,
+        "r": 14
+      },
+      "terrain": "city",
+      "cityId": "xuchang"
+    },
+    {
+      "coord": {
+        "q": -1,
+        "r": 14
+      },
+      "terrain": "plot",
+      "cityId": "xuchang"
+    },
+    {
+      "coord": {
+        "q": 0,
+        "r": 14
+      },
+      "terrain": "road"
+    },
+    {
+      "coord": {
+        "q": 1,
+        "r": 14
+      },
+      "terrain": "road"
+    },
+    {
+      "coord": {
+        "q": 2,
+        "r": 14
+      },
+      "terrain": "road"
+    },
+    {
+      "coord": {
+        "q": 3,
+        "r": 14
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": 4,
+        "r": 14
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": 5,
+        "r": 14
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": 6,
+        "r": 14
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": 7,
+        "r": 14
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": 8,
+        "r": 14
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": 9,
+        "r": 14
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": 10,
+        "r": 14
+      },
+      "terrain": "road"
+    },
+    {
+      "coord": {
+        "q": 11,
+        "r": 14
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": 12,
+        "r": 14
+      },
+      "terrain": "river"
+    },
+    {
+      "coord": {
+        "q": 13,
+        "r": 14
+      },
+      "terrain": "river"
+    },
+    {
+      "coord": {
+        "q": 14,
+        "r": 14
+      },
+      "terrain": "ford"
+    },
+    {
+      "coord": {
+        "q": 15,
+        "r": 14
+      },
+      "terrain": "river"
+    },
+    {
+      "coord": {
+        "q": 16,
+        "r": 14
+      },
+      "terrain": "river"
+    },
+    {
+      "coord": {
+        "q": 17,
+        "r": 14
+      },
+      "terrain": "ford"
+    },
+    {
+      "coord": {
+        "q": 18,
+        "r": 14
+      },
+      "terrain": "river"
+    },
+    {
+      "coord": {
+        "q": 19,
+        "r": 14
+      },
+      "terrain": "river"
+    },
+    {
+      "coord": {
+        "q": 20,
+        "r": 14
+      },
+      "terrain": "river"
+    },
+    {
+      "coord": {
+        "q": 21,
+        "r": 14
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": 22,
+        "r": 14
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": 23,
+        "r": 14
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": 24,
+        "r": 14
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": -7,
+        "r": 15
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": -6,
+        "r": 15
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": -5,
+        "r": 15
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": -4,
+        "r": 15
+      },
+      "terrain": "plot",
+      "cityId": "xuchang"
+    },
+    {
+      "coord": {
+        "q": -3,
+        "r": 15
+      },
+      "terrain": "plot",
+      "cityId": "xuchang"
+    },
+    {
+      "coord": {
+        "q": -2,
+        "r": 15
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": -1,
+        "r": 15
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": 0,
+        "r": 15
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": 1,
+        "r": 15
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": 2,
+        "r": 15
+      },
+      "terrain": "road"
+    },
+    {
+      "coord": {
+        "q": 3,
+        "r": 15
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": 4,
+        "r": 15
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": 5,
+        "r": 15
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": 6,
+        "r": 15
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": 7,
+        "r": 15
+      },
+      "terrain": "river"
+    },
+    {
+      "coord": {
+        "q": 8,
+        "r": 15
+      },
+      "terrain": "river"
+    },
+    {
+      "coord": {
+        "q": 9,
+        "r": 15
+      },
+      "terrain": "river"
+    },
+    {
+      "coord": {
+        "q": 10,
+        "r": 15
+      },
+      "terrain": "ford"
+    },
+    {
+      "coord": {
+        "q": 11,
+        "r": 15
+      },
+      "terrain": "river"
+    },
+    {
+      "coord": {
+        "q": 12,
+        "r": 15
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": 13,
+        "r": 15
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": 14,
+        "r": 15
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": 15,
+        "r": 15
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": 16,
+        "r": 15
+      },
+      "terrain": "road"
+    },
+    {
+      "coord": {
+        "q": 17,
+        "r": 15
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": 18,
+        "r": 15
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": 19,
+        "r": 15
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": 20,
+        "r": 15
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": 21,
+        "r": 15
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": 22,
+        "r": 15
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": 23,
+        "r": 15
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": 24,
+        "r": 15
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": -8,
+        "r": 16
+      },
+      "terrain": "mountain"
+    },
+    {
+      "coord": {
+        "q": -7,
+        "r": 16
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": -6,
+        "r": 16
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": -5,
+        "r": 16
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": -4,
+        "r": 16
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": -3,
+        "r": 16
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": -2,
+        "r": 16
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": -1,
+        "r": 16
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": 0,
+        "r": 16
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": 1,
+        "r": 16
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": 2,
+        "r": 16
+      },
+      "terrain": "road"
+    },
+    {
+      "coord": {
+        "q": 3,
+        "r": 16
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": 4,
+        "r": 16
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": 5,
+        "r": 16
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": 6,
+        "r": 16
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": 7,
+        "r": 16
+      },
+      "terrain": "river"
+    },
+    {
+      "coord": {
+        "q": 8,
+        "r": 16
+      },
+      "terrain": "river"
+    },
+    {
+      "coord": {
+        "q": 9,
+        "r": 16
+      },
+      "terrain": "ford"
+    },
+    {
+      "coord": {
+        "q": 10,
+        "r": 16
+      },
+      "terrain": "road"
+    },
+    {
+      "coord": {
+        "q": 11,
+        "r": 16
+      },
+      "terrain": "road"
+    },
+    {
+      "coord": {
+        "q": 12,
+        "r": 16
+      },
+      "terrain": "road"
+    },
+    {
+      "coord": {
+        "q": 13,
+        "r": 16
+      },
+      "terrain": "road"
+    },
+    {
+      "coord": {
+        "q": 14,
+        "r": 16
+      },
+      "terrain": "road"
+    },
+    {
+      "coord": {
+        "q": 15,
+        "r": 16
+      },
+      "terrain": "road"
+    },
+    {
+      "coord": {
+        "q": 16,
+        "r": 16
+      },
+      "terrain": "road"
+    },
+    {
+      "coord": {
+        "q": 17,
+        "r": 16
+      },
+      "terrain": "plot",
+      "cityId": "shouchun"
+    },
+    {
+      "coord": {
+        "q": 18,
+        "r": 16
+      },
+      "terrain": "plot",
+      "cityId": "shouchun"
+    },
+    {
+      "coord": {
+        "q": 19,
+        "r": 16
+      },
+      "terrain": "forest"
+    },
+    {
+      "coord": {
+        "q": 20,
+        "r": 16
+      },
+      "terrain": "forest"
+    },
+    {
+      "coord": {
+        "q": 21,
+        "r": 16
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": 22,
+        "r": 16
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": 23,
+        "r": 16
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": -8,
+        "r": 17
+      },
+      "terrain": "mountain"
+    },
+    {
+      "coord": {
+        "q": -7,
+        "r": 17
+      },
+      "terrain": "mountain"
+    },
+    {
+      "coord": {
+        "q": -6,
+        "r": 17
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": -5,
+        "r": 17
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": -4,
+        "r": 17
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": -3,
+        "r": 17
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": -2,
+        "r": 17
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": -1,
+        "r": 17
+      },
+      "terrain": "forest"
+    },
+    {
+      "coord": {
+        "q": 0,
+        "r": 17
+      },
+      "terrain": "forest"
+    },
+    {
+      "coord": {
+        "q": 1,
+        "r": 17
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": 2,
+        "r": 17
+      },
+      "terrain": "road"
+    },
+    {
+      "coord": {
+        "q": 3,
+        "r": 17
+      },
+      "terrain": "plot",
+      "cityId": "runan"
+    },
+    {
+      "coord": {
+        "q": 4,
+        "r": 17
+      },
+      "terrain": "plot",
+      "cityId": "runan"
+    },
+    {
+      "coord": {
+        "q": 5,
+        "r": 17
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": 6,
+        "r": 17
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": 7,
+        "r": 17
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": 8,
+        "r": 17
+      },
+      "terrain": "road"
+    },
+    {
+      "coord": {
+        "q": 9,
+        "r": 17
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": 10,
+        "r": 17
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": 11,
+        "r": 17
+      },
+      "terrain": "forest"
+    },
+    {
+      "coord": {
+        "q": 12,
+        "r": 17
+      },
+      "terrain": "forest"
+    },
+    {
+      "coord": {
+        "q": 13,
+        "r": 17
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": 14,
+        "r": 17
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": 15,
+        "r": 17
+      },
+      "terrain": "plot",
+      "cityId": "shouchun"
+    },
+    {
+      "coord": {
+        "q": 16,
+        "r": 17
+      },
+      "terrain": "plot",
+      "cityId": "shouchun"
+    },
+    {
+      "coord": {
+        "q": 17,
+        "r": 17
+      },
+      "terrain": "plot",
+      "cityId": "shouchun"
+    },
+    {
+      "coord": {
+        "q": 18,
+        "r": 17
+      },
+      "terrain": "plot",
+      "cityId": "shouchun"
+    },
+    {
+      "coord": {
+        "q": 19,
+        "r": 17
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": 20,
+        "r": 17
+      },
+      "terrain": "forest"
+    },
+    {
+      "coord": {
+        "q": 21,
+        "r": 17
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": 22,
+        "r": 17
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": 23,
+        "r": 17
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": -9,
+        "r": 18
+      },
+      "terrain": "mountain"
+    },
+    {
+      "coord": {
+        "q": -8,
+        "r": 18
+      },
+      "terrain": "mountain"
+    },
+    {
+      "coord": {
+        "q": -7,
+        "r": 18
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": -6,
+        "r": 18
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": -5,
+        "r": 18
+      },
+      "terrain": "forest"
+    },
+    {
+      "coord": {
+        "q": -4,
+        "r": 18
+      },
+      "terrain": "forest"
+    },
+    {
+      "coord": {
+        "q": -3,
+        "r": 18
+      },
+      "terrain": "forest"
+    },
+    {
+      "coord": {
+        "q": -2,
+        "r": 18
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": -1,
+        "r": 18
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": 0,
+        "r": 18
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": 1,
+        "r": 18
+      },
+      "terrain": "plot",
+      "cityId": "runan"
+    },
+    {
+      "coord": {
+        "q": 2,
+        "r": 18
+      },
+      "terrain": "plot",
+      "cityId": "runan"
+    },
+    {
+      "coord": {
+        "q": 3,
+        "r": 18
+      },
+      "terrain": "plot",
+      "cityId": "runan"
+    },
+    {
+      "coord": {
+        "q": 4,
+        "r": 18
+      },
+      "terrain": "plot",
+      "cityId": "runan"
+    },
+    {
+      "coord": {
+        "q": 5,
+        "r": 18
+      },
+      "terrain": "forest"
+    },
+    {
+      "coord": {
+        "q": 6,
+        "r": 18
+      },
+      "terrain": "forest"
+    },
+    {
+      "coord": {
+        "q": 7,
+        "r": 18
+      },
+      "terrain": "road"
+    },
+    {
+      "coord": {
+        "q": 8,
+        "r": 18
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": 9,
+        "r": 18
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": 10,
+        "r": 18
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": 11,
+        "r": 18
+      },
+      "terrain": "forest"
+    },
+    {
+      "coord": {
+        "q": 12,
+        "r": 18
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": 13,
+        "r": 18
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": 14,
+        "r": 18
+      },
+      "terrain": "plot",
+      "cityId": "shouchun"
+    },
+    {
+      "coord": {
+        "q": 15,
+        "r": 18
+      },
+      "terrain": "plot",
+      "cityId": "shouchun"
+    },
+    {
+      "coord": {
+        "q": 16,
+        "r": 18
+      },
+      "terrain": "city",
+      "cityId": "shouchun"
+    },
+    {
+      "coord": {
+        "q": 17,
+        "r": 18
+      },
+      "terrain": "plot",
+      "cityId": "shouchun"
+    },
+    {
+      "coord": {
+        "q": 18,
+        "r": 18
+      },
+      "terrain": "plot",
+      "cityId": "shouchun"
+    },
+    {
+      "coord": {
+        "q": 19,
+        "r": 18
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": 20,
+        "r": 18
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": 21,
+        "r": 18
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": 22,
+        "r": 18
+      },
+      "terrain": "mountain"
+    },
+    {
+      "coord": {
+        "q": -9,
+        "r": 19
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": -8,
+        "r": 19
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": -7,
+        "r": 19
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": -6,
+        "r": 19
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": -5,
+        "r": 19
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": -4,
+        "r": 19
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": -3,
+        "r": 19
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": -2,
+        "r": 19
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": -1,
+        "r": 19
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": 0,
+        "r": 19
+      },
+      "terrain": "plot",
+      "cityId": "runan"
+    },
+    {
+      "coord": {
+        "q": 1,
+        "r": 19
+      },
+      "terrain": "plot",
+      "cityId": "runan"
+    },
+    {
+      "coord": {
+        "q": 2,
+        "r": 19
+      },
+      "terrain": "city",
+      "cityId": "runan"
+    },
+    {
+      "coord": {
+        "q": 3,
+        "r": 19
+      },
+      "terrain": "plot",
+      "cityId": "runan"
+    },
+    {
+      "coord": {
+        "q": 4,
+        "r": 19
+      },
+      "terrain": "road"
+    },
+    {
+      "coord": {
+        "q": 5,
+        "r": 19
+      },
+      "terrain": "road"
+    },
+    {
+      "coord": {
+        "q": 6,
+        "r": 19
+      },
+      "terrain": "road"
+    },
+    {
+      "coord": {
+        "q": 7,
+        "r": 19
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": 8,
+        "r": 19
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": 9,
+        "r": 19
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": 10,
+        "r": 19
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": 11,
+        "r": 19
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": 12,
+        "r": 19
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": 13,
+        "r": 19
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": 14,
+        "r": 19
+      },
+      "terrain": "plot",
+      "cityId": "shouchun"
+    },
+    {
+      "coord": {
+        "q": 15,
+        "r": 19
+      },
+      "terrain": "plot",
+      "cityId": "shouchun"
+    },
+    {
+      "coord": {
+        "q": 16,
+        "r": 19
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": 17,
+        "r": 19
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": 18,
+        "r": 19
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": 19,
+        "r": 19
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": 20,
+        "r": 19
+      },
+      "terrain": "mountain"
+    },
+    {
+      "coord": {
+        "q": 21,
+        "r": 19
+      },
+      "terrain": "mountain"
+    },
+    {
+      "coord": {
+        "q": 22,
+        "r": 19
+      },
+      "terrain": "mountain"
+    },
+    {
+      "coord": {
+        "q": -10,
+        "r": 20
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": -9,
+        "r": 20
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": -8,
+        "r": 20
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": -7,
+        "r": 20
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": -6,
+        "r": 20
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": -5,
+        "r": 20
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": -4,
+        "r": 20
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": -3,
+        "r": 20
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": -2,
+        "r": 20
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": -1,
+        "r": 20
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": 0,
+        "r": 20
+      },
+      "terrain": "plot",
+      "cityId": "runan"
+    },
+    {
+      "coord": {
+        "q": 1,
+        "r": 20
+      },
+      "terrain": "plot",
+      "cityId": "runan"
+    },
+    {
+      "coord": {
+        "q": 2,
+        "r": 20
+      },
+      "terrain": "plot",
+      "cityId": "runan"
+    },
+    {
+      "coord": {
+        "q": 3,
+        "r": 20
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": 4,
+        "r": 20
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": 5,
+        "r": 20
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": 6,
+        "r": 20
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": 7,
+        "r": 20
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": 8,
+        "r": 20
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": 9,
+        "r": 20
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": 10,
+        "r": 20
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": 11,
+        "r": 20
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": 12,
+        "r": 20
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": 13,
+        "r": 20
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": 14,
+        "r": 20
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": 15,
+        "r": 20
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": 16,
+        "r": 20
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": 17,
+        "r": 20
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": 18,
+        "r": 20
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": 19,
+        "r": 20
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": 20,
+        "r": 20
+      },
+      "terrain": "mountain"
+    },
+    {
+      "coord": {
+        "q": 21,
+        "r": 20
+      },
+      "terrain": "mountain"
+    },
+    {
+      "coord": {
+        "q": -10,
+        "r": 21
+      },
+      "terrain": "mountain"
+    },
+    {
+      "coord": {
+        "q": -9,
+        "r": 21
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": -8,
+        "r": 21
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": -7,
+        "r": 21
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": -6,
+        "r": 21
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": -5,
+        "r": 21
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": -4,
+        "r": 21
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": -3,
+        "r": 21
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": -2,
+        "r": 21
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": -1,
+        "r": 21
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": 0,
+        "r": 21
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": 1,
+        "r": 21
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": 2,
+        "r": 21
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": 3,
+        "r": 21
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": 4,
+        "r": 21
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": 5,
+        "r": 21
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": 6,
+        "r": 21
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": 7,
+        "r": 21
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": 8,
+        "r": 21
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": 9,
+        "r": 21
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": 10,
+        "r": 21
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": 11,
+        "r": 21
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": 12,
+        "r": 21
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": 13,
+        "r": 21
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": 14,
+        "r": 21
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": 15,
+        "r": 21
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": 16,
+        "r": 21
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": 17,
+        "r": 21
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": 18,
+        "r": 21
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": 19,
+        "r": 21
+      },
+      "terrain": "mountain"
+    },
+    {
+      "coord": {
+        "q": 20,
+        "r": 21
+      },
+      "terrain": "mountain"
+    },
+    {
+      "coord": {
+        "q": 21,
+        "r": 21
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": -11,
+        "r": 22
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": -10,
+        "r": 22
+      },
+      "terrain": "mountain"
+    },
+    {
+      "coord": {
+        "q": -9,
+        "r": 22
+      },
+      "terrain": "mountain"
+    },
+    {
+      "coord": {
+        "q": -8,
+        "r": 22
+      },
+      "terrain": "mountain"
+    },
+    {
+      "coord": {
+        "q": -7,
+        "r": 22
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": -6,
+        "r": 22
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": -5,
+        "r": 22
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": -4,
+        "r": 22
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": -3,
+        "r": 22
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": -2,
+        "r": 22
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": -1,
+        "r": 22
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": 0,
+        "r": 22
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": 1,
+        "r": 22
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": 2,
+        "r": 22
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": 3,
+        "r": 22
+      },
+      "terrain": "mountain"
+    },
+    {
+      "coord": {
+        "q": 4,
+        "r": 22
+      },
+      "terrain": "mountain"
+    },
+    {
+      "coord": {
+        "q": 5,
+        "r": 22
+      },
+      "terrain": "mountain"
+    },
+    {
+      "coord": {
+        "q": 6,
+        "r": 22
+      },
+      "terrain": "mountain"
+    },
+    {
+      "coord": {
+        "q": 7,
+        "r": 22
+      },
+      "terrain": "mountain"
+    },
+    {
+      "coord": {
+        "q": 8,
+        "r": 22
+      },
+      "terrain": "mountain"
+    },
+    {
+      "coord": {
+        "q": 9,
+        "r": 22
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": 10,
+        "r": 22
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": 11,
+        "r": 22
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": 12,
+        "r": 22
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": 13,
+        "r": 22
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": 14,
+        "r": 22
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": 15,
+        "r": 22
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": 16,
+        "r": 22
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": 17,
+        "r": 22
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": 18,
+        "r": 22
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": 19,
+        "r": 22
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": 20,
+        "r": 22
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": -11,
+        "r": 23
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": -10,
+        "r": 23
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": -9,
+        "r": 23
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": -8,
+        "r": 23
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": -7,
+        "r": 23
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": -6,
+        "r": 23
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": -5,
+        "r": 23
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": -4,
+        "r": 23
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": -3,
+        "r": 23
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": -2,
+        "r": 23
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": -1,
+        "r": 23
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": 0,
+        "r": 23
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": 1,
+        "r": 23
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": 2,
+        "r": 23
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": 3,
+        "r": 23
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": 4,
+        "r": 23
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": 5,
+        "r": 23
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": 6,
+        "r": 23
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": 7,
+        "r": 23
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": 8,
+        "r": 23
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": 9,
+        "r": 23
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": 10,
+        "r": 23
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": 11,
+        "r": 23
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": 12,
+        "r": 23
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": 13,
+        "r": 23
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": 14,
+        "r": 23
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": 15,
+        "r": 23
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": 16,
+        "r": 23
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": 17,
+        "r": 23
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": 18,
+        "r": 23
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": 19,
+        "r": 23
+      },
+      "terrain": "plain"
+    },
+    {
+      "coord": {
+        "q": 20,
+        "r": 23
+      },
+      "terrain": "plain"
+    }
+  ],
+  "gates": [
+    {
+      "id": "guandu_gate",
+      "name": "관도관",
+      "hanja": "官渡關",
+      "coord": {
+        "q": 10,
+        "r": 6
+      },
+      "defense": 1400,
+      "maxDefense": 1400
+    },
+    {
+      "id": "huainan_gate",
+      "name": "회남관",
+      "hanja": "淮南關",
+      "coord": {
+        "q": 18,
+        "r": 13
+      },
+      "defense": 1400,
+      "maxDefense": 1400
+    }
+  ],
+  "factions": [
+    {
+      "id": "wei",
+      "name": "조조군",
+      "shortName": "조",
+      "leaderId": "cao_cao",
+      "color": "#2B5B84",
+      "accentColor": "#7FB3D5",
+      "isPlayerDefault": true
+    },
+    {
+      "id": "shu",
+      "name": "유비군",
+      "shortName": "유",
+      "leaderId": "liu_bei",
+      "color": "#2E7D4F",
+      "accentColor": "#82E0AA"
+    },
+    {
+      "id": "lu",
+      "name": "여포군",
+      "shortName": "여",
+      "leaderId": "lu_bu",
+      "color": "#8E2B2B",
+      "accentColor": "#E68A8A"
+    },
+    {
+      "id": "yuan",
+      "name": "원술군",
+      "shortName": "원",
+      "leaderId": "yuan_shu",
+      "color": "#9A6B1E",
+      "accentColor": "#F4D078"
+    }
+  ],
+  "cities": [
+    {
+      "id": "xuchang",
+      "name": "허창",
+      "hanja": "許昌",
+      "coord": {
+        "q": -2,
+        "r": 14
+      },
+      "factionId": "wei",
+      "gold": 4200,
+      "food": 16000,
+      "troops": 14000,
+      "morale": 85,
+      "order": 88,
+      "defense": 2400,
+      "maxDefense": 2400,
+      "weapons": {
+        "spear": 6000,
+        "halberd": 5000,
+        "bow": 5000,
+        "cavalry": 5500
+      },
+      "plotCoords": [
+        {
+          "q": -2,
+          "r": 12
+        },
+        {
+          "q": -1,
+          "r": 12
+        },
+        {
+          "q": 0,
+          "r": 12
+        },
+        {
+          "q": -3,
+          "r": 13
+        },
+        {
+          "q": -2,
+          "r": 13
+        },
+        {
+          "q": -1,
+          "r": 13
+        },
+        {
+          "q": 0,
+          "r": 13
+        },
+        {
+          "q": -4,
+          "r": 14
+        },
+        {
+          "q": -3,
+          "r": 14
+        },
+        {
+          "q": -1,
+          "r": 14
+        },
+        {
+          "q": -4,
+          "r": 15
+        },
+        {
+          "q": -3,
+          "r": 15
+        }
+      ]
+    },
+    {
+      "id": "chenliu",
+      "name": "진류",
+      "hanja": "陳留",
+      "coord": {
+        "q": 7,
+        "r": 9
+      },
+      "factionId": "wei",
+      "gold": 3000,
+      "food": 12000,
+      "troops": 11000,
+      "morale": 82,
+      "order": 82,
+      "defense": 2000,
+      "maxDefense": 2000,
+      "weapons": {
+        "spear": 5000,
+        "halberd": 4000,
+        "bow": 4000,
+        "cavalry": 4500
+      },
+      "plotCoords": [
+        {
+          "q": 7,
+          "r": 7
+        },
+        {
+          "q": 8,
+          "r": 7
+        },
+        {
+          "q": 6,
+          "r": 8
+        },
+        {
+          "q": 7,
+          "r": 8
+        },
+        {
+          "q": 8,
+          "r": 8
+        },
+        {
+          "q": 9,
+          "r": 8
+        },
+        {
+          "q": 5,
+          "r": 9
+        },
+        {
+          "q": 6,
+          "r": 9
+        },
+        {
+          "q": 8,
+          "r": 9
+        },
+        {
+          "q": 5,
+          "r": 10
+        },
+        {
+          "q": 6,
+          "r": 10
+        },
+        {
+          "q": 7,
+          "r": 10
+        }
+      ]
+    },
+    {
+      "id": "puyang",
+      "name": "복양",
+      "hanja": "濮陽",
+      "coord": {
+        "q": 13,
+        "r": 4
+      },
+      "factionId": "lu",
+      "gold": 3600,
+      "food": 14500,
+      "troops": 16500,
+      "morale": 92,
+      "order": 76,
+      "defense": 2300,
+      "maxDefense": 2300,
+      "weapons": {
+        "spear": 5500,
+        "halberd": 6500,
+        "bow": 5000,
+        "cavalry": 8000
+      },
+      "plotCoords": [
+        {
+          "q": 13,
+          "r": 2
+        },
+        {
+          "q": 14,
+          "r": 2
+        },
+        {
+          "q": 15,
+          "r": 2
+        },
+        {
+          "q": 12,
+          "r": 3
+        },
+        {
+          "q": 13,
+          "r": 3
+        },
+        {
+          "q": 14,
+          "r": 3
+        },
+        {
+          "q": 15,
+          "r": 3
+        },
+        {
+          "q": 11,
+          "r": 4
+        },
+        {
+          "q": 12,
+          "r": 4
+        },
+        {
+          "q": 14,
+          "r": 4
+        },
+        {
+          "q": 11,
+          "r": 5
+        },
+        {
+          "q": 12,
+          "r": 5
+        }
+      ]
+    },
+    {
+      "id": "xiaopei",
+      "name": "소패",
+      "hanja": "小沛",
+      "coord": {
+        "q": 20,
+        "r": 8
+      },
+      "factionId": "shu",
+      "gold": 3200,
+      "food": 13000,
+      "troops": 12500,
+      "morale": 88,
+      "order": 90,
+      "defense": 2000,
+      "maxDefense": 2000,
+      "weapons": {
+        "spear": 6500,
+        "halberd": 4500,
+        "bow": 4000,
+        "cavalry": 4500
+      },
+      "plotCoords": [
+        {
+          "q": 21,
+          "r": 6
+        },
+        {
+          "q": 22,
+          "r": 6
+        },
+        {
+          "q": 20,
+          "r": 7
+        },
+        {
+          "q": 21,
+          "r": 7
+        },
+        {
+          "q": 22,
+          "r": 7
+        },
+        {
+          "q": 18,
+          "r": 8
+        },
+        {
+          "q": 19,
+          "r": 8
+        },
+        {
+          "q": 21,
+          "r": 8
+        },
+        {
+          "q": 22,
+          "r": 8
+        },
+        {
+          "q": 18,
+          "r": 9
+        },
+        {
+          "q": 19,
+          "r": 9
+        },
+        {
+          "q": 20,
+          "r": 9
+        }
+      ]
+    },
+    {
+      "id": "runan",
+      "name": "여남",
+      "hanja": "汝南",
+      "coord": {
+        "q": 2,
+        "r": 19
+      },
+      "factionId": "shu",
+      "gold": 2800,
+      "food": 11500,
+      "troops": 10500,
+      "morale": 84,
+      "order": 84,
+      "defense": 1900,
+      "maxDefense": 1900,
+      "weapons": {
+        "spear": 5000,
+        "halberd": 4000,
+        "bow": 4000,
+        "cavalry": 4000
+      },
+      "plotCoords": [
+        {
+          "q": 3,
+          "r": 17
+        },
+        {
+          "q": 4,
+          "r": 17
+        },
+        {
+          "q": 1,
+          "r": 18
+        },
+        {
+          "q": 2,
+          "r": 18
+        },
+        {
+          "q": 3,
+          "r": 18
+        },
+        {
+          "q": 4,
+          "r": 18
+        },
+        {
+          "q": 0,
+          "r": 19
+        },
+        {
+          "q": 1,
+          "r": 19
+        },
+        {
+          "q": 3,
+          "r": 19
+        },
+        {
+          "q": 0,
+          "r": 20
+        },
+        {
+          "q": 1,
+          "r": 20
+        },
+        {
+          "q": 2,
+          "r": 20
+        }
+      ]
+    },
+    {
+      "id": "shouchun",
+      "name": "수춘",
+      "hanja": "壽春",
+      "coord": {
+        "q": 16,
+        "r": 18
+      },
+      "factionId": "yuan",
+      "gold": 4800,
+      "food": 17500,
+      "troops": 16000,
+      "morale": 80,
+      "order": 78,
+      "defense": 2500,
+      "maxDefense": 2500,
+      "weapons": {
+        "spear": 6500,
+        "halberd": 6000,
+        "bow": 6000,
+        "cavalry": 5000
+      },
+      "plotCoords": [
+        {
+          "q": 17,
+          "r": 16
+        },
+        {
+          "q": 18,
+          "r": 16
+        },
+        {
+          "q": 15,
+          "r": 17
+        },
+        {
+          "q": 16,
+          "r": 17
+        },
+        {
+          "q": 17,
+          "r": 17
+        },
+        {
+          "q": 18,
+          "r": 17
+        },
+        {
+          "q": 14,
+          "r": 18
+        },
+        {
+          "q": 15,
+          "r": 18
+        },
+        {
+          "q": 17,
+          "r": 18
+        },
+        {
+          "q": 18,
+          "r": 18
+        },
+        {
+          "q": 14,
+          "r": 19
+        },
+        {
+          "q": 15,
+          "r": 19
+        }
+      ]
+    }
+  ],
+  "officerIds": [
+    "cao_cao",
+    "xiahou_dun",
+    "xiahou_yuan",
+    "cao_ren",
+    "cao_hong",
+    "xun_yu",
+    "guo_jia",
+    "cheng_yu",
+    "xun_you",
+    "dian_wei",
+    "xu_chu",
+    "yu_jin",
+    "yue_jin",
+    "li_dian",
+    "liu_bei",
+    "guan_yu",
+    "zhang_fei",
+    "zhao_yun",
+    "chen_deng",
+    "mi_zhu",
+    "sun_qian",
+    "jian_yong",
+    "guan_ping",
+    "zhou_cang",
+    "liu_pi",
+    "lu_bu",
+    "zhang_liao",
+    "gao_shun",
+    "chen_gong",
+    "zang_ba",
+    "cao_xing",
+    "song_xian",
+    "wei_xu",
+    "hou_cheng",
+    "hao_meng",
+    "chen_gui",
+    "yuan_shu",
+    "ji_ling",
+    "zhang_xun",
+    "qiao_rui",
+    "yan_xiang",
+    "yang_hong",
+    "chen_ji",
+    "lei_bo",
+    "chen_lan",
+    "li_feng",
+    "han_yun",
+    "liu_xun"
+  ]
+}

@@ -1,0 +1,272 @@
+[
+  {
+    "id": "supreme_command",
+    "name": "통수",
+    "hanja": "統帥",
+    "category": "combat",
+    "hooks": ["onAttackCalc"],
+    "summary": "부대 공격력이 15% 상승하며 통솔 우위 시 추가 피해를 입힙니다.",
+    "params": { "attackMultiplier": 1.15, "leadBonusPerDiff": 0.004 }
+  },
+  {
+    "id": "valiant_charge",
+    "name": "용돌",
+    "hanja": "勇突",
+    "category": "combat",
+    "hooks": ["onAttackCalc", "onTacticCheck"],
+    "summary": "기병 전법 위력이 25% 상승하고 회심 확률이 20% 증가합니다.",
+    "params": { "branch": "cavalry", "tacticDamageMultiplier": 1.25, "critBonus": 0.2 }
+  },
+  {
+    "id": "pike_mastery",
+    "name": "창극",
+    "hanja": "槍戟",
+    "category": "combat",
+    "hooks": ["onAttackCalc"],
+    "summary": "창병·극병 공격력이 15% 상승하며 기병 상대로 추가 피해를 입힙니다.",
+    "params": { "attackMultiplier": 1.15, "antiCavalryBonus": 0.15 }
+  },
+  {
+    "id": "eagle_eye",
+    "name": "신궁",
+    "hanja": "神弓",
+    "category": "combat",
+    "hooks": ["onAttackCalc"],
+    "summary": "노병 원거리 피해가 20% 상승하며 숲 지형 명중 페널티를 무시합니다.",
+    "params": { "branch": "bow", "attackMultiplier": 1.2 }
+  },
+  {
+    "id": "fierce_duelist",
+    "name": "맹위",
+    "hanja": "猛威",
+    "category": "combat",
+    "hooks": ["onAttackCalc"],
+    "summary": "무력이 자신보다 낮은 적 부대에게 공격력 18% 및 회심 확률 15% 보너스를 얻습니다.",
+    "params": { "attackMultiplier": 1.18, "critBonus": 0.15 }
+  },
+  {
+    "id": "siege_breaker",
+    "name": "공성",
+    "hanja": "攻城",
+    "category": "combat",
+    "hooks": ["onAttackCalc"],
+    "summary": "도시 성벽과 관문에 입히는 내구 피해가 35% 증가합니다.",
+    "params": { "siegeMultiplier": 1.35 }
+  },
+  {
+    "id": "unstoppable_might",
+    "name": "무쌍",
+    "hanja": "無雙",
+    "category": "combat",
+    "hooks": ["onAttackCalc", "onMoveCost"],
+    "summary": "모든 병과 공격력이 20% 상승하며 적의 ZOC 이동 제한을 무시합니다.",
+    "params": { "attackMultiplier": 1.2, "ignoreZoc": true }
+  },
+  {
+    "id": "tactic_precision",
+    "name": "필중",
+    "hanja": "必中",
+    "category": "tactic",
+    "hooks": ["onTacticCheck"],
+    "summary": "모든 병과 전법의 성공률이 25%, 회심률이 15% 증가합니다.",
+    "params": { "successBonus": 0.25, "critBonus": 0.15 }
+  },
+  {
+    "id": "iron_discipline",
+    "name": "군율",
+    "hanja": "軍律",
+    "category": "tactic",
+    "hooks": ["onTacticCheck"],
+    "summary": "전법 사용 시 소모되는 기력이 25% 감소합니다.",
+    "params": { "moraleCostMultiplier": 0.75 }
+  },
+  {
+    "id": "shock_wave",
+    "name": "파진",
+    "hanja": "破陣",
+    "category": "tactic",
+    "hooks": ["onTacticCheck", "onAttackCalc"],
+    "summary": "강제 이동 전법 성공 시 적의 기력을 추가로 12 감소시킵니다.",
+    "params": { "extraMoraleDamage": 12 }
+  },
+  {
+    "id": "ambush_forest",
+    "name": "복병",
+    "hanja": "伏兵",
+    "category": "tactic",
+    "hooks": ["onAttackCalc", "onTacticCheck"],
+    "summary": "숲 지형에서 공격력이 20% 상승하며 공격 시 20% 확률로 혼란을 부여합니다.",
+    "params": { "forestAttackMultiplier": 1.2, "confuseChance": 0.2 }
+  },
+  {
+    "id": "capture_net",
+    "name": "생포",
+    "hanja": "生捕",
+    "category": "tactic",
+    "hooks": ["onCapture"],
+    "summary": "적 부대 격파 시 적장 부상 및 포획 확률이 크게 상승합니다.",
+    "params": { "captureBonus": 0.35 }
+  },
+  {
+    "id": "master_strategist",
+    "name": "신모",
+    "hanja": "神謀",
+    "category": "strategy",
+    "hooks": ["onTacticCheck"],
+    "summary": "지력이 자신보다 낮은 적에게 계략과 화계 성공률이 30% 상승합니다.",
+    "params": { "stratagemSuccessBonus": 0.3 }
+  },
+  {
+    "id": "wildfire_sage",
+    "name": "업화",
+    "hanja": "業火",
+    "category": "strategy",
+    "hooks": ["onFireSpread", "onAttackCalc"],
+    "summary": "화계 및 화구 피해가 35% 증가하며 연쇄 점화 범위가 1칸 넓어집니다.",
+    "params": { "fireDamageMultiplier": 1.35, "chainRadiusBonus": 1 }
+  },
+  {
+    "id": "calm_mind",
+    "name": "청명",
+    "hanja": "淸明",
+    "category": "strategy",
+    "hooks": ["onDefenseCalc", "onTacticCheck"],
+    "summary": "혼란 상태에 면역이며 적의 계략 성공률을 30% 낮춥니다.",
+    "params": { "immuneConfusion": true, "stratagemResist": 0.3 }
+  },
+  {
+    "id": "chain_scheme",
+    "name": "연쇄",
+    "hanja": "連鎖",
+    "category": "strategy",
+    "hooks": ["onFireSpread", "onTacticCheck"],
+    "summary": "화계 또는 혼란 성공 시 인접한 다른 적 1부대에도 효과를 전파합니다.",
+    "params": { "propagateCount": 1 }
+  },
+  {
+    "id": "wind_reader",
+    "name": "관풍",
+    "hanja": "觀風",
+    "category": "strategy",
+    "hooks": ["onFireSpread", "onTurnStart"],
+    "summary": "화계 풍향 확산 보너스를 강화하고 매 턴 부대 기력을 4 회복합니다.",
+    "params": { "windSpreadBonus": 1, "turnMoraleRegen": 4 }
+  },
+  {
+    "id": "iron_wall",
+    "name": "철벽",
+    "hanja": "鐵壁",
+    "category": "support",
+    "hooks": ["onDefenseCalc"],
+    "summary": "적이 가하는 일반 공격 및 전법 피해를 20% 줄입니다.",
+    "params": { "damageTakenMultiplier": 0.8 }
+  },
+  {
+    "id": "unyielding",
+    "name": "불굴",
+    "hanja": "不屈",
+    "category": "support",
+    "hooks": ["onDefenseCalc"],
+    "summary": "병력이 40% 이하일 때 받는 피해가 35% 감소합니다.",
+    "params": { "hpThreshold": 0.4, "damageTakenMultiplier": 0.65 }
+  },
+  {
+    "id": "fire_ward",
+    "name": "방화",
+    "hanja": "防火",
+    "category": "support",
+    "hooks": ["onDefenseCalc", "onFireSpread"],
+    "summary": "화염 지형과 화구 연쇄 폭발로 입는 피해를 50% 줄입니다.",
+    "params": { "fireDamageTakenMultiplier": 0.5 }
+  },
+  {
+    "id": "morale_banner",
+    "name": "고무",
+    "hanja": "鼓舞",
+    "category": "support",
+    "hooks": ["onTurnStart"],
+    "summary": "매 턴 자신과 인접한 아군 부대의 기력을 6 회복합니다.",
+    "params": { "auraMoraleRegen": 6, "radius": 1 }
+  },
+  {
+    "id": "benevolent_aura",
+    "name": "인덕",
+    "hanja": "仁德",
+    "category": "support",
+    "hooks": ["onTurnStart", "onDomesticYield"],
+    "summary": "소속 도시의 치안이 매 턴 3 회복되며 아군 사기 저하를 완화합니다.",
+    "params": { "cityOrderRegen": 3, "moraleLossMultiplier": 0.7 }
+  },
+  {
+    "id": "swift_march",
+    "name": "질주",
+    "hanja": "疾走",
+    "category": "mobility",
+    "hooks": ["onMoveCost"],
+    "summary": "부대의 기본 이동력이 4 증가합니다.",
+    "params": { "moveBudgetBonus": 4 }
+  },
+  {
+    "id": "forest_stride",
+    "name": "임행",
+    "hanja": "林行",
+    "category": "mobility",
+    "hooks": ["onMoveCost"],
+    "summary": "숲 지형의 이동 비용 페널티를 무시합니다.",
+    "params": { "ignoreForestPenalty": true }
+  },
+  {
+    "id": "river_crossing",
+    "name": "도하",
+    "hanja": "渡河",
+    "category": "mobility",
+    "hooks": ["onMoveCost", "onAttackCalc"],
+    "summary": "여울 지형 이동 페널티를 무시하며 여울에서 공격력이 15% 증가합니다.",
+    "params": { "ignoreFordPenalty": true, "fordAttackMultiplier": 1.15 }
+  },
+  {
+    "id": "mountain_path",
+    "name": "답산",
+    "hanja": "踏山",
+    "category": "mobility",
+    "hooks": ["onMoveCost"],
+    "summary": "일반 부대가 지나가지 못하는 산악 지형을 통행할 수 있습니다.",
+    "params": { "allowMountain": true }
+  },
+  {
+    "id": "grand_steward",
+    "name": "경세",
+    "hanja": "經世",
+    "category": "domestic",
+    "hooks": ["onDomesticYield"],
+    "summary": "소속 도시의 매달 금·병량 수입이 20% 증가합니다.",
+    "params": { "goldFoodYieldMultiplier": 1.2 }
+  },
+  {
+    "id": "master_artisan",
+    "name": "장인",
+    "hanja": "匠人",
+    "category": "domestic",
+    "hooks": ["onDomesticYield"],
+    "summary": "소속 도시의 병장 및 군마 생산량이 30% 증가합니다.",
+    "params": { "weaponYieldMultiplier": 1.3 }
+  },
+  {
+    "id": "recruiter",
+    "name": "모병",
+    "hanja": "募兵",
+    "category": "domestic",
+    "hooks": ["onDomesticYield"],
+    "summary": "소속 도시의 모병 효율이 25%, 훈련 상승량이 15% 증가합니다.",
+    "params": { "recruitMultiplier": 1.25, "trainMultiplier": 1.15 }
+  },
+  {
+    "id": "supply_master",
+    "name": "치중",
+    "hanja": "輜重",
+    "category": "domestic",
+    "hooks": ["onTurnStart", "onDomesticYield"],
+    "summary": "출진 부대의 병량 소모를 30% 줄이고 도시 수송량을 25% 늘립니다.",
+    "params": { "foodConsumptionMultiplier": 0.7, "transportMultiplier": 1.25 }
+  }
+]

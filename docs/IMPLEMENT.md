@@ -445,7 +445,7 @@ Files:
 - `README.md` (modified)
 - `AGENTS.md` (modified)
 
-## Phase 18 — 웹판 시험: 장수의 기질과 대응 태세 (구현 완료, 사용자 확인 대기)
+## Phase 18 — 웹판 시험: 장수의 기질과 대응 태세 (완료, 재미 확인은 Phase 20으로 옮김)
 
 Refs: RQ-20, RQ-24, RQ-29, DC-21, DC-28, DC-32, M-24, M-29
 
@@ -553,33 +553,84 @@ Files:
 - `public/assets/portraits/zhang_xun.jpg` (added)
 - `public/assets/portraits/zhou_cang.jpg` (added)
 
-## Phase 19 — Unity 첫 장면: 성 하나와 전투 하나 (예정)
+## Phase 19 — Unity 기반: 프로젝트와 규칙 엔진 뼈대 (완료)
 
-Refs: RQ-22, DC-23, DC-25, M-22
+Refs: RQ-21, RQ-22, DC-23, DC-24, M-21
 
-진입 조건은 사용자의 M4 Mac에 Unity 6이 설치된 것이다. 화질과 속도를 확인하는 장면이며 규칙은 넣지 않는다. Phase 18과 나란히 진행할 수 있다.
+진입 조건은 사용자의 M4 Mac에 Unity 6이 설치된 것이다. 웹판 동결 결정에 따라 모든 새 작업을 이곳에서 시작한다.
 
-- [ ] `unity/`에 Unity 6 URP 프로젝트를 만든다.
-- [ ] 성 하나, 산과 강이 있는 지형, 작은 병사 대열 두 부대가 맞붙는 장면을 만든다.
-- [ ] 팬·줌·회전 카메라와 헥스 선택 표시를 넣는다.
-- [ ] 병사 수를 늘려 가며 M4에서 초당 프레임 수를 잰다.
+- [x] `unity/`에 Unity 6 URP 프로젝트를 만든다. 버전은 Mac과 Windows 빌드를 모두 지원하는 6000.3.31f1로 고정한다.
+- [x] `UnityEngine`을 참조하지 않는 규칙 엔진 패키지와, Unity 없이 도는 시험을 만든다.
+- [x] 난수와 헥스 계산, 이동과 지배 영역, 길 찾기를 시험과 함께 옮긴다. 웹판과 결과가 같은지 비교한다.
+- [x] 장수, 기질, 특기, 중원 지도 데이터를 옮기고 C#에서 읽는다.
+- [x] Unity에서 패키지가 오류 없이 컴파일되는지 확인한다.
 
-종료 조건은 사용자가 M4 Mac에서 장면을 보고 화질과 병사 크기를 확인하는 것이다.
+종료 조건은 명령줄 시험이 통과하고 Unity가 같은 코드를 컴파일하는 것이다.
 
-## Phase 20 — C# 규칙 엔진 1: 지도·정보·이동·전투 (예정)
+시험 13개가 명령줄(`core-tests/run.sh`, 약 2초)과 Unity 6000.3.31f1의 EditMode 시험에서 모두 통과했다. 웹판에서 뽑은 답안(난수 다섯 시드, 이동 범위와 길 찾기 60가지, 남은 이동 비용 30가지)과 결과가 같다. 이동 비용과 지배 영역 값을 일부러 틀리게 바꾸면 시험이 실패하는 것도 확인했다. 웹판을 지운 뒤에도 비교할 수 있게 답안은 `core-tests/golden/`에 남긴다.
 
-Refs: RQ-20, RQ-21, RQ-24, RQ-25, RQ-27, DC-22, DC-24, DC-27, DC-28, DC-30, M-21, M-24, M-25, M-27
+Unity 시험은 편집기를 닫은 상태에서 다음처럼 돌린다.
 
-진입 조건은 Phase 18의 기질 결정과 규칙서 1~3장의 "대조 필요" 항목 대조 완료다.
+```sh
+/Applications/Unity/Hub/Editor/6000.3.31f1/Unity.app/Contents/MacOS/Unity -batchmode \
+  -projectPath "$PWD/unity" -runTests -testPlatform EditMode -testResults /tmp/unity-tests.xml -logFile -
+```
 
-- [ ] Unity 없이 시험되는 C# 라이브러리와 시험 프로젝트를 만든다.
+Files:
+- `.gitignore` (modified)
+- `README.md` (modified)
+- `handsoff.md` (modified)
+- `docs/RULES.md` (modified)
+- `docs/REQUIREMENTS.md` (modified)
+- `docs/DESIGN.md` (modified)
+- `docs/IMPLEMENT.md` (modified)
+- `docs/MANUAL_TEST_CHECKLIST.md` (modified)
+- `unity/ProjectSettings/ProjectVersion.txt` (added)
+- `unity/ProjectSettings/ProjectSettings.asset` (added)
+- `core-tests/NuGet.config` (added)
+- `core-tests/Sam11.CoreTests.csproj` (added)
+- `core-tests/TestRunner.cs` (added)
+- `core-tests/golden/web-v0.5-movement.json` (added)
+- `core-tests/run.sh` (added)
+- `unity/Assets/StreamingAssets/Data/dispositions.json` (added)
+- `unity/Assets/StreamingAssets/Data/officers.json` (added)
+- `unity/Assets/StreamingAssets/Data/scenario-zhongyuan.json` (added)
+- `unity/Assets/StreamingAssets/Data/traits.json` (added)
+- `unity/Packages/com.sam11.core/Runtime/GameData.cs` (added)
+- `unity/Packages/com.sam11.core/Runtime/Hex.cs` (added)
+- `unity/Packages/com.sam11.core/Runtime/HexMap.cs` (added)
+- `unity/Packages/com.sam11.core/Runtime/Json.cs` (added)
+- `unity/Packages/com.sam11.core/Runtime/Movement.cs` (added)
+- `unity/Packages/com.sam11.core/Runtime/Rng.cs` (added)
+- `unity/Packages/com.sam11.core/Runtime/Sam11.Core.asmdef` (added)
+- `unity/Packages/com.sam11.core/Tests/GameDataTests.cs` (added)
+- `unity/Packages/com.sam11.core/Tests/HexTests.cs` (added)
+- `unity/Packages/com.sam11.core/Tests/MovementTests.cs` (added)
+- `unity/Packages/com.sam11.core/Tests/RngTests.cs` (added)
+- `unity/Packages/com.sam11.core/Tests/Sam11.Core.Tests.asmdef` (added)
+- `unity/Packages/com.sam11.core/Tests/TestFiles.cs` (added)
+- `unity/Packages/com.sam11.core/package.json` (added)
+- `unity/Packages/manifest.json` (added)
+- `unity/Packages/packages-lock.json` (added)
+
+## Phase 20 — Unity 첫 전투판: 규칙과 화면을 함께 (예정)
+
+Refs: RQ-20, RQ-21, RQ-22, RQ-24, RQ-25, RQ-27, RQ-29, DC-21, DC-22, DC-23, DC-24, DC-25, DC-27, DC-28, DC-30, DC-32, M-21, M-22, M-24, M-25, M-27, M-29
+
+진입 조건은 Phase 19 완료다. 엔진을 다 만든 뒤 화면을 붙이지 않고, 작은 전투 하나를 규칙과 화면까지 함께 만들어 일찍 해 본다.
+
+- [ ] 성 하나, 산과 강이 있는 지형, 작은 병사 대열이 맞붙는 장면과 팬·줌·회전 카메라, 헥스 선택을 만든다. 병사 수를 늘려 가며 M4에서 초당 프레임 수를 잰다.
+- [ ] 턴 조작, 이동, 전투, 기질에 따른 자동 진행, 대응 태세를 엔진에 옮기고 화면에서 조작한다.
 - [ ] 실제 상태와 세력이 아는 정보를 나누고, AI와 미리보기가 실제 상태를 읽지 못하게 막는다.
-- [ ] 헥스 지도, 이동, 지배 영역, 턴 조작, 기질에 따른 자동 진행을 구현한다.
 - [ ] 병과 기본 전법, 장수와 지형이 만드는 전법, 계략, 불, 공성을 데이터 파일 기반으로 구현한다.
+- [ ] 병과 숙련과 진화(규칙서 15장 후보)를 기병과 노병에서 시험한다.
 - [ ] 둑, 언 강, 진창, 불탄 숲을 칸의 상태로 구현한다.
 - [ ] 같은 시드와 명령의 결과가 같은지, 저장과 복원이 같은지 시험한다.
+- [ ] 사용자가 전투를 해 본 뒤 웹판 코드와 웹판용 도구 설정을 저장소에서 지운다.
 
-종료 조건은 규칙서 1~3장, 9장, 10장, 12장의 항목마다 대응하는 시험이 통과하는 것이다. 속임수 중 장수를 보내야 하는 것은 Phase 21에서 마친다.
+규칙서 1~3장의 "대조 필요" 항목은 그 규칙을 구현하기 전에 대조한다.
+
+종료 조건은 사용자가 M4 Mac에서 전투를 해 보고 화질과 병사 크기, 기질과 대응 태세, 병과 진화를 그대로 갈지 정하는 것이다. 속임수 중 장수를 보내야 하는 것은 Phase 21에서 마친다.
 
 ## Phase 21 — C# 규칙 엔진 2: 거점·내정·인물·작전·외교·AI (예정)
 
@@ -599,7 +650,7 @@ Refs: RQ-21, RQ-25, RQ-26, RQ-28, DC-22, DC-24, DC-27, DC-29, DC-31, M-21, M-25,
 
 Refs: RQ-20, RQ-21, RQ-22, RQ-24, RQ-25, RQ-26, RQ-27, RQ-28, DC-21, DC-23, DC-24, DC-25, DC-26, M-21, M-22
 
-진입 조건은 Phase 19와 Phase 21 완료다.
+진입 조건은 Phase 21 완료다.
 
 - [ ] 새 규칙 엔진을 Unity 화면에 연결하고 조작, 정보 표시, 저장을 만든다.
 - [ ] 안개, 추정 정보, 장수 작전, 협상 화면을 만든다.
@@ -624,6 +675,6 @@ Refs: RQ-20, RQ-21, RQ-22, RQ-23, RQ-24, RQ-25, RQ-26, RQ-27, RQ-28, DC-23, DC-2
 
 진입 조건은 Phase 23 완료다.
 
-- [ ] macOS 빌드로 새 게임부터 승패까지 확인하고 웹판을 계속 둘지 정한다.
+- [ ] macOS 빌드로 새 게임부터 승패까지 확인한다.
 
 종료 조건은 M-21, M-22, M-24~M-28 통과다. Steam 출시 점검(M-23)은 출시 준비 때 따로 한다.
