@@ -285,7 +285,7 @@ describe('Phase 5 — Test Hardening: boundary conditions & clean-original audit
     }
 
     const portraitKeys = OFFICERS.map((o) => o.portraitKey).filter((k): k is string => Boolean(k));
-    expect(portraitKeys).toHaveLength(12);
+    expect(portraitKeys).toHaveLength(OFFICERS.length);
     for (const key of portraitKeys) {
       const imgPath = path.resolve(process.cwd(), `public/assets/portraits/${key}.jpg`);
       expect(fs.existsSync(imgPath), `Missing portrait asset: ${imgPath}`).toBe(true);

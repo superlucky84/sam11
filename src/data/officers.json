@@ -38,7 +38,8 @@
     "aptitudes": { "sword": "B", "spear": "A", "halberd": "B", "bow": "S", "cavalry": "S" },
     "traitId": "swift_march",
     "disposition": "bold",
-    "loyalty": 97
+    "loyalty": 97,
+    "portraitKey": "xiahou_yuan"
   },
   {
     "id": "cao_ren",
@@ -51,7 +52,8 @@
     "aptitudes": { "sword": "A", "spear": "A", "halberd": "S", "bow": "A", "cavalry": "S" },
     "traitId": "iron_wall",
     "disposition": "steadfast",
-    "loyalty": 98
+    "loyalty": 98,
+    "portraitKey": "cao_ren"
   },
   {
     "id": "cao_hong",
@@ -64,7 +66,8 @@
     "aptitudes": { "sword": "A", "spear": "B", "halberd": "A", "bow": "B", "cavalry": "A" },
     "traitId": "supply_master",
     "disposition": "bold",
-    "loyalty": 94
+    "loyalty": 94,
+    "portraitKey": "cao_hong"
   },
   {
     "id": "xun_yu",
@@ -105,7 +108,8 @@
     "aptitudes": { "sword": "B", "spear": "B", "halberd": "A", "bow": "A", "cavalry": "B" },
     "traitId": "chain_scheme",
     "disposition": "cunning",
-    "loyalty": 93
+    "loyalty": 93,
+    "portraitKey": "cheng_yu"
   },
   {
     "id": "xun_you",
@@ -118,7 +122,8 @@
     "aptitudes": { "sword": "C", "spear": "B", "halberd": "B", "bow": "A", "cavalry": "B" },
     "traitId": "calm_mind",
     "disposition": "cunning",
-    "loyalty": 94
+    "loyalty": 94,
+    "portraitKey": "xun_you"
   },
   {
     "id": "dian_wei",
@@ -131,7 +136,8 @@
     "aptitudes": { "sword": "S", "spear": "A", "halberd": "S", "bow": "C", "cavalry": "B" },
     "traitId": "fierce_duelist",
     "disposition": "steadfast",
-    "loyalty": 97
+    "loyalty": 97,
+    "portraitKey": "dian_wei"
   },
   {
     "id": "xu_chu",
@@ -144,7 +150,8 @@
     "aptitudes": { "sword": "S", "spear": "A", "halberd": "S", "bow": "C", "cavalry": "A" },
     "traitId": "shock_wave",
     "disposition": "bold",
-    "loyalty": 97
+    "loyalty": 97,
+    "portraitKey": "xu_chu"
   },
   {
     "id": "yu_jin",
@@ -157,7 +164,8 @@
     "aptitudes": { "sword": "A", "spear": "S", "halberd": "A", "bow": "A", "cavalry": "B" },
     "traitId": "iron_discipline",
     "disposition": "steadfast",
-    "loyalty": 90
+    "loyalty": 90,
+    "portraitKey": "yu_jin"
   },
   {
     "id": "yue_jin",
@@ -170,7 +178,8 @@
     "aptitudes": { "sword": "A", "spear": "S", "halberd": "A", "bow": "B", "cavalry": "A" },
     "traitId": "siege_breaker",
     "disposition": "bold",
-    "loyalty": 94
+    "loyalty": 94,
+    "portraitKey": "yue_jin"
   },
   {
     "id": "li_dian",
@@ -183,7 +192,8 @@
     "aptitudes": { "sword": "A", "spear": "A", "halberd": "A", "bow": "A", "cavalry": "B" },
     "traitId": "fire_ward",
     "disposition": "cautious",
-    "loyalty": 93
+    "loyalty": 93,
+    "portraitKey": "li_dian"
   },
 
   {
@@ -253,7 +263,8 @@
     "aptitudes": { "sword": "B", "spear": "B", "halberd": "B", "bow": "A", "cavalry": "C" },
     "traitId": "wind_reader",
     "disposition": "cunning",
-    "loyalty": 92
+    "loyalty": 92,
+    "portraitKey": "chen_deng"
   },
   {
     "id": "mi_zhu",
@@ -266,7 +277,8 @@
     "aptitudes": { "sword": "C", "spear": "C", "halberd": "B", "bow": "B", "cavalry": "C" },
     "traitId": "grand_steward",
     "disposition": "cautious",
-    "loyalty": 97
+    "loyalty": 97,
+    "portraitKey": "mi_zhu"
   },
   {
     "id": "sun_qian",
@@ -279,7 +291,8 @@
     "aptitudes": { "sword": "C", "spear": "C", "halberd": "B", "bow": "B", "cavalry": "C" },
     "traitId": "morale_banner",
     "disposition": "cautious",
-    "loyalty": 96
+    "loyalty": 96,
+    "portraitKey": "sun_qian"
   },
   {
     "id": "jian_yong",
@@ -292,7 +305,8 @@
     "aptitudes": { "sword": "C", "spear": "C", "halberd": "C", "bow": "B", "cavalry": "C" },
     "traitId": "recruiter",
     "disposition": "cautious",
-    "loyalty": 97
+    "loyalty": 97,
+    "portraitKey": "jian_yong"
   },
   {
     "id": "guan_ping",
@@ -305,7 +319,8 @@
     "aptitudes": { "sword": "A", "spear": "A", "halberd": "A", "bow": "B", "cavalry": "A" },
     "traitId": "tactic_precision",
     "disposition": "steadfast",
-    "loyalty": 98
+    "loyalty": 98,
+    "portraitKey": "guan_ping"
   },
   {
     "id": "zhou_cang",
@@ -318,7 +333,8 @@
     "aptitudes": { "sword": "A", "spear": "A", "halberd": "A", "bow": "C", "cavalry": "B" },
     "traitId": "mountain_path",
     "disposition": "bold",
-    "loyalty": 96
+    "loyalty": 96,
+    "portraitKey": "zhou_cang"
   },
   {
     "id": "liu_pi",
@@ -331,7 +347,8 @@
     "aptitudes": { "sword": "A", "spear": "B", "halberd": "B", "bow": "B", "cavalry": "B" },
     "traitId": "forest_stride",
     "disposition": "wary",
-    "loyalty": 90
+    "loyalty": 90,
+    "portraitKey": "liu_pi"
   },
 
   {
@@ -373,7 +390,8 @@
     "aptitudes": { "sword": "A", "spear": "S", "halberd": "S", "bow": "B", "cavalry": "A" },
     "traitId": "siege_breaker",
     "disposition": "steadfast",
-    "loyalty": 98
+    "loyalty": 98,
+    "portraitKey": "gao_shun"
   },
   {
     "id": "chen_gong",
@@ -400,7 +418,8 @@
     "aptitudes": { "sword": "A", "spear": "A", "halberd": "A", "bow": "B", "cavalry": "A" },
     "traitId": "ambush_forest",
     "disposition": "cunning",
-    "loyalty": 88
+    "loyalty": 88,
+    "portraitKey": "zang_ba"
   },
   {
     "id": "cao_xing",
@@ -413,7 +432,8 @@
     "aptitudes": { "sword": "B", "spear": "B", "halberd": "B", "bow": "S", "cavalry": "A" },
     "traitId": "eagle_eye",
     "disposition": "wary",
-    "loyalty": 90
+    "loyalty": 90,
+    "portraitKey": "cao_xing"
   },
   {
     "id": "song_xian",
@@ -426,7 +446,8 @@
     "aptitudes": { "sword": "B", "spear": "A", "halberd": "B", "bow": "B", "cavalry": "A" },
     "traitId": "capture_net",
     "disposition": "wary",
-    "loyalty": 82
+    "loyalty": 82,
+    "portraitKey": "song_xian"
   },
   {
     "id": "wei_xu",
@@ -439,7 +460,8 @@
     "aptitudes": { "sword": "B", "spear": "B", "halberd": "A", "bow": "B", "cavalry": "A" },
     "traitId": "swift_march",
     "disposition": "cautious",
-    "loyalty": 84
+    "loyalty": 84,
+    "portraitKey": "wei_xu"
   },
   {
     "id": "hou_cheng",
@@ -452,7 +474,8 @@
     "aptitudes": { "sword": "B", "spear": "B", "halberd": "B", "bow": "B", "cavalry": "A" },
     "traitId": "master_artisan",
     "disposition": "wary",
-    "loyalty": 84
+    "loyalty": 84,
+    "portraitKey": "hou_cheng"
   },
   {
     "id": "hao_meng",
@@ -465,7 +488,8 @@
     "aptitudes": { "sword": "B", "spear": "A", "halberd": "B", "bow": "C", "cavalry": "A" },
     "traitId": "fierce_duelist",
     "disposition": "bold",
-    "loyalty": 80
+    "loyalty": 80,
+    "portraitKey": "hao_meng"
   },
   {
     "id": "chen_gui",
@@ -478,7 +502,8 @@
     "aptitudes": { "sword": "C", "spear": "C", "halberd": "C", "bow": "B", "cavalry": "C" },
     "traitId": "grand_steward",
     "disposition": "cunning",
-    "loyalty": 82
+    "loyalty": 82,
+    "portraitKey": "chen_gui"
   },
 
   {
@@ -506,7 +531,8 @@
     "aptitudes": { "sword": "A", "spear": "A", "halberd": "S", "bow": "B", "cavalry": "A" },
     "traitId": "pike_mastery",
     "disposition": "steadfast",
-    "loyalty": 95
+    "loyalty": 95,
+    "portraitKey": "ji_ling"
   },
   {
     "id": "zhang_xun",
@@ -519,7 +545,8 @@
     "aptitudes": { "sword": "A", "spear": "A", "halberd": "A", "bow": "B", "cavalry": "B" },
     "traitId": "iron_wall",
     "disposition": "steadfast",
-    "loyalty": 92
+    "loyalty": 92,
+    "portraitKey": "zhang_xun"
   },
   {
     "id": "qiao_rui",
@@ -532,7 +559,8 @@
     "aptitudes": { "sword": "A", "spear": "A", "halberd": "B", "bow": "B", "cavalry": "A" },
     "traitId": "river_crossing",
     "disposition": "cautious",
-    "loyalty": 92
+    "loyalty": 92,
+    "portraitKey": "qiao_rui"
   },
   {
     "id": "yan_xiang",
@@ -545,7 +573,8 @@
     "aptitudes": { "sword": "C", "spear": "C", "halberd": "B", "bow": "A", "cavalry": "C" },
     "traitId": "wind_reader",
     "disposition": "cautious",
-    "loyalty": 94
+    "loyalty": 94,
+    "portraitKey": "yan_xiang"
   },
   {
     "id": "yang_hong",
@@ -558,7 +587,8 @@
     "aptitudes": { "sword": "C", "spear": "B", "halberd": "B", "bow": "A", "cavalry": "C" },
     "traitId": "chain_scheme",
     "disposition": "cunning",
-    "loyalty": 91
+    "loyalty": 91,
+    "portraitKey": "yang_hong"
   },
   {
     "id": "chen_ji",
@@ -571,7 +601,8 @@
     "aptitudes": { "sword": "B", "spear": "A", "halberd": "B", "bow": "A", "cavalry": "B" },
     "traitId": "eagle_eye",
     "disposition": "wary",
-    "loyalty": 90
+    "loyalty": 90,
+    "portraitKey": "chen_ji"
   },
   {
     "id": "lei_bo",
@@ -584,7 +615,8 @@
     "aptitudes": { "sword": "A", "spear": "A", "halberd": "B", "bow": "B", "cavalry": "B" },
     "traitId": "ambush_forest",
     "disposition": "cunning",
-    "loyalty": 86
+    "loyalty": 86,
+    "portraitKey": "lei_bo"
   },
   {
     "id": "chen_lan",
@@ -597,7 +629,8 @@
     "aptitudes": { "sword": "A", "spear": "B", "halberd": "A", "bow": "B", "cavalry": "B" },
     "traitId": "forest_stride",
     "disposition": "wary",
-    "loyalty": 86
+    "loyalty": 86,
+    "portraitKey": "chen_lan"
   },
   {
     "id": "li_feng",
@@ -610,7 +643,8 @@
     "aptitudes": { "sword": "A", "spear": "A", "halberd": "B", "bow": "B", "cavalry": "B" },
     "traitId": "fire_ward",
     "disposition": "steadfast",
-    "loyalty": 90
+    "loyalty": 90,
+    "portraitKey": "li_feng"
   },
   {
     "id": "han_yun",
@@ -623,7 +657,8 @@
     "aptitudes": { "sword": "C", "spear": "C", "halberd": "C", "bow": "B", "cavalry": "C" },
     "traitId": "supply_master",
     "disposition": "cautious",
-    "loyalty": 90
+    "loyalty": 90,
+    "portraitKey": "han_yun"
   },
   {
     "id": "liu_xun",
@@ -636,6 +671,7 @@
     "aptitudes": { "sword": "A", "spear": "B", "halberd": "A", "bow": "A", "cavalry": "B" },
     "traitId": "master_artisan",
     "disposition": "wary",
-    "loyalty": 88
+    "loyalty": 88,
+    "portraitKey": "liu_xun"
   }
 ]

@@ -494,6 +494,65 @@ Files:
 - `tests/core/orders.test.ts` (modified)
 - `tests/core/hardening.test.ts` (modified)
 
+## Phase 18-1 — 장수 48명 초상화 완성 (완료)
+
+Refs: RQ-16, DC-17, M-16
+
+진입 조건은 이미지 생성 도구를 쓸 수 있는 것이다. 임시 흉상으로 보이던 36명의 얼굴을 채운다.
+
+- [x] 기존 12장과 같은 화풍(한지 바탕, 먹선, 옅은 채색, 가슴 위 구도)으로 36명의 초상화를 만든다. 프롬프트에 기존 게임, 영화, 실존 인물을 본뜨지 말라고 적는다.
+- [x] 384×384로 줄여 넣고 `src/data/officers.json`에 연결한다.
+- [x] 모든 장수에게 초상화 파일이 있는지 자동 시험으로 확인한다.
+
+종료 조건은 48명 모두 깨지지 않은 초상화로 보이는 것이다.
+
+생성 도구는 Google Gemini이며, 새 그림에는 오른쪽 아래에 도구가 넣은 작은 표시가 있다. Steam에 낼 때 AI 생성 그림을 썼다고 밝혀야 하는지 확인한다.
+
+Files:
+- `docs/IMPLEMENT.md` (modified)
+- `docs/DESIGN.md` (modified)
+- `docs/RULES.md` (modified)
+- `docs/MANUAL_TEST_CHECKLIST.md` (modified)
+- `handsoff.md` (modified)
+- `src/data/officers.json` (modified)
+- `tests/core/hardening.test.ts` (modified)
+- `public/assets/portraits/cao_hong.jpg` (added)
+- `public/assets/portraits/cao_ren.jpg` (added)
+- `public/assets/portraits/cao_xing.jpg` (added)
+- `public/assets/portraits/chen_deng.jpg` (added)
+- `public/assets/portraits/chen_gui.jpg` (added)
+- `public/assets/portraits/chen_ji.jpg` (added)
+- `public/assets/portraits/chen_lan.jpg` (added)
+- `public/assets/portraits/cheng_yu.jpg` (added)
+- `public/assets/portraits/dian_wei.jpg` (added)
+- `public/assets/portraits/gao_shun.jpg` (added)
+- `public/assets/portraits/guan_ping.jpg` (added)
+- `public/assets/portraits/han_yun.jpg` (added)
+- `public/assets/portraits/hao_meng.jpg` (added)
+- `public/assets/portraits/hou_cheng.jpg` (added)
+- `public/assets/portraits/ji_ling.jpg` (added)
+- `public/assets/portraits/jian_yong.jpg` (added)
+- `public/assets/portraits/lei_bo.jpg` (added)
+- `public/assets/portraits/li_dian.jpg` (added)
+- `public/assets/portraits/li_feng.jpg` (added)
+- `public/assets/portraits/liu_pi.jpg` (added)
+- `public/assets/portraits/liu_xun.jpg` (added)
+- `public/assets/portraits/mi_zhu.jpg` (added)
+- `public/assets/portraits/qiao_rui.jpg` (added)
+- `public/assets/portraits/song_xian.jpg` (added)
+- `public/assets/portraits/sun_qian.jpg` (added)
+- `public/assets/portraits/wei_xu.jpg` (added)
+- `public/assets/portraits/xiahou_yuan.jpg` (added)
+- `public/assets/portraits/xu_chu.jpg` (added)
+- `public/assets/portraits/xun_you.jpg` (added)
+- `public/assets/portraits/yan_xiang.jpg` (added)
+- `public/assets/portraits/yang_hong.jpg` (added)
+- `public/assets/portraits/yu_jin.jpg` (added)
+- `public/assets/portraits/yue_jin.jpg` (added)
+- `public/assets/portraits/zang_ba.jpg` (added)
+- `public/assets/portraits/zhang_xun.jpg` (added)
+- `public/assets/portraits/zhou_cang.jpg` (added)
+
 ## Phase 19 — Unity 첫 장면: 성 하나와 전투 하나 (예정)
 
 Refs: RQ-22, DC-23, DC-25, M-22
