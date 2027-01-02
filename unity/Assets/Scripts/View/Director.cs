@@ -43,12 +43,15 @@ namespace Sam11.View
         private readonly SoldierMotion _motion = new SoldierMotion();
         private readonly Material _soldier = Art.Load("Soldier"), _cloth = Art.Load("Banner");
 
+        private readonly string _player;
+
         public int Soldiers => _actors.Values.Sum(a => a.Squad.Count);
 
         /// <param name="view">지금의 전장. 싸움의 한가운데에서 세울 수도 있다 (DC-54).</param>
         public Director(Scenario scenario, FactionView view, Ground ground, TrailPaths trails, Art art, Hud hud, CameraRig rig, Camera camera, float density)
         {
             _scenario = scenario;
+            _player = view.FactionId;
             _ground = ground;
             _trails = trails;
             _hud = hud;
@@ -66,6 +69,7 @@ namespace Sam11.View
                 Vector3 top = Field.Center(place.Coord) + Vector3.up * 19;
                 Color color = Field.Parse(scenario.Factions.First(f => f.Id == place.FactionId).AccentColor);
                 _castlePlates[place.Id] = hud.AddPlate(place.Id, place.Name, color, null, () => top);
+                _castlePlates[place.Id].Own(color, place.FactionId != _player);
             }
             Settle();
         }
@@ -80,7 +84,7 @@ namespace Sam11.View
             var squad = new Squad(unit.Id, unit.Profile.Branch, unit.Troops, faction, _ground, _motion, _art, _soldier, _cloth, _density);
             squad.Move(Field.Center(unit.Coord), Field.Yaw(facing), true);
             Actor actor = null;
-            return _actors[unit.Id] = actor = new Actor
+            _actors[unit.Id] = actor = new Actor
             {
                 Squad = squad, Name = unit.Commander.Name, FactionId = unit.FactionId, Branch = unit.Profile.Branch, Cell = unit.Coord, Facing = facing, MaxTroops = unit.MaxTroops,
                 Officers = unit.Officers.Concat(unit.Away == null ? new KnownOfficer[0] : new[] { unit.Away }).ToDictionary(o => o.Id, o => o.Name),
@@ -91,6 +95,8 @@ namespace Sam11.View
                         return foot + Vector3.up * Marks.Clear(actor.States, foot, _camera.transform.position);
                     }),
             };
+            actor.Plate.Own(Field.Parse(faction.AccentColor), unit.FactionId != _player);
+            return actor;
         }
 
         /// <summary>이름표를 지금 아는 정보로 맞춘다.</summary>
@@ -183,7 +189,7 @@ namespace Sam11.View
                     case CastleFell fall:
                         Faction owner = _scenario.Factions.First(f => f.Id == fall.FactionId);
                         _owners[fall.CastleId] = fall.FactionId;
-                        _castlePlates[fall.CastleId].Own(Field.Parse(owner.AccentColor));
+                        _castlePlates[fall.CastleId].Own(Field.Parse(owner.AccentColor), owner.Id != _player);
                         _hud.Rise(CastleTop(fall.CastleId), "함락!", Hud.Gold, 34);
                         yield return new WaitForSeconds(1.2f);
                         break;
@@ -559,16 +565,19 @@ namespace Sam11.View
             actor.Squad.Dispose();
         }
 
-        /// <summary>지원군이 전장 밖에서 걸어 들어온다 (규칙서 RL-437).</summary>
+        /// <summary>지원군은 전장 밖에서 걸어 들어오고, 성문을 나선 부대는 성에서 나온다 (규칙서 RL-437, RL-456).</summary>
         private IEnumerator Arrive(UnitArrived e)
         {
             Actor actor = Add(e.Unit);
-            Vector3 to = Field.Center(actor.Cell), middle = Field.Center(_scenario.Strongholds.First().Coord), at = to + (to - middle).normalized * 34;
+            const float Gate = 14, Outside = 34;
+            Stronghold place = _scenario.Strongholds.First();
+            bool mine = actor.FactionId == _player, sally = _owners[place.Id] == actor.FactionId && Hex.Distance(actor.Cell, place.Coord) < 5;
+            Vector3 to = Field.Center(actor.Cell), middle = Field.Center(place.Coord), at = to + (to - middle).normalized * (sally ? -Gate : Outside);
             // 전국을 보고 있으면 시점을 빼앗지 않는다.
             if (!_rig.Away) _rig.Look(to, _rig.Goal.Yaw, Mathf.Clamp(_rig.Goal.Distance, 90, 170));
             float yaw = YawTo(at, to);
             actor.Squad.Move(at, yaw, true);
-            _hud.Rise(to + Vector3.up * 9, "지원군!", Hud.Gold, 34);
+            _hud.Rise(to + Vector3.up * 9, (mine ? "" : "적 ") + (sally ? "출진!" : "지원군!"), mine ? Hud.Gold : Hud.Red, 34);
             while (at != to)
             {
                 at = Vector3.MoveTowards(at, to, actor.Squad.Speed * .7f * Time.deltaTime);

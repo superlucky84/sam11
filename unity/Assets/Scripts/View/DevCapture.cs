@@ -90,8 +90,15 @@ namespace Sam11.View
                     Vector3 lot = _field.Cities.Find(with.Split(',')[0], int.Parse(with.Split(',')[1]));
                     yield return Click(_field.Rig.GetComponent<Camera>().WorldToScreenPoint(lot));
                     break;
-                case "pass":        // 전투는 그대로 두고 나라 살림만 여러 턴 보낸다
-                    for (int i = 0; i < int.Parse(with); i++) _field.Cities.Pass();
+                case "pass":        // 보고 있는 전투는 그대로 두고 여러 턴 보낸다. 알리는 창이 뜨면 멈춘다
+                    for (int i = 0; i < int.Parse(with) && !_field.Hud.Ended; i++)
+                    {
+                        var clock = System.Diagnostics.Stopwatch.StartNew();
+                        Tidings news = _field.Cities.Pass();
+                        Debug.Log($"[측정] {Battlefield.War.Turn}턴 {clock.ElapsedMilliseconds}ms, 남의 싸움 {Battlefield.War.Wars.Count}, 다가오는 부대 {string.Join(" ", Battlefield.War.Sightings.Where(s => s.Goal != null).Select(s => $"{s.FactionId}>{s.Goal.Id}:{s.Turns}"))}");
+                        _field.Cities.Went(news);
+                        yield return null;
+                    }
                     _field.Desk?.Renew();
                     yield return null;
                     break;
@@ -102,6 +109,44 @@ namespace Sam11.View
                     _field.Armies.Refresh();
                     _field.Cities.Renew();
                     break;
+                case "soak":        // 창이 뜨면 닫고 [진행]을 되풀이해 사람이 하는 대로 여러 턴 보낸다. ",fight"를 붙이면 새로 벌어진 싸움을 찾아가 본다
+                    for (int until = Battlefield.War.Turn + int.Parse(with.Split(',')[0]); Battlefield.War.Turn < until && Battlefield.War.Ending == Ending.None;)
+                    {
+                        string close = new[] { "나중에", "계속하기", "나라로 돌아가기" }.FirstOrDefault(b => _field.Hud.Ended && _field.Hud.ButtonAt(b).HasValue);
+                        if (close != null)
+                        {
+                            Debug.Log($"[측정] {Battlefield.War.Turn}턴 창을 닫음: {close}");
+                            yield return Do("press", close);
+                            yield return new WaitForSecondsRealtime(4);
+                            _field = FindFirstObjectByType<Battlefield>();
+                            if (close == "나중에" && with.EndsWith("fight"))
+                            {
+                                _field.Visit(Battlefield.War.Fronts.Last());
+                                yield return new WaitForSecondsRealtime(4);
+                                _field = FindFirstObjectByType<Battlefield>();
+                            }
+                        }
+                        _field.Cities.Go();
+                        yield return null;
+                        while (_field.Desk != null && _field.Desk.Busy)
+                        {
+                            if (_field.Desk.Asking) _field.Desk.AnswerNaturally();
+                            _field.Desk.Hurry = true;
+                            yield return null;
+                        }
+                        yield return null;
+                    }
+                    break;
+                case "doom":        // 한 판이 끝날 때까지 알리는 창 없이 보낸다
+                    Tidings last = null;
+                    for (int i = 0; i < int.Parse(with) && Battlefield.War.Ending == Ending.None; i++) last = _field.Cities.Pass();
+                    Debug.Log($"[측정] {Battlefield.War.Turn}턴, {Battlefield.War.Ending}");
+                    _field.Cities.Went(last);
+                    yield return null;
+                    break;
+                case "until":       // 내 땅으로 오는 부대가 보일 때까지 보낸다
+                    for (int i = 0; i < int.Parse(with) && !_field.Hud.Ended && Battlefield.War.Sightings.All(s => s.Goal == null); i++) yield return Do("pass", "1");
+                    break;
                 case "visit":
                     if (Battlefield.War.FrontAt(with) is Front front) _field.Visit(front);
                     else Debug.LogError($"[조작] 싸움이 없다: {with}");
@@ -109,6 +154,10 @@ namespace Sam11.View
                     break;
                 case "charge":
                     _field.Desk.Charge();
+                    break;
+                case "threat":      // 다가오는 부대 하나의 표지판을 누른다
+                    if (Battlefield.War.Sightings.FirstOrDefault(s => s.Goal != null) is Sighting coming) yield return Do("army", coming.Leader.Name);
+                    else Debug.LogError("[조작] 다가오는 부대가 없다");
                     break;
                 case "army":
                     Vector2 panel = _field.Armies.Find(with), whole = _field.Hud.Root.layout.size;

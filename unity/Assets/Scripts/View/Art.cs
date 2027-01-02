@@ -53,6 +53,11 @@ namespace Sam11.View
 
         public static Texture2D Glyph(string faction) => Resources.Load<Texture2D>("Banners/" + faction);
 
-        public static Texture2D Portrait(string key) => Resources.Load<Texture2D>("Portraits/" + key);
+        /// <summary>장수의 얼굴. 아직 그리지 않았으면 그림자다 (규칙서 RL-450).</summary>
+        public static Texture2D Portrait(string key)
+        {
+            var face = Resources.Load<Texture2D>("Portraits/" + key);
+            return face != null ? face : Resources.Load<Texture2D>("Portraits/general");
+        }
     }
 }

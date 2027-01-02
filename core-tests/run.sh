@@ -1,5 +1,5 @@
 #!/bin/sh
-# 규칙 엔진 시험. balance를 붙이면 AI끼리 싸운 승률을, watch를 붙이면 한 판의 흐름을 보여 준다. 따로 설치한 .NET 10 SDK가 없으면 Unity 안에 든 것을 쓴다.
+# 규칙 엔진 시험. balance를 붙이면 AI끼리 싸운 승률을, watch를 붙이면 한 판의 흐름을, world를 붙이면 모든 나라를 AI에게 맡긴 천하를 보여 준다. 따로 설치한 .NET 10 SDK가 없으면 Unity 안에 든 것을 쓴다.
 set -eu
 cd "$(dirname "$0")"
 sdk=$(command -v dotnet || true)

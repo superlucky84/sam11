@@ -39,6 +39,17 @@ namespace Sam11.Core
         /// <summary>길 위에서 지금 있는 곳</summary>
         public WorldPoint At => Route.At(Route.Length <= 0 ? 1 : Walked / Route.Length);
 
+        /// <summary>앞으로 갈 길</summary>
+        public IReadOnlyList<WorldPoint> Ahead
+        {
+            get
+            {
+                const int Steps = 60;
+                double from = Route.Length <= 0 ? 1 : Math.Min(1, Walked / Route.Length);
+                return Enumerable.Range(0, Steps + 1).Select(i => Route.At(from + (1 - from) * i / Steps)).ToList();
+            }
+        }
+
         internal UnitSetup ToSetup() => new UnitSetup { Id = Id, FactionId = FactionId, Commander = Officers[0], Deputies = Officers.Skip(1).ToList(), Branch = Branch, Troops = Troops, Morale = Morale, Food = Food };
     }
 
@@ -121,7 +132,7 @@ namespace Sam11.Core
             WarRules war = nation.Rules.War;
             NationCity city = nation.City(order.CityId);
             // 내 도시로는 장수만 갈 수 있다.
-            bool riders = order.Troops == 0 && order.GoalId != null && nation.City(order.GoalId) != null;
+            bool riders = order.Troops == 0 && order.GoalId != null && order.GoalId != order.CityId && nation.City(order.GoalId) != null;
             List<Steward> hands = order.OfficerIds.Distinct().Select(id => nation.Stewards.First(s => s.Officer.Id == id)).ToList();
             var plan = new MusterPlan { Morale = city.Morale, Route = route, Food = 0, LeftOfficers = nation.Stewards.Count(s => s.CityId == city.Id && !hands.Contains(s)) };
             bool armed = city.Stock.TryGetValue(order.Branch, out int arms);

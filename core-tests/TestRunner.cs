@@ -67,6 +67,12 @@ internal static class TestRunner
             Balance.Report(args.Length > 1 ? int.Parse(args[1]) : 200, args.Length > 2 ? args[2] : "");
             return 0;
         }
+        if (args.Length > 0 && args[0] == "world")
+        {
+            int Number(int at, int usual) => args.Length > at ? int.Parse(args[at]) : usual;
+            World.Report(Number(1, 10), Number(2, 108), (uint)Number(3, 1), args.Contains("idle"));
+            return 0;
+        }
         if (args.Length > 1 && args[0] == "watch")
         {
             Watch.Run(args[1], args.Length > 2 ? uint.Parse(args[2]) : 1);

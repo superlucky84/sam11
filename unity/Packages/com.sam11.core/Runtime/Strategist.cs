@@ -12,6 +12,9 @@ namespace Sam11.Core
     {
         private const double WeakTroops = .25;
 
+        /// <summary>한 번 더 치면 무너질 만한 수비병</summary>
+        private const int NearlyEmpty = 800;
+
         /// <summary>적의 병기를 부수거나 아군 병기를 지키는 일에 더하는 값</summary>
         private const double EngineValue = .35;
 
@@ -173,6 +176,19 @@ namespace Sam11.Core
                 if (view.Map.TryGet(c, out Terrain terrain) && view.Works.All(w => w.Kind != WorkKind.Tower || Battlefields.Distance(c, w) > view.Rules.Siege.ShotRange))
                     value += terrain == Terrain.Shore ? 3 : terrain == Terrain.River || Beside(c) ? 1 : 0;
             return value;
+        }
+
+        /// <summary>
+        /// 이기기 어려워진 나라의 싸움에서 물러날지 (규칙서 RL-453). 남은 병사가 지키는 쪽에 크게 밀리고 성벽이 아직 튼튼하거나, 병량이 떨어졌으면 물러난다.
+        /// </summary>
+        public static bool WantsOut(FactionView view, KnownUnit unit)
+        {
+            const double Hopeless = .4, Firm = .35, Frail = .15;
+            Objective goal = view.Objective;
+            if (goal == null || goal.LastTurn > 0 || goal.AttackerId != view.FactionId) return false;
+            KnownCastle castle = view.Castle(goal.CastleId);
+            int mine = view.Units.Where(view.IsOwn).Sum(u => u.Troops), foes = castle.Troops + view.Units.Where(u => !view.IsOwn(u)).Sum(u => u.Troops);
+            return mine < foes * Hopeless && castle.Defense > castle.MaxDefense * Firm || unit.Own.Food == 0 && castle.Defense > castle.MaxDefense * Frail && castle.Troops > NearlyEmpty;
         }
 
         public static Order ChooseOrder(FactionView view, KnownUnit unit)

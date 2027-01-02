@@ -285,6 +285,7 @@ namespace Sam11.Core.Tests
             Assert.AreEqual(9, war.Mine.Stewards.Count(s => s.CityId == "puyang"));
             Assert.IsTrue(war.Map.Posts.All(p => p.FactionId != "lu"), "창정도 넘어온다");
             Assert.IsTrue(war.Mine.LedgerOf(city).MonthlyGold > 0);
+            Assert.IsTrue(city.Sites.Any(s => s.Facility?.Grown != null && war.Mine.Partners(s.Facility.Grown).Any()), "이어받은 시설도 이어지고 키울 수 있다");
 
             // 길에 있던 지원군은 이제 내 도시에 들어가고, 복양에서 일을 맡길 수 있다.
             Assert.IsNull(war.Mine.Begin("puyang", null, "patrol", "cao_cao"));

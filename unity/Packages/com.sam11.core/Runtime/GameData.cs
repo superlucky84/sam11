@@ -29,6 +29,8 @@ namespace Sam11.Core
         public bool Trick;
         /// <summary>적 병력이 아군의 몇 배를 넘으면 물러나는지. 0이면 물러나지 않는다.</summary>
         public double RetreatRatio;
+        /// <summary>군주일 때, 남의 땅을 치러 나서는 데 바라는 힘의 비 (규칙서 RL-453)</summary>
+        public double Dare;
     }
 
     public sealed class Trait
@@ -87,6 +89,7 @@ namespace Sam11.Core
         public string Id;
         public string Name;
         public string Hanja;
+        /// <summary>자. 전해지지 않으면 null</summary>
         public string CourtesyName;
         /// <summary>재야 장수는 null</summary>
         public string FactionId;
@@ -280,7 +283,7 @@ namespace Sam11.Core
                 Stand = auto["stand"].AsBool,
                 Watch = auto["watch"].AsBool,
                 Trick = auto["trick"].AsBool,
-                RetreatRatio = auto["retreatRatio"].AsDouble,
+                RetreatRatio = auto["retreatRatio"].AsDouble, Dare = auto["dare"].AsDouble,
             };
         }
 
@@ -333,7 +336,7 @@ namespace Sam11.Core
                 Id = json["id"].AsString,
                 Name = json["name"].AsString,
                 Hanja = json["hanja"].AsString,
-                CourtesyName = json["courtesyName"].AsString,
+                CourtesyName = json["courtesyName"].IsNull ? null : json["courtesyName"].AsString,
                 FactionId = json["factionId"].IsNull ? null : json["factionId"].AsString,
                 CityId = json["cityId"].AsString,
                 Stats = new OfficerStats

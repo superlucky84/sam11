@@ -12,7 +12,30 @@ namespace Sam11.Core
         public GameData Data { get; internal set; }
         public Battle Battle { get; internal set; }
         public string AttackerId => Data.Scenario.Objective.AttackerId;
+
+        /// <summary>그 나라가 치거나 지키는 싸움인지</summary>
+        public bool Involves(string factionId) => AttackerId == factionId || Place.FactionId == factionId;
     }
+
+    /// <summary>길 위에서 본 남의 부대 (규칙서 RL-455)</summary>
+    public sealed class Sighting
+    {
+        public string ArmyId;
+        public string FactionId;
+        public Officer Leader;
+        public Branch Branch;
+        /// <summary>어림한 병사 (천 명 단위)</summary>
+        public int Troops;
+        public WorldPoint At;
+        /// <summary>내 땅으로 오는 길이면 그곳. 아니면 어디로 가는지 몰라 null</summary>
+        public WorldPlace Goal;
+        /// <summary>내 땅에 닿기까지 남은 턴과 앞으로 올 길. 어디로 가는지 모르면 0과 null</summary>
+        public int Turns;
+        public IReadOnlyList<WorldPoint> Ahead;
+    }
+
+    /// <summary>한 판이 어떻게 끝났는지 (규칙서 RL-459)</summary>
+    public enum Ending { None, Unified, Fallen }
 
     /// <summary>싸움이 끝나고 남은 것 (규칙서 RL-440, RL-441)</summary>
     public sealed class Aftermath
@@ -20,6 +43,8 @@ namespace Sam11.Core
         public WorldPlace Place;
         public string PlaceId => Place.Id;
         public string WinnerId;
+        /// <summary>친 나라와, 싸우는 동안 지키던 나라</summary>
+        public string AttackerId, DefenderId;
         /// <summary>거점의 주인이 바뀌었는지</summary>
         public bool Taken;
         /// <summary>점령한 도시의 지금 살림. 내 도시가 되었을 때만 채운다.</summary>
@@ -52,8 +77,12 @@ namespace Sam11.Core
         public readonly List<Front> Opened = new List<Front>();
         /// <summary>보고 있지 않은 싸움에서 일어난 일</summary>
         public readonly List<Skirmish> Skirmishes = new List<Skirmish>();
-        /// <summary>보고 있지 않은 사이에 끝난 싸움</summary>
+        /// <summary>끝난 내 싸움</summary>
         public readonly List<Aftermath> Ended = new List<Aftermath>();
+        /// <summary>이번에 처음 눈에 띈 남의 부대 (규칙서 RL-455)</summary>
+        public readonly List<Sighting> Sighted = new List<Sighting>();
+        /// <summary>다른 나라끼리의 싸움이 끝난 소문 (규칙서 RL-457)</summary>
+        public readonly List<Aftermath> Rumors = new List<Aftermath>();
     }
 
     /// <summary>
@@ -74,21 +103,34 @@ namespace Sam11.Core
         private readonly List<Front> _fronts = new List<Front>();
         /// <summary>규칙과 장수, 전법. 전장은 쓰지 않는다.</summary>
         private readonly GameData _data;
-        /// <summary>찾아 둔 길과 거리. 거점의 주인이 바뀌면 버린다.</summary>
-        private readonly Dictionary<(string From, string Goal), Route> _routes = new Dictionary<(string, string), Route>();
-        private readonly Dictionary<string, double[]> _lengths = new Dictionary<string, double[]>();
+        /// <summary>찾아 둔 길과 거리, 막는 길목. 거점의 주인이 바뀌면 그 두 나라의 것은 버린다.</summary>
+        private readonly Dictionary<(string Faction, string From, string Goal), Route> _routes = new Dictionary<(string, string, string), Route>();
+        private readonly Dictionary<(string Faction, string From, double Within), double[]> _lengths = new Dictionary<(string, string, double), double[]>();
+        private readonly Dictionary<(string Faction, string From, string Goal), WorldPlace> _barriers = new Dictionary<(string, string, string), WorldPlace>();
+        /// <summary>지금 내 눈에 보이는 남의 부대. 새로 보인 것을 가려낸다.</summary>
+        private readonly HashSet<string> _seen = new HashSet<string>();
         private readonly uint _seed;
+        /// <summary>다른 나라의 마음이 기우는 정도를 정한다. 싸움의 운과 섞이지 않게 따로 둔다.</summary>
+        private readonly Rng _whims;
         private int _raised, _fought;
 
         public WorldMap Map { get; }
         public string PlayerId { get; }
-        public Nation Mine => _nations[PlayerId];
-        /// <summary>벌어진 싸움. 먼저 벌어진 것이 앞이다.</summary>
-        public IReadOnlyList<Front> Fronts => _fronts;
-        /// <summary>가장 먼저 벌어진 싸움. 없으면 null</summary>
-        public Front Front => _fronts.FirstOrDefault();
+        /// <summary>내 나라. 도시를 모두 잃은 뒤에도 남는다.</summary>
+        public Nation Mine { get; }
+        /// <summary>지나간 턴</summary>
+        public int Turn { get; private set; }
+        /// <summary>내가 치거나 지키는 싸움. 먼저 벌어진 것이 앞이다.</summary>
+        public IReadOnlyList<Front> Fronts => _fronts.Where(f => f.Involves(PlayerId)).ToList();
+        /// <summary>내 싸움 가운데 가장 먼저 벌어진 것. 없으면 null</summary>
+        public Front Front => _fronts.FirstOrDefault(f => f.Involves(PlayerId));
+        /// <summary>다른 나라끼리 싸우는 곳과 친 나라 (규칙서 RL-457)</summary>
+        public IReadOnlyList<(WorldPlace Place, string AttackerId)> Wars => _fronts.Where(f => !f.Involves(PlayerId)).Select(f => (f.Place, f.AttackerId)).ToList();
+        public Ending Ending => Mine.Cities.Count == 0 ? Ending.Fallen : Map.Cities.All(c => c.FactionId == PlayerId) ? Ending.Unified : Ending.None;
+        /// <summary>내 나라도 AI에게 맡길지. 균형을 재는 도구만 켠다.</summary>
+        internal bool Delegated { get; set; }
         /// <summary>길 위에 있는 내 부대</summary>
-        public IReadOnlyList<Army> Armies => _armies.Where(a => a.FactionId == PlayerId).ToList();
+        public IReadOnlyList<Army> Armies => ArmiesOf(PlayerId);
 
         /// <param name="readFile">파일 이름을 받아 내용을 돌려준다.</param>
         /// <param name="ways">전국의 길. 만드는 데 시간이 걸려 처음 쓸 때 받는다.</param>
@@ -97,6 +139,7 @@ namespace Sam11.Core
             _readFile = readFile;
             _ways = ways;
             _seed = seed;
+            _whims = Rng.FromSeed(unchecked(seed * 31u + 17u));
             Map = map;
             PlayerId = playerId;
             JsonValue json = JsonValue.Parse(readFile(file));
@@ -104,11 +147,13 @@ namespace Sam11.Core
             string opening = json["opening"].AsString;
             _data = Stage(opening);
             IReadOnlyList<Officer> officers = _data.Officers;
+            Civics rules = Civics.Read(JsonValue.Parse(readFile("civics.json")));
             foreach (JsonValue n in json["nations"].Items)
             {
                 string id = n["factionId"].AsString;
-                _nations[id] = new Nation(readFile, map, officers, unchecked(seed + (uint)_nations.Count), id, file);
+                _nations[id] = new Nation(readFile, map, officers, unchecked(seed + (uint)_nations.Count), id, file, rules);
             }
+            Mine = _nations[playerId];
             WarRules war = Mine.Rules.War;
             foreach (WorldPost post in map.Posts)
             {
@@ -116,53 +161,123 @@ namespace Sam11.Core
                 int full = (int)(pass ? war.PassTroops : war.PortTroops), wall = (int)(pass ? war.PassWall : war.PortWall);
                 _garrisons[post.Id] = new Garrison { Post = post, Troops = full, Full = full, Defense = wall, MaxDefense = wall, Thick = pass };
             }
-            _fronts.Add(new Front { Place = Place(opening), Data = _data, Battle = new Battle(_data, seed, playerId) });
+            var first = new Front { Place = Place(opening), Data = _data };
+            first.Battle = new Battle(_data, seed, first.Involves(playerId) ? playerId : null);
+            _fronts.Add(first);
             HoldAt(opening).Besieged = true;
         }
 
         // ── 보이는 것 ─────────────────────────────────────────
 
-        /// <summary>그 거점에서 벌어진 싸움. 없으면 null</summary>
-        public Front FrontAt(string placeId) => _fronts.FirstOrDefault(f => f.PlaceId == placeId);
+        /// <summary>그 거점에서 벌어진 내 싸움. 없으면 null</summary>
+        public Front FrontAt(string placeId) => SiegeOf(placeId) is Front front && front.Involves(PlayerId) ? front : null;
+
+        private Front SiegeOf(string placeId) => _fronts.FirstOrDefault(f => f.PlaceId == placeId);
+
+        /// <summary>내 눈에 보이는 남의 부대 (규칙서 RL-455)</summary>
+        public IReadOnlyList<Sighting> Sightings => See(Mine);
+
+        /// <summary>그 나라의 도시, 길목, 부대 가까이에 있는 남의 부대</summary>
+        internal IReadOnlyList<Sighting> See(Nation nation)
+        {
+            double sight = nation.Rules.War.Sight;
+            List<WorldPoint> eyes = Map.Cities.Concat<WorldPlace>(Map.Posts).Where(p => p.FactionId == nation.FactionId).Select(p => p.At)
+                .Concat(_armies.Where(a => a.FactionId == nation.FactionId).Select(a => a.At)).ToList();
+            return _armies.Where(a => a.FactionId != nation.FactionId && a.Troops > 0 && !a.Fresh && eyes.Any(e => e.DistanceTo(a.At) <= sight)).Select(a =>
+            {
+                WorldPlace goal = Place(a.GoalId);
+                bool coming = goal.FactionId == nation.FactionId;
+                return new Sighting
+                {
+                    ArmyId = a.Id, FactionId = a.FactionId, Leader = a.Officers[0], Branch = a.Branch, Troops = Math.Max(1000, (a.Troops + 500) / 1000 * 1000), At = a.At,
+                    Goal = coming ? goal : null, Turns = coming ? a.TurnsLeft : 0, Ahead = coming ? a.Ahead : null,
+                };
+            }).ToList();
+        }
 
         /// <summary>도시나 길목을 지키는 병사와 성벽. 아직 안개가 없어 누구의 것이든 볼 수 있다.</summary>
         public Hold HoldAt(string placeId) => _garrisons.TryGetValue(placeId, out Garrison garrison) ? (Hold)garrison : _nations[Place(placeId).FactionId].City(placeId);
 
+        // 시험이 들여다보는 것. 화면에는 내주지 않는다 (DC-27).
+        internal Nation NationOf(string factionId) => _nations.TryGetValue(factionId, out Nation nation) ? nation : null;
+
+        internal IReadOnlyList<Front> AllFronts => _fronts;
+
+        internal IReadOnlyList<Officer> Wanderers => _wanderers;
+
+        /// <summary>싸우지 않고 거점을 넘긴다.</summary>
+        internal void Surrender(string placeId, string winnerId) => Conquer(HoldAt(placeId), winnerId);
+
+        // 나라마다의 창구(Outlook)가 쓰는 것 (DC-56)
+        /// <summary>그 나라의 군주. 누구나 안다.</summary>
+        public Officer LordOf(string factionId) => Map.Factions.First(f => f.Id == factionId).LordId is string id ? _data.Officers.FirstOrDefault(o => o.Id == id) : null;
+
+        internal IReadOnlyList<Army> ArmiesOf(string factionId) => _armies.Where(a => a.FactionId == factionId).ToList();
+
+        internal IReadOnlyList<(WorldPlace, FactionView)> ViewsOf(string factionId) => _fronts.Where(f => f.Involves(factionId)).Select(f => (f.Place, f.Battle.ViewFor(factionId))).ToList();
+
+        internal IEnumerable<Bastion> Bastions() => Map.Cities.Concat<WorldPlace>(Map.Posts).Select(p => new Bastion(p, HoldAt(p.Id), SiegeOf(p.Id)?.AttackerId));
+
         /// <summary>도시와 길목 전부를, 그 도시에서 가까운 차례로 (규칙서 RL-435, RL-436, RL-444). 길이 없는 곳은 맨 뒤다.</summary>
-        public IReadOnlyList<MusterGoal> Goals(string fromId)
+        /// <remarks>에워싸인 도시에서는 그 도시도 들어 있다. 성 밖으로 나가 싸우는 것이다 (규칙서 RL-456).</remarks>
+        public IReadOnlyList<MusterGoal> Goals(string fromId) => Goals(Mine, fromId);
+
+        /// <param name="within">이보다 먼 곳은 갈 수 없는 것으로 친다.</param>
+        internal IReadOnlyList<MusterGoal> Goals(Nation nation, string fromId, double within = double.MaxValue)
         {
             List<WorldPlace> places = Map.Cities.Concat<WorldPlace>(Map.Posts).ToList();
-            if (!_lengths.TryGetValue(fromId, out double[] lengths)) lengths = _lengths[fromId] = _ways().Lengths(PlayerId, Place(fromId).At, places);
-            return places.Select((p, i) => new MusterGoal { Place = p, Hostile = p.FactionId != PlayerId, Length = lengths[i] }).Where(g => g.Place.Id != fromId).OrderBy(g => g.Length).ToList();
+            string mine = nation.FactionId;
+            if (!_lengths.TryGetValue((mine, fromId, within), out double[] lengths)) lengths = _lengths[(mine, fromId, within)] = _ways().Lengths(mine, Place(fromId).At, places, within);
+            return places.Select((p, i) => new MusterGoal { Place = p, Hostile = p.FactionId != mine, Length = p.Id == fromId ? 0 : lengths[i] })
+                .Where(g => g.Place.Id != fromId || HoldAt(fromId).Besieged).OrderBy(g => g.Length).ToList();
         }
 
         /// <summary>내 도시에서 그 거점까지의 길. 없으면 null</summary>
-        public Route RouteTo(string cityId, string goalId) =>
-            _routes.TryGetValue((cityId, goalId), out Route route) ? route : _routes[(cityId, goalId)] = _ways().March(PlayerId, Place(cityId).At, Place(goalId).At, goalId);
+        public Route RouteTo(string cityId, string goalId) => RouteTo(Mine, cityId, goalId);
+
+        internal Route RouteTo(Nation nation, string cityId, string goalId)
+        {
+            if (cityId == goalId) return Route.Still(Place(cityId).At);
+            (string, string, string) key = (nation.FactionId, cityId, goalId);
+            return _routes.TryGetValue(key, out Route route) ? route : _routes[key] = _ways().March(nation.FactionId, Place(cityId).At, Place(goalId).At, goalId);
+        }
 
         /// <summary>길이 없을 때, 가는 길을 가장 먼저 막고 선 남의 길목. 강둑에서 항구 노릇을 하는 성일 수도 있다. 없으면 null (규칙서 RL-435)</summary>
-        public WorldPlace Barrier(string cityId, string goalId) =>
-            _ways().Unbarred(Place(cityId).At, Place(goalId).At)?.Gates.FirstOrDefault(p => p.FactionId != PlayerId && p.Id != goalId);
+        public WorldPlace Barrier(string cityId, string goalId) => Barrier(Mine, cityId, goalId);
 
-        public MusterPlan Plan(MusterOrder order)
+        internal WorldPlace Barrier(Nation nation, string cityId, string goalId)
         {
-            Route route = order.GoalId == null ? null : RouteTo(order.CityId, order.GoalId);
-            MusterPlan plan = Muster.Plan(_data, Mine, order, route);
-            plan.Afloat = route != null && Place(order.GoalId).FactionId != PlayerId && Lands(route, Place(order.GoalId));
+            (string, string, string) key = (nation.FactionId, cityId, goalId);
+            return _barriers.TryGetValue(key, out WorldPlace found) ? found
+                : _barriers[key] = _ways().Unbarred(Place(cityId).At, Place(goalId).At)?.Gates.FirstOrDefault(p => p.FactionId != nation.FactionId && p.Id != goalId);
+        }
+
+        public MusterPlan Plan(MusterOrder order) => Plan(Mine, order);
+
+        internal MusterPlan Plan(Nation nation, MusterOrder order)
+        {
+            Route route = order.GoalId == null ? null : RouteTo(nation, order.CityId, order.GoalId);
+            MusterPlan plan = Muster.Plan(_data, nation, order, route);
+            plan.Afloat = route != null && Place(order.GoalId).FactionId != nation.FactionId && Lands(route, Place(order.GoalId));
             if (plan.Error == null && order.Branch.IsEngine() && plan.Afloat) plan.Error = "병기는 배를 탄 채 싸우지 못합니다. 이 길은 배를 타고 성에 닿습니다.";
+            if (plan.Error == null && order.GoalId == order.CityId && !HoldAt(order.CityId).Besieged) plan.Error = "이미 이곳에 있습니다.";
             return plan;
         }
 
         /// <summary>그 도시에서 그곳으로 보낼 부대를 장수에게 맡겨 꾸린다. 꾸리기만 하고 보내지는 않는다. 꾸릴 수 없으면 null</summary>
-        public MusterOrder Advise(string cityId, string goalId)
+        public MusterOrder Advise(string cityId, string goalId) => Advise(Mine, cityId, goalId, .75);
+
+        internal MusterOrder Advise(Nation nation, string cityId, string goalId, double share)
         {
-            double length = RouteTo(cityId, goalId)?.Length ?? 0;
-            return Muster.Advise(_data, Mine, Mine.City(cityId), goalId, .75, unit => RecommendedFood(unit, length, goalId));
+            double length = RouteTo(nation, cityId, goalId)?.Length ?? 0;
+            return Muster.Advise(_data, nation, nation.City(cityId), goalId, share, unit => RecommendedFood(nation, unit, length, goalId));
         }
 
         /// <summary>권하는 병량 (턴). 가는 길에, 칠 곳이면 싸움에 쓸 만큼, 길목이면 머무는 동안 먹을 만큼을 더한다 (규칙서 RL-433, RL-446).</summary>
-        public int RecommendedFood(UnitProfile unit, double length, string goalId) =>
-            Army.TurnsFor(length, Muster.Pace(Mine.Rules.War, unit)) + (Mine.City(goalId) != null ? 1 : (int)Mine.Rules.War.SiegeTurns);
+        public int RecommendedFood(UnitProfile unit, double length, string goalId) => RecommendedFood(Mine, unit, length, goalId);
+
+        private int RecommendedFood(Nation nation, UnitProfile unit, double length, string goalId) =>
+            Army.TurnsFor(length, Muster.Pace(nation.Rules.War, unit)) + (nation.City(goalId) is NationCity city && !city.Besieged ? 1 : (int)nation.Rules.War.SiegeTurns);
 
         /// <summary>그 부대를 싸움터에서 물리면 돌아갈 곳과 걸리는 턴 (규칙서 RL-439). 갈 곳이 없으면 null</summary>
         public (WorldCity City, int Turns)? WayHome(Front front, KnownUnit unit) =>
@@ -171,11 +286,13 @@ namespace Sam11.Core
         // ── 명령 ────────────────────────────────────────────
 
         /// <returns>보낼 수 없으면 그 이유, 보냈으면 null</returns>
-        public string Send(MusterOrder order)
+        public string Send(MusterOrder order) => Send(Mine, order);
+
+        internal string Send(Nation nation, MusterOrder order)
         {
-            MusterPlan plan = Plan(order);
+            MusterPlan plan = Plan(nation, order);
             if (plan.Error != null) return plan.Error;
-            Army army = Raise(Mine, order, plan);
+            Army army = Raise(nation, order, plan);
             army.Route = plan.Route;
             army.Fresh = true;
             _armies.Add(army);
@@ -190,17 +307,19 @@ namespace Sam11.Core
             if (!army.Fresh) return "이미 길을 떠난 부대입니다. 돌아오게 할 수는 있습니다.";
             _armies.Remove(army);
             Mine.Admit(Mine.City(army.FromId), army);
+            Tally(army.FromId);
             return null;
         }
 
         /// <summary>길 위의 부대를 떠나온 도시로 돌아오게 한다. 온 만큼 걸린다.</summary>
         /// <returns>할 수 없으면 그 이유, 했으면 null</returns>
-        public string Recall(string armyId)
+        public string Recall(string armyId) => Recall(Armies.First(a => a.Id == armyId));
+
+        internal string Recall(Army army)
         {
-            Army army = Armies.First(a => a.Id == armyId);
             if (army.Returning) return "이미 돌아오고 있습니다.";
             if (army.Fresh) return "아직 떠나지 않았습니다. 취소할 수 있습니다.";
-            if (Map.Cities.FirstOrDefault(c => c.Id == army.FromId) is WorldCity from && from.FactionId == PlayerId && army.Route.Line[0].DistanceTo(from.At) < 1)
+            if (Map.Cities.FirstOrDefault(c => c.Id == army.FromId) is WorldCity from && from.FactionId == army.FactionId && army.Route.Line[0].DistanceTo(from.At) < 1)
             {
                 army.Returning = true;
                 (army.FromId, army.GoalId) = (army.GoalId, army.FromId);
@@ -214,26 +333,28 @@ namespace Sam11.Core
         }
 
         /// <summary>길 위의 부대나 머무는 부대를 지금 선 자리에서 다른 곳으로 보내면 어떻게 되는지 (규칙서 RL-447)</summary>
-        public Diversion PlanDivert(string armyId, string goalId)
+        public Diversion PlanDivert(string armyId, string goalId) => PlanDivert(Armies.First(a => a.Id == armyId), goalId);
+
+        internal Diversion PlanDivert(Army army, string goalId)
         {
-            Army army = Armies.First(a => a.Id == armyId);
             WorldPlace goal = Place(goalId);
-            bool hostile = goal.FactionId != PlayerId;
+            bool hostile = goal.FactionId != army.FactionId;
             var plan = new Diversion { Lasts = army.Troops == 0 ? int.MaxValue : army.Food / UpkeepOf(army) };
             if (army.GoalId == goalId) plan.Error = army.Camped ? "이미 이곳에 있습니다." : "이미 가고 있는 곳입니다.";
-            else if (army.Troops == 0 && Mine.City(goalId) == null) plan.Error = "병사가 없어 우리 도시로만 갑니다.";
-            else if ((plan.Route = _ways().March(PlayerId, army.At, goal.At, goalId)) == null) plan.Error = "그곳까지 갈 길이 없습니다.";
+            else if (army.Troops == 0 && (hostile || goal is WorldPost)) plan.Error = "병사가 없어 우리 도시로만 갑니다.";
+            else if ((plan.Route = _ways().March(army.FactionId, army.At, goal.At, goalId)) == null) plan.Error = "그곳까지 갈 길이 없습니다.";
             else if (hostile && army.Branch.IsEngine() && Lands(plan.Route, goal)) plan.Error = "병기는 배를 탄 채 싸우지 못합니다.";
             if (plan.Route != null) plan.Turns = Army.TurnsFor(plan.Route.Length, army.Pace);
             return plan;
         }
 
         /// <returns>보낼 수 없으면 그 이유, 보냈으면 null</returns>
-        public string Divert(string armyId, string goalId)
+        public string Divert(string armyId, string goalId) => Divert(Armies.First(a => a.Id == armyId), goalId);
+
+        internal string Divert(Army army, string goalId)
         {
-            Diversion plan = PlanDivert(armyId, goalId);
+            Diversion plan = PlanDivert(army, goalId);
             if (plan.Error != null) return plan.Error;
-            Army army = Armies.First(a => a.Id == armyId);
             if (army.Camped) army.FromId = army.GoalId;
             (army.GoalId, army.Route, army.Walked, army.Camped, army.Returning) = (goalId, plan.Route, 0, false, false);
             return null;
@@ -261,10 +382,23 @@ namespace Sam11.Core
         public Tidings Pass(Front watched = null)
         {
             var news = new Tidings();
+            Turn++;
             foreach (Front front in _fronts.ToList())
             {
-                if (front != watched && front.Battle.WinnerId == null) news.Skirmishes.Add(Fight(front));
-                if (Settle(front) is Aftermath end) news.Ended.Add(end);
+                if (front != watched && front.Battle.WinnerId == null)
+                {
+                    Skirmish turn = Fight(front);
+                    if (front.Involves(PlayerId)) news.Skirmishes.Add(turn);
+                }
+                Report(Settle(front));
+            }
+            // 나라가 사라지면 그 나라의 다른 싸움도 끝난다.
+            while (_fronts.FirstOrDefault(f => f.Battle.WinnerId != null) is Front over) Report(Settle(over));
+            void Report(Aftermath end)
+            {
+                if (end == null) return;
+                if (end.AttackerId == PlayerId || end.DefenderId == PlayerId) news.Ended.Add(end);
+                else news.Rumors.Add(end);
             }
             foreach (Front front in _fronts) Gather(front.Battle.State.Castle(front.PlaceId));
             foreach (Nation nation in _nations.Values.ToList())
@@ -278,8 +412,17 @@ namespace Sam11.Core
                 post.Mend(war.WallRepair);
                 if (!post.Besieged && post.Troops < post.Full) post.Troops = Math.Min(post.Full, post.Troops + (int)(post.Full * war.GarrisonFill));
             }
-            foreach (Front front in _fronts) front.Battle.State.Castle(front.PlaceId).Troops = HoldAt(front.PlaceId).Troops;
-            foreach (Army army in _armies.ToList()) March(army, news);
+            foreach (Nation nation in _nations.Values.ToList())
+                if (Delegated || nation != Mine) Regent.Rule(new Outlook(this, nation), _whims);
+            foreach (Front front in _fronts) Tally(front.PlaceId);
+            foreach (Army army in _armies.ToList())
+                if (_armies.Contains(army)) March(army, news);
+            // 새로 벌어진 싸움에 있던 부대는 이미 서 있는 것이므로 나중에 도착했다고 알리지 않는다.
+            foreach (Front front in news.Opened) front.Battle.Tidings(PlayerId);
+            List<Sighting> near = Sightings.ToList();
+            news.Sighted.AddRange(near.Where(s => !_seen.Contains(s.ArmyId)));
+            _seen.Clear();
+            _seen.UnionWith(near.Select(s => s.ArmyId));
             if (watched != null && _fronts.Contains(watched)) news.Field = watched.Battle.Tidings(PlayerId);
             return news;
         }
@@ -297,8 +440,10 @@ namespace Sam11.Core
             (int Own, int Foe, int Wall) before = Count();
             Responding asked = battle.Responding;
             battle.Responding = Responding.Officer;
-            if (battle.ActiveFactionId == PlayerId) battle.EndTurn(trust: true);
-            while (battle.WinnerId == null && battle.ActiveFactionId != PlayerId) battle.RunAi(PlayerId);
+            int turn = battle.Turn;
+            while (battle.WinnerId == null && battle.Turn == turn)
+                if (battle.ActiveFactionId == PlayerId) battle.EndTurn(trust: true);
+                else battle.RunAi(PlayerId);
             battle.Responding = asked;
             (int Own, int Foe, int Wall) after = Count();
             return new Skirmish
@@ -319,6 +464,12 @@ namespace Sam11.Core
             Hold hold = HoldAt(castle.Id);
             hold.Troops = castle.Troops;
             hold.Defense = castle.Defense;
+        }
+
+        /// <summary>거점에 드나든 병사를 싸움터의 수비병에 맞춘다.</summary>
+        private void Tally(string placeId)
+        {
+            if (SiegeOf(placeId) is Front front) front.Battle.State.Castle(placeId).Troops = HoldAt(placeId).Troops;
         }
 
         /// <summary>그 거점의 전장에 지금의 주인과 병사, 성벽을 입힌다. 그려 둔 전장이 없으면 지도에서 떼어 만든다.</summary>
@@ -360,7 +511,7 @@ namespace Sam11.Core
         private Army ToArmy(Front front, UnitState unit) => new Army
         {
             Id = unit.Id, FactionId = unit.FactionId, Officers = unit.Roster, Branch = unit.Profile.Branch, Troops = unit.Troops, Morale = unit.Morale, Food = unit.Food,
-            Pace = Muster.Pace(_nations[unit.FactionId].Rules.War, unit.Profile), FromId = front.PlaceId, Returning = true,
+            Pace = Muster.Pace(Mine.Rules.War, unit.Profile), FromId = front.PlaceId, Returning = true,
         };
 
         private void Release(Front front, Departed gone)
@@ -385,13 +536,13 @@ namespace Sam11.Core
         private void Scatter(Army army)
         {
             army.Troops = army.Food = 0;
-            army.Pace = Muster.Ride(_nations[army.FactionId].Rules.War);
+            army.Pace = Muster.Ride(Mine.Rules.War);
         }
 
         /// <summary>가장 가까운 제 도시로 보낸다. 갈 도시가 없으면 장수는 재야로 떠난다 (규칙서 RL-441).</summary>
         private void GoHome(Army army)
         {
-            if (Home(_nations[army.FactionId], army.Route?.Line.Count > 0 ? army.At : Place(army.FromId).At) is (WorldCity city, Route route))
+            if (_nations.TryGetValue(army.FactionId, out Nation nation) && Home(nation, army.Route?.Line.Count > 0 ? army.At : Place(army.FromId).At) is (WorldCity city, Route route))
             {
                 army.GoalId = city.Id;
                 army.Route = route;
@@ -409,8 +560,9 @@ namespace Sam11.Core
 
         private (WorldCity City, Route Route)? Home(Nation nation, WorldPoint from)
         {
-            List<WorldCity> cities = nation.Cities.Select(c => c.Place).ToList();
-            if (cities.Count == 0) return null;
+            if (nation.Cities.Count == 0) return null;
+            // 에워싸인 도시로는 돌아가지 않는다. 그런 도시뿐이면 어쩔 수 없다.
+            List<WorldCity> cities = nation.Cities.Where(c => !c.Besieged).DefaultIfEmpty(nation.Cities[0]).Select(c => c.Place).ToList();
             if (cities.FirstOrDefault(c => c.At.DistanceTo(from) < 1) is WorldCity here) return (here, new Route { Line = new[] { from, here.At }, Posts = new WorldPost[0] });
             if (_ways().MarchNearest(nation.FactionId, from, cities) is (WorldCity city, Route route)) return (city, route);
             // 길이 모두 막혔으면 흩어져 숨어 돌아온다. 그만큼 오래 걸린다.
@@ -425,7 +577,7 @@ namespace Sam11.Core
             Hold hold = HoldAt(castle.Id);
             Gather(castle);
             hold.Besieged = false;
-            var result = new Aftermath { Place = front.Place, WinnerId = field.WinnerId, Taken = front.Place.FactionId != castle.FactionId };
+            var result = new Aftermath { Place = front.Place, AttackerId = front.AttackerId, DefenderId = front.Place.FactionId, WinnerId = field.WinnerId, Taken = front.Place.FactionId != castle.FactionId };
             List<Army> rest = field.Units.Select(u => ToArmy(front, u)).ToList();
             _fronts.Remove(front);
             if (result.Taken) result.FallenId = Conquer(hold, castle.FactionId);
@@ -453,10 +605,11 @@ namespace Sam11.Core
         /// <returns>도시를 모두 잃고 사라진 나라. 없으면 null</returns>
         private string Conquer(Hold hold, string winnerId)
         {
-            Nation loser = _nations[hold.Seat.FactionId], winner = _nations[winnerId];
-            WarRules war = winner.Rules.War;
-            _routes.Clear();
-            _lengths.Clear();
+            WarRules war = Mine.Rules.War;
+            bool Stale(string faction) => faction == winnerId || faction == hold.Seat.FactionId;
+            foreach (var key in _routes.Keys.Where(k => Stale(k.Faction)).ToList()) _routes.Remove(key);
+            foreach (var key in _lengths.Keys.Where(k => Stale(k.Faction)).ToList()) _lengths.Remove(key);
+            foreach (var key in _barriers.Keys.Where(k => Stale(k.Faction)).ToList()) _barriers.Remove(key);
             hold.Troops = (int)(hold.Troops * war.Surrender);
             if (!(hold is NationCity city))
             {
@@ -464,6 +617,7 @@ namespace Sam11.Core
                 foreach (Army army in _armies.Where(a => a.Camped && a.GoalId == hold.Id && a.FactionId != winnerId).ToList()) GoHome(army);
                 return null;
             }
+            Nation loser = _nations[hold.Seat.FactionId], winner = _nations[winnerId];
             List<Officer> exiles = loser.Lose(city);
             city.Place.FactionId = winnerId;
             city.Order = Math.Max(0, city.Order - (int)war.ConquestOrder);
@@ -476,7 +630,9 @@ namespace Sam11.Core
             }
             if (loser.Cities.Count > 0) return null;
             foreach (Army army in _armies.Where(a => a.FactionId == loser.FactionId).ToList()) GoHome(army);
-            foreach (WorldPost post in Map.Posts.Where(p => p.FactionId == loser.FactionId)) post.FactionId = winnerId;
+            // 사라진 나라가 다른 곳에서 하던 싸움은 상대가 이긴다.
+            foreach (Front front in _fronts.Where(f => f.Involves(loser.FactionId) && f.Battle.WinnerId == null)) front.Battle.Collapse(loser.FactionId);
+            foreach (WorldPost post in Map.Posts.Where(p => p.FactionId == loser.FactionId && SiegeOf(p.Id) == null)) post.FactionId = winnerId;
             _nations.Remove(loser.FactionId);
             return loser.FactionId;
         }
@@ -494,6 +650,7 @@ namespace Sam11.Core
                 Troops = order.Troops, Morale = plan.Morale, Food = plan.Food, FromId = order.CityId, GoalId = order.GoalId, Pace = order.Troops == 0 ? Muster.Ride(nation.Rules.War) : Muster.Pace(nation.Rules.War, plan.Profile),
             };
             nation.Depart(nation.City(order.CityId), army);
+            Tally(order.CityId);
             return army;
         }
 
@@ -544,11 +701,17 @@ namespace Sam11.Core
         private void Arrive(Army army, Tidings news)
         {
             WorldPlace goal = Place(army.GoalId);
-            Front front = FrontAt(goal.Id);
-            if (goal is WorldPost && goal.FactionId == army.FactionId)
+            Front front = SiegeOf(goal.Id);
+            if (front != null && goal.FactionId == army.FactionId && army.Troops > 0)
+            {
+                // 에워싸인 내 땅에서는 성문으로 나서거나, 온 길 쪽에 지원군으로 나타난다 (규칙서 RL-437, RL-456).
+                if (army.FromId == goal.Id) front.Battle.Sally(army.ToSetup());
+                else front.Battle.Join(army.ToSetup(), Approach(army, goal));
+                Tell(news, army, army.FromId == goal.Id ? $"{Korean.Subject(army.Name)} 성문을 열고 나섰습니다." : $"{Korean.Subject(army.Name)} {goal.Name}에 지원군으로 닿았습니다.");
+            }
+            else if (goal is WorldPost && goal.FactionId == army.FactionId)
             {
                 if (army.Troops == 0) GoHome(army);
-                else if (front != null) front.Battle.Join(army.ToSetup(), Approach(army, goal));
                 else Camp(army, goal);
                 Tell(news, army, $"{Korean.Subject(army.Name)} {goal.Name}에 닿았습니다." + (army.Camped ? " 이곳에 머뭅니다." : ""));
             }
@@ -556,12 +719,15 @@ namespace Sam11.Core
             {
                 NationCity city = _nations[army.FactionId].City(goal.Id);
                 _nations[army.FactionId].Admit(city, army);
-                if (front != null) front.Battle.State.Castle(goal.Id).Troops = city.Troops;
                 Tell(news, army, army.Troops > 0 ? $"{Korean.Subject(army.Name)} 병사 {army.Troops:N0}명과 함께 {city.Name}에 들어왔습니다." : $"{Korean.Subject(army.Name)} {city.Name}에 {(army.Returning ? "돌아왔습니다" : "도착했습니다")}.");
             }
             else if (army.Troops > 0 && (front == null || front.AttackerId == army.FactionId))
             {
-                if (front == null) news.Opened.Add(front = Open(goal, army));
+                if (front == null)
+                {
+                    front = Open(goal, army);
+                    if (front.Involves(PlayerId)) news.Opened.Add(front);
+                }
                 front.Battle.Join(army.ToSetup(), Approach(army, goal), Lands(army.Route, goal));
             }
             else
@@ -594,10 +760,12 @@ namespace Sam11.Core
             const int Sorties = 3;
             const double Share = .25;
             Nation owner = _nations[goal.FactionId];
+            owner.Aims.Add(first.FactionId); // 쳐들어온 나라에는 되갚으려 한다 (규칙서 RL-454).
             Hold hold = HoldAt(goal.Id);
             (double, double) toward = Approach(first, goal);
             GameData data = _data.With(Dress(goal, first.FactionId, toward));
-            var front = new Front { Place = goal, Data = data, Battle = new Battle(data, unchecked(_seed + (uint)++_fought * 7919u), PlayerId) };
+            var front = new Front { Place = goal, Data = data };
+            front.Battle = new Battle(data, unchecked(_seed + (uint)++_fought * 7919u), front.Involves(PlayerId) ? PlayerId : null);
             _fronts.Add(front);
             hold.Besieged = true;
             foreach (Army guard in _armies.Where(a => a.Camped && a.GoalId == goal.Id).ToList())

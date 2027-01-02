@@ -33,7 +33,8 @@ namespace Sam11.View
         private readonly Realm _realm;
         private readonly Hud _hud;
         private readonly CameraRig _rig;
-        private readonly VisualElement _layer, _list, _rows;
+        /// <summary>땅 위의 층. 그 가운데 _names에는 도시, 길목, 나라의 이름만 놓아 부대의 표지판 아래에 깔린다.</summary>
+        private readonly VisualElement _layer, _names, _list, _rows;
         private readonly Pane _card;
         private readonly List<Sign> _signs = new List<Sign>();
         private readonly List<Castle> _castles = new List<Castle>();
@@ -59,8 +60,10 @@ namespace Sam11.View
 
         /// <summary>도시와 길목의 카드에 지키는 병사를 적고 부대를 보내는 단추를 놓는다.</summary>
         internal Action<Card, WorldPlace> Offer = (card, place) => { };
-        /// <summary>그곳에서 싸움이 벌어지고 있는지</summary>
-        private readonly Func<string, bool> _fought;
+        /// <summary>그곳에서 내 싸움이 벌어지고 있는지와, 남끼리 싸우고 있는지 (규칙서 RL-457)</summary>
+        private readonly Func<string, bool> _fought, _rumored;
+        /// <summary>군주의 얼굴</summary>
+        internal Func<WorldFaction, Texture2D> Face = faction => null;
 
         internal Roads Roads => _roads;
 
@@ -76,12 +79,14 @@ namespace Sam11.View
         /// <param name="home">전장의 성. 멀어지면 다른 성과 함께 커진다. 관문에서 싸우면 null</param>
         /// <param name="gate">전장의 관문. 성에서 싸우면 null</param>
         /// <param name="battleId">전장이 펼쳐진 도시나 길목. 전국 지도만 세웠으면 null</param>
-        /// <param name="fought">그곳에서 싸움이 벌어지고 있는지</param>
+        /// <param name="fought">그곳에서 내 싸움이 벌어지고 있는지</param>
+        /// <param name="rumored">그곳에서 남끼리 싸우고 있는지</param>
         /// <param name="lots">시설을 짓는 땅이 있는 도시면 그 땅, 아니면 null</param>
         public Atlas(WorldMap map, Passage ways, Domain domain, Continent land, Realm realm, Hud hud, CameraRig rig, Art art, Transform parent, Castle home, Outpost gate, string battleId,
-            Func<string, bool> fought, Func<WorldCity, CityLand> lots)
+            Func<string, bool> fought, Func<string, bool> rumored, Func<WorldCity, CityLand> lots)
         {
             _fought = fought;
+            _rumored = rumored;
             _map = map;
             _ways = ways;
             _domain = domain;
@@ -92,23 +97,17 @@ namespace Sam11.View
             _layer = Hud.Box(hud.Root, 0, 0, 0, 0);
             _layer.pickingMode = PickingMode.Ignore;
             _layer.SendToBack();
+            _names = Hud.Box(_layer, 0, 0, 0, 0);
+            _names.pickingMode = PickingMode.Ignore;
 
             _roads = new Roads(ways, land, parent);
             foreach (WorldPost post in map.Posts)
-            {
                 _outposts.Add(post.Id == battleId ? gate : new Outpost(map, post, land, art, parent));
-                _posts.Add(PostSign(post));
-            }
             if (home != null) _castles.Add(home);
             _battleId = battleId;
             foreach (WorldCity city in map.Cities)
-            {
-                WorldFaction faction = map.Factions.First(f => f.Id == city.FactionId);
                 if (city.Id != battleId) _castles.Add(new Castle(map, city, land, art, parent, lots(city)));
-                _signs.Add(CitySign(city, faction));
-            }
-            foreach (KeyValuePair<WorldFaction, (Vector3 At, float Lift)> spot in NameSpots(map, land, realm)) _signs.Add(FactionSign(spot.Key, spot.Value.At, spot.Value.Lift));
-            ShowWars();
+            Name();
 
             _list = Hud.Box(hud.Root, 16, Hud.BarHeight + 10, null, null);
             _list.style.width = 212;
@@ -122,6 +121,27 @@ namespace Sam11.View
         }
 
         private readonly string _battleId;
+
+        /// <summary>도시와 길목, 나라의 이름을 지금의 주인에 맞춰 놓는다.</summary>
+        private void Name()
+        {
+            _names.Clear();
+            _signs.Clear();
+            _posts.Clear();
+            foreach (WorldPost post in _map.Posts) _posts.Add(PostSign(post));
+            foreach (WorldCity city in _map.Cities) _signs.Add(CitySign(city, _map.Factions.First(f => f.Id == city.FactionId)));
+            foreach (KeyValuePair<WorldFaction, (Vector3 At, float Lift)> spot in NameSpots(_map, _land, _realm)) _signs.Add(FactionSign(spot.Key, spot.Value.At, spot.Value.Lift));
+            ShowWars();
+        }
+
+        /// <summary>남의 땅의 주인이 바뀌었다. 지도의 색과 이름을 다시 맞춘다.</summary>
+        internal void Recolor()
+        {
+            Choose(null, null);
+            _realm.Recolor();
+            Name();
+            ShowList();
+        }
 
         private static Label WarMark(VisualElement box)
         {
@@ -137,10 +157,10 @@ namespace Sam11.View
             foreach (Sign sign in _signs.Concat(_posts).Where(s => s.War != null))
             {
                 string id = sign.City?.Id ?? sign.Post.Id;
-                bool fighting = id == _battleId || _fought(id);
-                sign.War.text = fighting ? "전투 중" : "연습";
-                sign.War.style.color = fighting ? Hud.Gold : new Color(1, .62f, .45f);
-                sign.War.style.display = fighting || Battles.At(id) != null ? DisplayStyle.Flex : DisplayStyle.None;
+                bool fighting = id == _battleId || _fought(id), rumored = !fighting && _rumored(id);
+                sign.War.text = fighting ? "전투 중" : rumored ? "남의 싸움" : "연습";
+                sign.War.style.color = fighting ? Hud.Gold : rumored ? new Color(.80f, .78f, .72f) : new Color(1, .62f, .45f);
+                sign.War.style.display = fighting || rumored || Battles.At(id) != null ? DisplayStyle.Flex : DisplayStyle.None;
             }
         }
 
@@ -155,7 +175,7 @@ namespace Sam11.View
 
         private Sign CitySign(WorldCity city, WorldFaction faction)
         {
-            VisualElement box = Hud.Box(_layer, 0, 0, null, null);
+            VisualElement box = Hud.Box(_names, 0, 0, null, null);
             box.pickingMode = PickingMode.Ignore;
             box.style.flexDirection = FlexDirection.Row;
             box.style.alignItems = Align.Center;
@@ -172,7 +192,7 @@ namespace Sam11.View
         {
             WorldFaction faction = Owner(post);
             bool pass = post.Kind == PostKind.Pass;
-            VisualElement box = Hud.Box(_layer, 0, 0, null, null);
+            VisualElement box = Hud.Box(_names, 0, 0, null, null);
             box.pickingMode = PickingMode.Ignore;
             box.style.flexDirection = FlexDirection.Row;
             box.style.alignItems = Align.Center;
@@ -257,7 +277,7 @@ namespace Sam11.View
         private Sign FactionSign(WorldFaction faction, Vector3 at, float lift)
         {
             int size = NameSize(_map, faction);
-            VisualElement box = Hud.Box(_layer, 0, 0, null, null);
+            VisualElement box = Hud.Box(_names, 0, 0, null, null);
             box.pickingMode = PickingMode.Ignore;
             box.style.flexDirection = FlexDirection.Row;
             box.style.alignItems = Align.Center;
@@ -391,7 +411,7 @@ namespace Sam11.View
             List<string> cities = _map.Cities.Where(c => c.FactionId == faction.Id).Select(c => c.Name).ToList();
             var card = new Card
             {
-                Face = faction.LordId == null ? null : Art.Portrait(faction.LordId), Title = faction.Name + "군", Accent = Field.Parse(faction.Color),
+                Face = Face(faction), Title = faction.Name + "군", Accent = Field.Parse(faction.Color),
                 Powers = { ("도시", cities.Count.ToString()), ("지배하는 땅", $"{_realm.Share(faction) * 100:0}%") },
                 Lines = { string.Join(", ", cities) },
             };

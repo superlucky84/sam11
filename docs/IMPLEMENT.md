@@ -24,13 +24,13 @@
 
 ## Phase 22 — 나라 살림과 전쟁 잇기 (진행 중)
 
-Refs: RQ-21, RQ-25, RQ-36, RQ-38, RQ-40, RQ-41, RQ-42, RQ-46, DC-22, DC-24, DC-27, DC-44, DC-54, DC-55, M-21, M-36, M-49, M-50, M-56
+Refs: RQ-21, RQ-25, RQ-36, RQ-38, RQ-40, RQ-41, RQ-42, RQ-46, DC-22, DC-24, DC-27, DC-44, DC-54, DC-55, DC-56, M-21, M-36, M-48, M-49, M-50, M-56, M-57
 
 진입 조건은 Phase 21 완료와 규칙서 4~6장 대조 완료다. 대조는 2027-01-02에 마쳤고, 자료가 없는 것은 이 게임의 규칙으로 정했다(규칙서의 "자료").
 
 - [x] Phase 22-1: 부대를 꾸려 보내고, 싸우고, 빼앗는다. 내 도시에서 부대를 꾸려 내보내면 길을 따라 행군해 복양의 싸움에 지원군으로 들어간다. 이기면 복양의 땅과 시설과 살림을 이어받고, 지거나 물러나면 돌아와 다시 칠 수 있다. 병사의 기력과 훈련을 더한다(RL-430~444).
 - [x] Phase 22-2: 길이 닿으면 도시, 관문, 항구 어디든 친다(사용자 결정 2027-01-02, RL-444). 전장을 그리지 않은 곳은 전국 지도의 땅에서 전장을 만든다. 싸움이 여러 곳에서 벌어져도 오갈 수 있게 하고, 길목을 얻은 부대가 다음 곳으로 나아가게 한다. 공성 병기를 만드는 병기창을 더한다(RL-446~451, DC-55).
-- [ ] Phase 22-3: 다른 나라도 살림을 하고 쳐들어온다. 본 정보만으로 거점을 지키고 공격한다.
+- [x] Phase 22-3: 다른 나라도 살림을 하고 쳐들어온다. 본 정보만으로 거점을 지키고 공격한다. 모든 나라에 장수를 두고, 다가오는 부대와 남의 싸움을 지도에 보이고, 멸망과 통일로 한 판을 끝낸다(RL-450, RL-452~459, DC-56).
 - [ ] Phase 22-4: 도시 사이의 수송과 먼 도시를 군단으로 묶어 맡기기(RL-605)의 범위를 정하고 만든다.
 - [ ] Phase 22-5: 저장하고 이어 하기. 저장과 복원, 같은 시드와 명령의 결과가 같은지 시험한다.
 - [ ] Phase 22-6: 규칙서를 세 파일로 나눈다. 사용자가 전투를 해 본 뒤 웹판 코드와 웹판용 도구 설정을 저장소에서 지운다.
@@ -152,6 +152,80 @@ Files:
 - `unity/Packages/com.sam11.core/Tests/CombatTests.cs` (modified)
 - `unity/Packages/com.sam11.core/Tests/FieldMakerTests.cs` (added)
 - `unity/Packages/com.sam11.core/Tests/FrontTests.cs` (added)
+
+### Phase 22-3 결과 (2027-01-02)
+
+- **살아 움직이는 천하**: 19세력이 저마다 시설을 짓고, 병사를 모으고, 이길 만한 곳으로 쳐들어간다. 사람과 같은 규칙과 명령만 쓰고 덤은 없다. 넉 달 동안은 잠잠하고, 그 뒤로 지도의 색이 계속 바뀐다. 남끼리의 싸움은 지도에 "남의 싸움"으로 보이고, 주인이 바뀌면 소문으로 기록에 남는다.
+- **장수 163명**: 15개 나라에 장수 115명을 더해 모든 나라에 군주와 장수가 있다. 초상화가 아직 없는 장수는 무장과 문관의 먹 그림자로 보인다. 깃발의 글자도 세력마다 군주의 성으로 만들었다.
+- **쳐들어오는 부대**: 내 땅에서 900m 안에 들어온 남의 부대가 표지판으로 보인다. 내 땅으로 오면 붉은 길과 남은 턴이 보이고, 누르면 카드에서 바로 지원군을 보낼 수 있다.
+- **지키는 싸움**: 적이 닿으면 창으로 알리고 전장을 연다. 쉬던 장수들이 성 밖으로 나와 맞선다. [부대 꾸리기]의 [성 밖으로 나가 싸우기]로 부대를 더 내보내면 다음 턴에 성문을 나선다. 적의 이름표는 바탕이 붉어, 나라의 색이 비슷해도 헷갈리지 않는다.
+- **한 판의 끝**: 도시를 모두 잃으면 멸망, 모두 얻으면 통일 창이 뜬다. 멸망한 뒤에도 지도를 둘러볼 수 있다.
+- **고친 것**: 빼앗은 도시의 시설이 이웃과 이어지지 않고 키울 수도 없던 오류를 고쳤다(Phase 22-1부터 있었다). 나라마다 규칙 자료를 따로 읽어 같은 시설을 다른 것으로 보았기 때문이다.
+- **균형** (16판 108턴, 모두 AI): 도시 싸움에서 치는 쪽이 이기는 비율은 해마다 62~69%, 사라지는 나라는 첫해 1.5, 둘째 해 2.1, 셋째 해 0.5개다. 여포, 장양, 원술, 장수가 먼저 무너지고 원소와 유표가 커진다. 조조는 세 곳에서 시작해 평균 3.4곳이다. 내가 아무것도 하지 않으면 첫해는 모두 버티고, 셋째 해까지 68%가 멸망한다. 400턴 8판도 멈추지 않는다. 통일까지 가는 판은 아직 없고 후반으로 갈수록 싸움이 준다.
+- **전장의 균형** (300판, AI끼리): 복양 34/66(전에는 37/63), 호로관 55/45, 연진 58/42, 낙양 54/46. 이기기 어려워진 부대가 물러나게 되어 복양만 조금 바뀌었다.
+- **속도** (M4, 2880×1790, 담채): 40턴을 이어 재면 한 턴은 대개 6~120ms다. 길을 처음 만드는 첫 턴과, 땅의 주인이 바뀌어 지도를 다시 칠하는 턴은 0.2~0.3초다. 복양 전장 59.3, 느린 1%는 49.7 FPS. 전국 지도 52.2, 허창 전장 60.0 FPS.
+- **아직**: 나라 AI는 병기창을 짓지 않아 충차와 정란을 쓰지 않는다. 외교가 없어 이로우면 누구든 친다(13장). 새 장수의 초상화는 Phase 25에서 채운다.
+- **확인**: 명령줄 시험 216개, Unity 시험 /private/tmp/claude-501/s/939290773581/scratchpad/d223.py개 통과. M4 앱에서 유표군이 허창으로 쳐들어오는 것을 미리 보고, 전장에서 지키고, 성문으로 부대를 더 내보내고, 적의 지원군이 오는 것을 보았다. 사람이 하는 차례대로 [진행]을 되풀이해 60턴과 50턴을 이어 해 멈추지 않는 것과, 멸망 창과 둘러보기를 확인했다. 통일 창은 엔진 시험으로만 확인했다. 지키는 재미와 세기는 사용자가 볼 것(M-57).
+
+Files:
+- `art/build.py` (modified)
+- `art/silhouette.py` (added)
+- `core-tests/TestRunner.cs` (modified)
+- `core-tests/World.cs` (added)
+- `core-tests/run.sh` (modified)
+- `docs/DESIGN.md` (modified)
+- `docs/IMPLEMENT.md` (modified)
+- `docs/MANUAL_TEST_CHECKLIST.md` (modified)
+- `docs/REQUIREMENTS.md` (modified)
+- `docs/RULES.md` (modified)
+- `handsoff.md` (modified)
+- `unity/Assets/Art/Resources/Banners/gongsun_du.png` (added)
+- `unity/Assets/Art/Resources/Banners/gongsun_zan.png` (added)
+- `unity/Assets/Art/Resources/Banners/han_sui.png` (added)
+- `unity/Assets/Art/Resources/Banners/hua_xin.png` (added)
+- `unity/Assets/Art/Resources/Banners/kong_rong.png` (added)
+- `unity/Assets/Art/Resources/Banners/li_jue.png` (added)
+- `unity/Assets/Art/Resources/Banners/liu_biao.png` (added)
+- `unity/Assets/Art/Resources/Banners/liu_zhang.png` (added)
+- `unity/Assets/Art/Resources/Banners/ma_teng.png` (added)
+- `unity/Assets/Art/Resources/Banners/shi_xie.png` (added)
+- `unity/Assets/Art/Resources/Banners/sun_ce.png` (added)
+- `unity/Assets/Art/Resources/Banners/yuan_shao.png` (added)
+- `unity/Assets/Art/Resources/Banners/zhang_lu.png` (added)
+- `unity/Assets/Art/Resources/Banners/zhang_xiu.png` (added)
+- `unity/Assets/Art/Resources/Banners/zhang_yang.png` (added)
+- `unity/Assets/Art/Resources/Portraits/general.jpg` (added)
+- `unity/Assets/Art/Resources/Portraits/scholar.jpg` (added)
+- `unity/Assets/Scripts/View/ArmyDesk.cs` (modified)
+- `unity/Assets/Scripts/View/Art.cs` (modified)
+- `unity/Assets/Scripts/View/Atlas.cs` (modified)
+- `unity/Assets/Scripts/View/Battlefield.cs` (modified)
+- `unity/Assets/Scripts/View/CityDesk.cs` (modified)
+- `unity/Assets/Scripts/View/CommandDesk.cs` (modified)
+- `unity/Assets/Scripts/View/DevCapture.cs` (modified)
+- `unity/Assets/Scripts/View/Director.cs` (modified)
+- `unity/Assets/Scripts/View/Hud.cs` (modified)
+- `unity/Assets/Scripts/View/MusterDesk.cs` (modified)
+- `unity/Assets/Scripts/View/Realm.cs` (modified)
+- `unity/Assets/Scripts/View/Roads.cs` (modified)
+- `unity/Assets/StreamingAssets/Data/civics.json` (modified)
+- `unity/Assets/StreamingAssets/Data/dispositions.json` (modified)
+- `unity/Assets/StreamingAssets/Data/nation-196.json` (modified)
+- `unity/Assets/StreamingAssets/Data/officers.json` (modified)
+- `unity/Assets/StreamingAssets/Data/world-196.json` (modified)
+- `unity/Packages/com.sam11.core/Runtime/Army.cs` (modified)
+- `unity/Packages/com.sam11.core/Runtime/Battle.cs` (modified)
+- `unity/Packages/com.sam11.core/Runtime/Campaign.cs` (modified)
+- `unity/Packages/com.sam11.core/Runtime/Civics.cs` (modified)
+- `unity/Packages/com.sam11.core/Runtime/GameData.cs` (modified)
+- `unity/Packages/com.sam11.core/Runtime/Nation.cs` (modified)
+- `unity/Packages/com.sam11.core/Runtime/Outlook.cs` (added)
+- `unity/Packages/com.sam11.core/Runtime/Passage.cs` (modified)
+- `unity/Packages/com.sam11.core/Runtime/Regent.cs` (added)
+- `unity/Packages/com.sam11.core/Runtime/Strategist.cs` (modified)
+- `unity/Packages/com.sam11.core/Tests/CampaignTests.cs` (modified)
+- `unity/Packages/com.sam11.core/Tests/FrontTests.cs` (modified)
+- `unity/Packages/com.sam11.core/Tests/RivalTests.cs` (added)
 
 ## Phase 23 — 지형과 불, 계략 (예정)
 

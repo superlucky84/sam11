@@ -77,18 +77,20 @@ namespace Sam11.Core
         public Outcome SendScout(string unitId, string officerId) => Run(unitId, unit => Send(unit, officerId));
 
         /// <summary>부대를 싸움터에서 물린다 (규칙서 RL-439).</summary>
-        public Outcome Withdraw(string unitId) => Run(unitId, unit =>
+        public Outcome Withdraw(string unitId) => Run(unitId, unit => Withdraw(unit) ? null : Combat.Retreat(_state, unit, unit.Acted).Error);
+
+        private bool Withdraw(UnitState unit)
         {
             RetreatForecast retreat = Combat.Retreat(_state, unit, unit.Acted);
-            if (retreat.Error != null) return retreat.Error;
+            if (retreat.Error != null) return false;
             unit.Troops -= retreat.Loss;
             _state.Units.Remove(unit);
             _state.Gone.Add(new Departed { Unit = unit, How = Departure.Left });
             Emit(new UnitLeft { UnitId = unit.Id, Loss = retreat.Loss },
                 $"{Korean.Subject(unit.Name)} 싸움터에서 물러났습니다." + (retreat.Loss > 0 ? $" 쫓기며 {retreat.Loss:N0}명을 잃었습니다." : ""));
             if (!Attacking()) End(_state.Castle(_state.Scenario.Objective.CastleId).FactionId, $"{Korean.Subject(_state.FactionName(unit.FactionId))} 모두 물러났습니다.");
-            return null;
-        });
+            return true;
+        }
 
         /// <summary>지원군이 들어온다 (규칙서 RL-437).</summary>
         /// <param name="toward">거점에서 본, 지원군이 오는 쪽 (동쪽, 남쪽)</param>
@@ -98,7 +100,7 @@ namespace Sam11.Core
             setup.Coord = Muster.Entry(_state, _state.Castle(_state.Scenario.Objective.CastleId).Coord, new MoveProfile(setup.Branch), toward, afloat);
             var unit = new UnitState(setup, _state.Tactics);
             _state.Units.Add(unit);
-            Emit(new UnitArrived { Unit = ViewFor(_playerId ?? unit.FactionId).Unit(unit.Id) }, $"지원군 {Korean.Subject(unit.Name)} 도착했습니다! 병사 {unit.Troops:N0}명");
+            Emit(new UnitArrived { Unit = ViewFor(_playerId ?? unit.FactionId).Unit(unit.Id) }, $"{Whose(unit.FactionId)}지원군 {Korean.Subject(unit.Name)} 도착했습니다! 병사 {unit.Troops:N0}명");
         }
 
         /// <summary>싸움이 열릴 때 지키는 부대를 성 밖에 세운다.</summary>
@@ -107,6 +109,36 @@ namespace Sam11.Core
         {
             setup.Coord = Muster.Guard(_state, _state.Castle(_state.Scenario.Objective.CastleId), new MoveProfile(setup.Branch), toward);
             _state.Units.Add(new UnitState(setup, _state.Tactics));
+        }
+
+        /// <summary>에워싸인 성의 부대가 성문을 열고 나선다 (규칙서 RL-456).</summary>
+        internal void Sally(UnitSetup setup)
+        {
+            HexCoord castle = _state.Castle(_state.Scenario.Objective.CastleId).Coord;
+            double east = 0, south = 0;
+            foreach (UnitState foe in _state.Units.Where(u => u.FactionId != setup.FactionId))
+            {
+                (double x, double y) = Hex.ToPlane(foe.Coord - castle, 1);
+                (east, south) = (east + x, south + y);
+            }
+            Deploy(setup, (east, south));
+            Emit(new UnitArrived { Unit = ViewFor(_playerId ?? setup.FactionId).Unit(setup.Id) }, $"{Whose(setup.FactionId)}{Korean.Subject(_state.Unit(setup.Id).Name)} 성문을 열고 나섰습니다! 병사 {setup.Troops:N0}명");
+        }
+
+        private string Whose(string factionId) => _playerId == null || factionId == _playerId ? "" : "적의 ";
+
+        /// <summary>나라가 사라져 그 세력이 싸움을 그만둔다. 부대는 모두 흩어지고 상대가 이긴다 (규칙서 RL-441).</summary>
+        internal void Collapse(string factionId)
+        {
+            foreach (UnitState unit in _state.Units.Where(u => u.FactionId == factionId).ToList())
+            {
+                _state.Units.Remove(unit);
+                _state.Gone.Add(new Departed { Unit = unit, How = Departure.Left });
+                Emit(new UnitLeft { UnitId = unit.Id });
+            }
+            CastleState castle = _state.Castle(_state.Scenario.Objective.CastleId);
+            if (castle.FactionId == factionId) castle.FactionId = _state.Scenario.Objective.AttackerId;
+            End(castle.FactionId, $"{Korean.Subject(_state.FactionName(factionId))} 도시를 모두 잃고 흩어졌습니다.");
         }
 
         /// <summary>나라에서 일어난 일을 그 세력의 눈으로 재생할 수 있게 내준다.</summary>
@@ -208,6 +240,7 @@ namespace Sam11.Core
                     Carry(unit, work);
                     return;
                 }
+                if (unit.FactionId != _playerId && Strategist.WantsOut(view, known) && Withdraw(unit)) return;
                 unit.Order = Strategist.WantsRest(view, known) ? null : Strategist.ChooseOrder(view, known);
                 if (Strategist.WantsFocus(view, known)) Concentrate(unit);
                 if (unit.Order == null) return;

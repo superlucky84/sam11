@@ -15,6 +15,7 @@ import facility
 import nature
 import post
 import ship
+import silhouette
 import soldier
 import textures
 import works
@@ -122,4 +123,8 @@ for seed in range(3):
         export(f'rock{seed}', m, MODELS, shade(m, 24, 1.0))
 font = os.environ.get('SAM11_HAN_FONT')
 if want('banners') and font:
-    banners({'wei': '曹', 'lu': '呂', 'shu': '劉', 'yuan': '袁'}, font)
+    with open(os.path.join(HERE, '..', 'unity', 'Assets', 'StreamingAssets', 'Data', 'world-196.json'), encoding='utf8') as f:
+        banners({f['id']: f['hanja'] for f in json.load(f)['factions']}, font)
+if want('portraits'):
+    for name, source, face in (('general', 'gao_shun', (.495, .605, .13, .17)), ('scholar', 'chen_deng', (.49, .575, .15, .165))):
+        silhouette.build(os.path.join(OUT, 'Portraits'), name, source, face)

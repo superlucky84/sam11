@@ -19,7 +19,8 @@
       "stand": false,
       "watch": false,
       "trick": false,
-      "retreatRatio": 0
+      "retreatRatio": 0,
+      "dare": 1.0
     }
   },
   {
@@ -42,7 +43,8 @@
       "stand": true,
       "watch": false,
       "trick": false,
-      "retreatRatio": 0
+      "retreatRatio": 0,
+      "dare": 1.25
     }
   },
   {
@@ -65,7 +67,8 @@
       "stand": false,
       "watch": false,
       "trick": false,
-      "retreatRatio": 1.3
+      "retreatRatio": 1.3,
+      "dare": 1.45
     }
   },
   {
@@ -88,7 +91,8 @@
       "stand": false,
       "watch": true,
       "trick": false,
-      "retreatRatio": 0
+      "retreatRatio": 0,
+      "dare": 1.3
     }
   },
   {
@@ -111,7 +115,8 @@
       "stand": false,
       "watch": false,
       "trick": true,
-      "retreatRatio": 0
+      "retreatRatio": 0,
+      "dare": 1.15
     }
   }
 ]

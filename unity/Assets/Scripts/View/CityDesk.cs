@@ -79,6 +79,8 @@ namespace Sam11.View
         internal Action Opening = () => { };
         /// <summary>길 위의 부대를 보여 준다.</summary>
         internal Action<string> Follow = army => { };
+        /// <summary>다가오는 남의 부대를 보여 준다.</summary>
+        internal Action<string> Spot = army => { };
         /// <summary>처음부터 다시 하기를 한 번 눌러 다시 묻는 중인지</summary>
         private bool _restart;
 
@@ -260,10 +262,13 @@ namespace Sam11.View
         /// <summary>[진행]. 싸우는 중이면 전투의 차례를 넘기고, 아니면 열흘을 보낸다.</summary>
         public void Go()
         {
-            if (Busy) return;
+            if (Busy || Lost) return;
             if (_battle != null) _battle.EndTurn();
             else Went(Pass());
         }
+
+        /// <summary>도시를 모두 잃어 더 진행할 것이 없는지 (규칙서 RL-459)</summary>
+        private bool Lost => !_practice && _war.Ending == Ending.Fallen;
 
         /// <summary>열흘이 간다. 전투가 한 턴 지날 때도 함께 부른다.</summary>
         public Tidings Pass()
@@ -288,12 +293,25 @@ namespace Sam11.View
                 _hud.Log(text, Hud.Blue);
                 if (_atlas.Wide) _hud.Notice(text);
             }
+            foreach (Sighting seen in news.Sighted)
+            {
+                string who = $"{NameOf(seen.FactionId)}군 {seen.Leader.Name} 부대 약 {seen.Troops:N0}명이";
+                _hud.Log(seen.Goal == null ? who + " 가까이 지나갑니다." : $"{who} {Korean.Toward(seen.Goal.Name)} 쳐들어오고 있습니다! {seen.Turns}턴 뒤 닿습니다.", seen.Goal == null ? Hud.Dim : Hud.Red);
+            }
+            if (news.Sighted.Where(s => s.Goal != null).OrderBy(s => s.Turns).FirstOrDefault() is Sighting near)
+                _hud.Notice($"{Korean.Toward(near.Goal.Name)} {NameOf(near.FactionId)}군이 쳐들어오고 있습니다! {near.Turns}턴 뒤 닿습니다.");
+            foreach (Aftermath rumor in news.Rumors)
+            {
+                if (rumor.Taken) _hud.Log($"소문: {NameOf(rumor.WinnerId)}군이 {NameOf(rumor.DefenderId)}군의 {Korean.Object(rumor.Place.Name)} 빼앗았습니다.", Hud.Dim);
+                if (rumor.FallenId != null) _hud.Log($"소문: 도시를 모두 잃은 {NameOf(rumor.FallenId)}군이 흩어졌습니다.", Hud.Gold);
+            }
             foreach (Skirmish s in news.Skirmishes.Where(s => s.OwnLost != 0 || s.FoeLost != 0 || s.DefenseLost != 0))
             {
                 string Lost(int lost) => lost > 0 ? $"(−{lost:N0})" : lost < 0 ? $"(+{-lost:N0})" : "";
                 _hud.Log($"{s.Front.Place.Name} 싸움: 우리 {s.Own:N0}{Lost(s.OwnLost)}, 적 {s.Foe:N0}{Lost(s.FoeLost)}, 성벽 {s.Defense:N0}{Lost(s.DefenseLost)}", Hud.Dim);
             }
-            _atlas.ShowWars();
+            if (news.Rumors.Any(r => r.Taken)) _atlas.Recolor();
+            else _atlas.ShowWars();
             _sure = _restart = false;
             _hands.RemoveAll(id => _nation.Stewards.FirstOrDefault(s => s.Officer.Id == id)?.Task != null || _nation.Stewards.All(s => s.Officer.Id != id));
             if (_hands.Count == 0) _auto = true;
@@ -302,6 +320,8 @@ namespace Sam11.View
             Passed();
             return news;
         }
+
+        private string NameOf(string factionId) => _war.Map.Factions.First(f => f.Id == factionId).Name;
 
         /// <summary>부대가 드나들어 도시의 장수와 병사가 바뀌었다.</summary>
         internal void Renew()
@@ -358,8 +378,9 @@ namespace Sam11.View
         {
             _rows.Clear();
             _modes.Clear();
-            var rows = _nation.Tasks.Select(t => (t.Hands[0].Officer.Name + (t.Hands.Count > 1 ? $" 외 {t.Hands.Count - 1}" : ""),
-                $"{_nation.City(t.CityId).Name} {What(t)} · {t.TurnsLeft}턴", Hud.Green, (Action)(() => Pick(t.CityId, t.Plot, true)))).ToList();
+            var rows = _war.Sightings.Where(s => s.Goal != null).OrderBy(s => s.Turns).Select(s => (NameOf(s.FactionId) + "군", $"{s.Leader.Name}, {Korean.Toward(s.Goal.Name)} 쳐들어옴 · {s.Turns}턴", Hud.Red, (Action)(() => Spot(s.ArmyId)))).ToList();
+            rows.AddRange(_nation.Tasks.Select(t => (t.Hands[0].Officer.Name + (t.Hands.Count > 1 ? $" 외 {t.Hands.Count - 1}" : ""),
+                $"{_nation.City(t.CityId).Name} {What(t)} · {t.TurnsLeft}턴", Hud.Green, (Action)(() => Pick(t.CityId, t.Plot, true)))));
             foreach (NationCity city in _nation.Cities)
                 rows.AddRange(city.Sites.Where(s => s.Halt != null).Select(s => ("멈춘 공사", $"{city.Name} {What(s)}", Hud.Red, (Action)(() => Pick(city.Id, s.Plot.Index, true)))));
             rows.AddRange(_war.Armies.Select(a => (a.Officers[0].Name, a.Camped ? $"{_war.Map.Place(a.GoalId).Name}에 머묾 · 병량 {_war.FoodLasts(a)}턴"
@@ -367,6 +388,7 @@ namespace Sam11.View
             List<Steward> idle = _nation.Stewards.Where(s => s.Task == null).ToList();
             if (idle.Count > 0) rows.Add(("쉬는 중", Names(idle), Hud.Gold, () => Pick(idle[0].CityId, null, true)));
             Hud.Rows(_rows, $"나라 살림 · {Words.Of(_nation.Date)}", rows);
+            if (Lost) Hud.AddRow(_modes, "도시를 모두 잃었습니다. 지도를 둘러보거나 처음부터 다시 할 수 있습니다.", new List<Choice>());
             if (_practice) Hud.AddRow(_modes, "연습 전투 중입니다. 나라의 시간은 멈춰 있고, 진행하면 연습만 한 턴 갑니다.", new List<Choice> { new Choice { Text = "하던 판으로 돌아가기", Do = _leave } });
             List<Front> others = _practice ? new List<Front>() : _war.Fronts.Where(f => f != _watched).ToList();
             if (others.Count > 0)
@@ -450,7 +472,8 @@ namespace Sam11.View
             CivicPlan plan = _nation.PlanJob(city.Id, null, _job, _hands.FirstOrDefault());
             Undertaking patrol = _nation.TaskAt(city.Id, null);
             bool anyone = _nation.Stewards.Any(s => s.CityId == city.Id && s.Task == null);
-            (string, List<Choice>) muster = ("싸우러 가거나 다른 도시로 옮기려면", new List<Choice>
+            Front siege = _war.FrontAt(city.Id);
+            (string, List<Choice>) muster = (siege != null ? "성 밖으로 나가 싸우거나 다른 도시로 가려면" : "싸우러 가거나 다른 도시로 옮기려면", new List<Choice>
             {
                 new Choice { Text = "부대 꾸리기", Strong = true, Blocked = anyone ? null : "쉬는 장수가 없습니다.", Do = () => Muster(city.Id) },
             });
@@ -467,6 +490,11 @@ namespace Sam11.View
                     $"병사의 기력 {city.Morale}   성벽 {city.Defense:N0}" + (city.Defense < city.MaxDefense ? $" / {city.MaxDefense:N0} (조금씩 고쳐집니다)" : ""),
                 },
             };
+            if (siege != null)
+            {
+                card.Lines.Insert(0, $"{NameOf(siege.AttackerId)}군에 에워싸여 있습니다. 성 안의 병사 {city.Troops:N0}명이 성벽을 지킵니다.");
+                if (siege != _watched) muster.Item2.Insert(0, new Choice { Text = "전장으로", Strong = true, Do = () => ToField(siege) });
+            }
             List<Steward> here = _nation.Stewards.Where(s => s.CityId == city.Id || s.Task?.CityId == city.Id).ToList();
             // 많으면 이름만 적어 카드가 화면을 넘지 않게 한다.
             if (here.Count > 4)
@@ -792,7 +820,7 @@ namespace Sam11.View
             DisplayStyle shown = _atlas.Wide ? DisplayStyle.Flex : DisplayStyle.None;
             _card.Box.style.display = _turn.style.display = shown;
             if (!_atlas.Wide) return;
-            _go.SetEnabled(!Busy);
+            _go.SetEnabled(!Busy && !Lost);
             _go.text = Busy ? "진행 중" : "진행";
             _card.Enable(!Busy);
             if (_look > 0 && --_look == 0 && City != null && _plot.HasValue) Uncover(camera);

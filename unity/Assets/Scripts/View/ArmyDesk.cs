@@ -7,7 +7,10 @@ using UnityEngine.UIElements;
 
 namespace Sam11.View
 {
-    /// <summary>길 위의 내 부대와 길목에 머무는 부대를 전국 지도에 보이고, 누르면 카드에서 취소하거나 돌아오게 하거나 다른 곳으로 보내는 곳 (규칙서 RL-435, RL-446, RL-447, DC-54).</summary>
+    /// <summary>
+    /// 길 위의 내 부대와 길목에 머무는 부대를 전국 지도에 보이고, 누르면 카드에서 취소하거나 돌아오게 하거나 다른 곳으로 보내는 곳 (규칙서 RL-435, RL-446, RL-447, DC-54).
+    /// 가까이 온 남의 부대도 보인다 (규칙서 RL-455).
+    /// </summary>
     public sealed class ArmyDesk
     {
         /// <summary>지도 위의 부대 표지판. 열흘이 가면 간 만큼 길을 따라 움직인다.</summary>
@@ -22,6 +25,18 @@ namespace Sam11.View
             public int Place;
         }
 
+        /// <summary>남의 부대의 표지판. 열흘이 가면 본 자리에서 본 자리로 움직인다.</summary>
+        private sealed class Threat
+        {
+            public Sighting Seen;
+            public VisualElement Box;
+            public WorldPoint From;
+            public float Moved;
+            /// <summary>함께 오는 부대 가운데 몇째인지. 표지판을 그만큼 쌓아 올린다.</summary>
+            public int Place;
+            public WorldPoint At => WorldPoint.Mix(From, Seen.At, Moved);
+        }
+
         private readonly Campaign _war;
         private readonly Hud _hud;
         private readonly Atlas _atlas;
@@ -29,7 +44,10 @@ namespace Sam11.View
         private readonly Continent _land;
         private readonly Pane _card;
         private readonly Dictionary<string, Sign> _signs = new Dictionary<string, Sign>();
+        private readonly Dictionary<string, Threat> _threats = new Dictionary<string, Threat>();
         private string _chosen;
+        /// <summary>카드를 연 남의 부대. 없으면 null</summary>
+        private string _foe;
         /// <summary>고른 부대를 보낼 다른 곳을 지도에서 고르는 중인지와, 고른 곳</summary>
         private bool _aiming;
         private WorldPlace _aim;
@@ -41,6 +59,10 @@ namespace Sam11.View
         internal Action Opening = () => { };
         /// <summary>그 싸움터로 간다.</summary>
         internal Action<Front> Visit = front => { };
+        /// <summary>그곳으로 지원군을 보낼 도시에서 부대를 꾸린다.</summary>
+        internal Action<WorldPlace> Reinforce = place => { };
+        /// <summary>그곳으로 지원군을 보낼 수 있는지</summary>
+        internal Func<WorldPlace, bool> CanReinforce = place => false;
 
         /// <summary>지도에서 누르는 곳이 고른 부대가 갈 곳인지</summary>
         public bool Aiming => _aiming;
@@ -90,8 +112,15 @@ namespace Sam11.View
         /// <summary>부대의 표지판을 눌렀으면 카드를 열고 참을 돌려준다.</summary>
         public bool Tap(Vector2 panel)
         {
-            Sign sign = _signs.Values.LastOrDefault(s => s.Box.resolvedStyle.display != DisplayStyle.None && s.Box.worldBound.Contains(panel));
-            if (sign == null) return false;
+            bool Under(VisualElement box) => box.resolvedStyle.display != DisplayStyle.None && box.worldBound.Contains(panel);
+            Sign sign = _signs.Values.LastOrDefault(s => Under(s.Box));
+            if (sign == null)
+            {
+                if (!(_threats.Values.LastOrDefault(t => Under(t.Box)) is Threat threat)) return false;
+                if (threat.Seen.ArmyId == _foe) Close();
+                else Spot(threat.Seen.ArmyId, false);
+                return true;
+            }
             if (sign.Army.Id == _chosen) Close();
             else Pick(sign.Army.Id, false);
             return true;
@@ -100,18 +129,27 @@ namespace Sam11.View
         internal void Pick(string armyId, bool fly = true)
         {
             Opening();
-            (_chosen, _aiming, _aim) = (armyId, false, null);
+            (_chosen, _foe, _aiming, _aim) = (armyId, null, false, null);
             Army army = _war.Armies.First(a => a.Id == armyId);
             if (fly) _rig.Fly(_land.Place(army.At) + Vector3.back * 60, 0, Mathf.Clamp(_rig.Distance, 900, 2200));
             Refresh(true);
         }
 
+        /// <summary>남의 부대의 카드를 연다.</summary>
+        internal void Spot(string armyId, bool fly = true)
+        {
+            Opening();
+            (_chosen, _foe) = (null, armyId);
+            if (fly) _rig.Fly(_land.Place(_threats[armyId].Seen.At) + Vector3.back * 60, 0, Mathf.Clamp(_rig.Distance, 900, 2200));
+            Refresh(true);
+        }
+
         public bool Close()
         {
-            if (_chosen == null) return false;
+            if (_chosen == null && _foe == null) return false;
             // 갈 곳을 고르던 중이면 그것만 그만둔다.
             if (_aiming) (_aiming, _aim) = (false, null);
-            else _chosen = null;
+            else _chosen = _foe = null;
             _atlas.Roads.Choose(new Route[0]);
             Refresh(true);
             return true;
@@ -128,7 +166,7 @@ namespace Sam11.View
         }
 
         /// <summary>화면 찍기에서 장수 이름으로 표지판을 찾는다.</summary>
-        internal Vector2 Find(string name) => _signs.Values.First(s => s.Army.Officers[0].Name == name).Box.worldBound.center;
+        internal Vector2 Find(string name) => (_signs.Values.FirstOrDefault(s => s.Army.Officers[0].Name == name)?.Box ?? _threats.Values.First(t => t.Seen.Leader.Name == name).Box).worldBound.center;
 
         // ── 보여 주기 ─────────────────────────────
 
@@ -153,21 +191,63 @@ namespace Sam11.View
                 sign.Box?.RemoveFromHierarchy();
                 sign.Box = Draw(army);
             }
+            IReadOnlyList<Sighting> seen = _war.Sightings;
+            foreach (string gone in _threats.Keys.Where(id => seen.All(s => s.ArmyId != id)).ToList())
+            {
+                _threats[gone].Box.RemoveFromHierarchy();
+                _threats.Remove(gone);
+            }
+            const double Together = 60;
+            for (int i = 0; i < seen.Count; i++)
+            {
+                Sighting sighting = seen[i];
+                if (!_threats.TryGetValue(sighting.ArmyId, out Threat threat)) _threats[sighting.ArmyId] = threat = new Threat { Seen = sighting, From = sighting.At };
+                if (sighting.At.DistanceTo(threat.Seen.At) > 1) (threat.From, threat.Moved) = (threat.At, 0);
+                threat.Seen = sighting;
+                threat.Place = seen.Take(i).Count(s => s.At.DistanceTo(sighting.At) < Together);
+                threat.Box?.RemoveFromHierarchy();
+                threat.Box = Draw(sighting);
+            }
             if (_chosen != null && !_signs.ContainsKey(_chosen)) (_chosen, _aiming, _aim) = (null, false, null);
-            _atlas.Roads.March(armies.Where(a => !a.Camped).Select(Ahead));
-            _card.Show(_chosen == null ? null : ArmyCard(_signs[_chosen].Army), open);
+            if (_foe != null && !_threats.ContainsKey(_foe)) _foe = null;
+            _atlas.Roads.March(armies.Where(a => !a.Camped).Select(a => a.Ahead), seen.Where(s => s.Ahead != null).Select(s => s.Ahead));
+            _card.Show(_chosen != null ? ArmyCard(_signs[_chosen].Army) : _foe != null ? FoeCard(_threats[_foe].Seen) : null, open);
             _atlas.ShowList();
         }
 
-        /// <summary>앞으로 갈 길</summary>
-        private static IReadOnlyList<WorldPoint> Ahead(Army army)
+        private WorldFaction Side(Sighting seen) => _war.Map.Factions.First(f => f.Id == seen.FactionId);
+
+        private VisualElement Draw(Sighting seen)
         {
-            const int Steps = 60;
-            float from = ShareOf(army);
-            return Enumerable.Range(0, Steps + 1).Select(i => army.Route.At(Mathf.Lerp(from, 1, i / (float)Steps))).ToList();
+            WorldFaction side = Side(seen);
+            bool coming = seen.Goal != null;
+            return Plate(seen.Leader, seen.ArmyId == _foe ? Hud.Gold : Field.Parse(side.Color), $"{side.Name}군 {seen.Leader.Name}", coming ? $"{Korean.Toward(seen.Goal.Name)} {seen.Turns}턴 · 약 {seen.Troops:N0}" : $"{Words.Of(seen.Branch)} 약 {seen.Troops:N0}", coming ? Hud.Red : Hud.Dim);
         }
 
-        private VisualElement Draw(Army army)
+        private Card FoeCard(Sighting seen)
+        {
+            WorldFaction side = Side(seen);
+            var card = new Card
+            {
+                Face = Art.Portrait(seen.Leader.PortraitKey), Title = $"{side.Name}군 {seen.Leader.Name}", Accent = Field.Parse(side.Color),
+                Powers = { ("병과", Words.Of(seen.Branch)), ("병사", $"약 {seen.Troops:N0}") },
+                Lines = { seen.Goal == null ? "어디로 가는지는 알 수 없습니다. 우리 땅으로 오는 길은 아닙니다." : $"{Korean.Toward(seen.Goal.Name)} 쳐들어오고 있습니다. {seen.Turns}턴 뒤 닿습니다." },
+            };
+            if (seen.Goal == null) return card;
+            card.Powers.Add(("닿기까지", $"{seen.Turns}턴"));
+            card.Lines.Add($"{seen.Goal.Name}: {Words.Guard(_war.HoldAt(seen.Goal.Id))}");
+            card.Lines.Add(seen.Goal is WorldCity ? "적이 닿으면 이 도시에서 쉬던 장수들이 나와 맞섭니다. 일하는 장수는 나오지 못합니다." : "적이 닿으면 이곳에 머무는 부대와 수비병이 지킵니다.");
+            var orders = new List<Choice>();
+            if (CanReinforce(seen.Goal)) orders.Add(new Choice { Text = $"{seen.Goal.Name}에 부대 보내기", Strong = true, Do = () => Reinforce(seen.Goal) });
+            orders.Add(new Choice { Text = $"{seen.Goal.Name} 보기", Do = () => _rig.Fly(_land.Place(seen.Goal.At) + Vector3.back * 26, 0, Mathf.Clamp(_rig.Distance, 500, 1400)) });
+            card.Rows.Add((null, orders));
+            return card;
+        }
+
+        private VisualElement Draw(Army army) => Plate(army.Officers[0], army.Id == _chosen ? Hud.Gold : Hud.Blue, army.Name,
+            (army.Troops > 0 ? $"{Words.Of(army.Branch)} {army.Troops:N0} · " : "") + (army.Camped ? "머묾" : $"{army.TurnsLeft}턴"), army.Returning ? Hud.Dim : Hud.Gold);
+
+        private VisualElement Plate(Officer leader, Color edge, string name, string about, Color color)
         {
             VisualElement box = Hud.Box(_atlas.Layer, 0, 0, null, null);
             box.pickingMode = PickingMode.Ignore;
@@ -175,14 +255,14 @@ namespace Sam11.View
             box.style.alignItems = Align.Center;
             box.style.backgroundColor = Hud.Ink;
             box.style.borderLeftWidth = 3;
-            box.style.borderLeftColor = army.Id == _chosen ? Hud.Gold : Hud.Blue;
+            box.style.borderLeftColor = edge;
             box.style.paddingRight = 7;
             box.style.translate = new Translate(Length.Percent(-50), Length.Percent(-100));
-            Hud.Portrait(box, Art.Portrait(army.Officers[0].PortraitKey), 30).style.marginRight = 6;
+            Hud.Portrait(box, Art.Portrait(leader.PortraitKey), 30).style.marginRight = 6;
             var words = new VisualElement { pickingMode = PickingMode.Ignore };
             box.Add(words);
-            Hud.Text(words, army.Name, 12, Hud.Paper, true);
-            Hud.Text(words, (army.Troops > 0 ? $"{Words.Of(army.Branch)} {army.Troops:N0} · " : "") + (army.Camped ? "머묾" : $"{army.TurnsLeft}턴"), 11, army.Returning ? Hud.Dim : Hud.Gold).style.marginTop = -3;
+            Hud.Text(words, name, 12, Hud.Paper, true);
+            Hud.Text(words, about, 11, color).style.marginTop = -3;
             return box;
         }
 
@@ -267,6 +347,11 @@ namespace Sam11.View
             {
                 sign.Shown = Mathf.MoveTowards(sign.Shown, ShareOf(sign.Army), Time.unscaledDeltaTime * .4f);
                 if (_hud.Follow(camera, sign.Box, _land.Place(sign.Route.At(sign.Shown)), out _, out Vector2 p)) sign.Box.style.top = Mathf.Round(p.y - 8 - 38 * sign.Place);
+            }
+            foreach (Threat threat in _threats.Values)
+            {
+                threat.Moved = Mathf.MoveTowards(threat.Moved, 1, Time.unscaledDeltaTime * 1.2f);
+                if (_hud.Follow(camera, threat.Box, _land.Place(threat.At), out _, out Vector2 p)) threat.Box.style.top = Mathf.Round(p.y - 8 - 38 * threat.Place);
             }
         }
     }

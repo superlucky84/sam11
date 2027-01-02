@@ -553,6 +553,7 @@ namespace Sam11.View
             {
                 rows.AddRange(_war.Armies.Where(a => a.GoalId == _front.PlaceId).Select(a =>
                     (a.Officers[0].Name, $"지원군 {a.Troops:N0}명이 {a.TurnsLeft}턴 뒤 닿습니다", Hud.Blue, (Action)null)));
+                rows.AddRange(_war.Sightings.Where(s => s.Goal == _front.Place).Select(s => (s.Leader.Name, $"적의 지원군 약 {s.Troops:N0}명이 {s.Turns}턴 뒤 닿습니다", Hud.Red, (Action)null)));
                 rows.AddRange(_war.Fronts.Where(f => f != _front).Select(f => ("싸움터", $"{f.Place.Name}에서도 싸웁니다. 눌러서 보러 갑니다", Hud.Blue, (Action)(() => Visit(f)))));
             }
             foreach (ShotForecast shot in _view.ExpectShots(_plan))

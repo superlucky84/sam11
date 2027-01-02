@@ -15,8 +15,8 @@ namespace Sam11.View
 
         private readonly Passage _ways;
         private readonly Continent _land;
-        private readonly MeshRenderer _all, _chosen, _march;
-        private bool _choosing, _marching, _wide;
+        private readonly MeshRenderer _all, _chosen, _march, _threat;
+        private bool _choosing, _marching, _threatened, _wide;
 
         public Roads(Passage ways, Continent land, Transform parent)
         {
@@ -25,6 +25,7 @@ namespace Sam11.View
             _all = Layer("길", new Color(.88f, .72f, .42f, .9f), 1, 0);
             _chosen = Layer("고른 길", new Color(1f, .70f, .16f, 1), 2.7f, 1);
             _march = Layer("행군", new Color(.45f, .82f, 1f, 1), 2.1f, 2);
+            _threat = Layer("다가오는 길", new Color(1f, .36f, .26f, 1), 2.1f, 2);
             _all.GetComponent<MeshFilter>().sharedMesh = Ribbons(ways.Roads.Select(r => r.Route.Line));
 
             MeshRenderer Layer(string name, Color tint, float wide, int order)
@@ -46,10 +47,11 @@ namespace Sam11.View
         /// <summary>그 길들만 밝게 보여 준다. 비었으면 모두 같게 그린다.</summary>
         public void Choose(IEnumerable<Route> routes) => _choosing = Draw(_chosen, routes.Select(r => r.Line));
 
-        /// <summary>길 위의 부대가 앞으로 갈 길을 보여 준다.</summary>
-        public void March(IEnumerable<IReadOnlyList<WorldPoint>> lines)
+        /// <summary>길 위의 내 부대가 앞으로 갈 길과, 내 땅으로 다가오는 남의 부대가 올 길을 보여 준다.</summary>
+        public void March(IEnumerable<IReadOnlyList<WorldPoint>> lines, IEnumerable<IReadOnlyList<WorldPoint>> threats)
         {
             _marching = Draw(_march, lines);
+            _threatened = Draw(_threat, threats);
             Show(_wide);
         }
 
@@ -58,6 +60,7 @@ namespace Sam11.View
         {
             _wide = wide;
             _march.enabled = _marching && wide;
+            _threat.enabled = _threatened && wide;
         }
 
         private bool Draw(MeshRenderer layer, IEnumerable<IReadOnlyList<WorldPoint>> lines)
@@ -77,11 +80,13 @@ namespace Sam11.View
             _all.sharedMaterial.SetFloat("_Shown", shown * (_choosing ? .55f : 1));
             _chosen.sharedMaterial.SetFloat("_Shown", 1);
             _march.sharedMaterial.SetFloat("_Shown", 1);
+            _threat.sharedMaterial.SetFloat("_Shown", 1);
             // 배로 가는 곳은 끊어진 선으로 그린다. 토막의 길이는 멀수록 길다.
             float dash = Mathf.Pow(2, Mathf.Round(Mathf.Log(Mathf.Max(200, distance) * .014f, 2)));
             _all.sharedMaterial.SetFloat("_Dash", dash);
             _chosen.sharedMaterial.SetFloat("_Dash", dash);
             _march.sharedMaterial.SetFloat("_Dash", dash);
+            _threat.sharedMaterial.SetFloat("_Dash", dash);
         }
 
         private Mesh Ribbons(IEnumerable<IReadOnlyList<WorldPoint>> lines)

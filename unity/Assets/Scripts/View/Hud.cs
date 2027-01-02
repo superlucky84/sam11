@@ -76,8 +76,10 @@ namespace Sam11.View
         internal Label Name, Detail, Tag;
         internal Func<Vector3> At;
 
-        public void Own(Color color)
+        /// <summary>주인의 색. 나라의 색이 서로 비슷해도 헷갈리지 않게 적의 것은 바탕을 붉게 한다.</summary>
+        public void Own(Color color, bool foe)
         {
+            Box.style.backgroundColor = foe ? new Color(.27f, .055f, .045f, .92f) : Hud.Ink;
             Box.style.borderLeftColor = color;
             Bar.style.backgroundColor = color;
         }

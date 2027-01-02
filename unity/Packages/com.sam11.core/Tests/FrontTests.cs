@@ -89,15 +89,15 @@ namespace Sam11.Core.Tests
         }
 
         [Test]
-        public void 장수가_있는_도시는_나와_맞서고_없는_도시는_수비병이_지킨다()
+        public void 도시에서는_장수들이_나와_맞서고_길목은_수비병이_지킨다()
         {
             Campaign war = New();
-            Front runan = March(war, Order("runan")), wan = March(war, Order("wan", "luoyang", "dian_wei", troops: 1000));
+            Front runan = March(war, Order("runan")), pass = March(war, Order("wu_pass", "luoyang", "dian_wei", troops: 1000));
             Assert.AreEqual(3, war.Fronts.Count);
             Assert.AreEqual(("wei", "shu"), (runan.AttackerId, runan.Place.FactionId));
             Assert.IsTrue(runan.Battle.State.Units.Any(u => u.FactionId == "shu"));
-            Assert.IsTrue(wan.Battle.State.Units.All(u => u.FactionId == "wei"));
-            Assert.AreEqual(war.HoldAt("wan").Troops, wan.Battle.State.Castle("wan").Troops);
+            Assert.IsTrue(pass.Battle.State.Units.All(u => u.FactionId == "wei"));
+            Assert.AreEqual(war.HoldAt("wu_pass").Troops, pass.Battle.State.Castle("wu_pass").Troops);
         }
 
         [Test]

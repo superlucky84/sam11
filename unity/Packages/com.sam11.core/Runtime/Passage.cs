@@ -181,16 +181,18 @@ namespace Sam11.Core
         /// <summary>
         /// 그 나라의 부대가 여러 거점까지 가는 데 드는 힘. 갈 수 없으면 double.MaxValue. March와 같은 값이지만, 한 번만 퍼뜨리므로 모든 거점을 함께 물을 때 빠르다 (DC-55).
         /// </summary>
-        public double[] Lengths(string factionId, WorldPoint from, IReadOnlyList<WorldPlace> to)
+        /// <param name="within">이보다 힘이 더 드는 곳은 찾지 않고 갈 수 없는 것으로 친다. 좁힐수록 빠르다.</param>
+        public double[] Lengths(string factionId, WorldPoint from, IReadOnlyList<WorldPlace> to, double within = double.MaxValue)
         {
             bool[] closed = Closed(factionId, null);
-            int[] cost = Spread(from, new WorldPoint[0], int.MaxValue, closed).Costs;
+            int farthest = within < double.MaxValue ? (int)(within * 10 / Cell) : int.MaxValue;
+            int[] cost = Spread(from, new WorldPoint[0], farthest, closed).Costs;
             var numbers = _map.Posts.Cast<WorldPlace>().Concat(_map.Cities).Select((p, i) => (p, i + 1)).ToDictionary(x => x.p, x => x.Item2);
             return to.Select(goal =>
             {
                 // 남의 길목은 다른 곳으로 지나가지 못할 뿐 그곳까지는 가므로, 그 둘레에서만 마저 들어간다.
                 int id = numbers[goal], most = closed[id] ? Enter(goal.At, cost, closed, id) : cost[Index(goal.At)];
-                return most == int.MaxValue ? double.MaxValue : most * Cell / 10;
+                return most == int.MaxValue || most > farthest ? double.MaxValue : most * Cell / 10;
             }).ToArray();
         }
 

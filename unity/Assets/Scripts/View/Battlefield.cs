@@ -96,8 +96,8 @@ namespace Sam11.View
                 // 싸움이 없으면 온 땅이 전국 지도다.
                 _land = new Continent(world, ways.Result, null, null, new WorldPoint(0, 0), Vector3.zero);
                 rig.Limit = null;
-                _visit ??= war.Mine.Cities[0].Id;
-                rig.Home = _land.Place(world.Place(_visit).At);
+                _visit ??= war.Mine.Cities.FirstOrDefault()?.Id;
+                rig.Home = _visit == null ? Atlas.Middle(world, _land) : _land.Place(world.Place(_visit).At);
             }
             _land.Build(transform, art.Ground, art.Water);
             rig.Ground = _land;
@@ -106,7 +106,7 @@ namespace Sam11.View
 
             WorldFaction mine = world.Factions.First(f => f.Id == war.PlayerId);
             Hud = new Hud(document, practice != null ? "연습: " + practice.Name : data != null ? data.Scenario.Name : mine.Name + "군", amount => rig.Zoom(amount), () => Atlas.Toggle(), _brush = new Brushwork(_camera)) { Lasting = practice == null };
-            Atlas = new Atlas(world, ways.Result, domain.Result, _land, new Realm(world, domain.Result, _land), Hud, rig, art, transform, castle, gate, place, id => practice == null && war.FrontAt(id) != null, c => war.Mine.City(c.Id)?.Land);
+            Atlas = new Atlas(world, ways.Result, domain.Result, _land, new Realm(world, domain.Result, _land), Hud, rig, art, transform, castle, gate, place, id => practice == null && war.FrontAt(id) != null, id => war.Wars.Any(w => w.Place.Id == id), c => war.Mine.City(c.Id)?.Land);
             if (battle != null)
             {
                 string player = practice == null ? war.PlayerId : Battles.Player;
@@ -115,6 +115,7 @@ namespace Sam11.View
                 Director = new Director(data.Scenario, view, _ground, new TrailPaths(_ground, data.Scenario.Map, transform), art, Hud, rig, _camera, Density);
                 Desk = new CommandDesk(battle, data.Scenario, player, Hud, _paint, rig, Director, StartCoroutine, practice == null ? war : null, front, Open, Leave);
             }
+            Atlas.Face = faction => Art.Portrait(war.LordOf(faction.Id)?.PortraitKey);
             Atlas.Begin = (site, side) =>
             {
                 Battles.Choose(site, side);
@@ -132,6 +133,7 @@ namespace Sam11.View
                 rig.Look(rig.Home, -14, 122, true);
                 Desk.Begin();
             }
+            else if (_visit == null) rig.Look(rig.Whole, 0, CameraRig.Farthest, true);
             else if (war.Mine.City(_visit) != null) Cities.GoTo(_visit, true);
             else
             {
@@ -221,6 +223,9 @@ namespace Sam11.View
             };
             Cities.Muster = city => Muster.Begin(city);
             Cities.Follow = army => Armies.Pick(army);
+            Cities.Spot = army => Armies.Spot(army);
+            Armies.CanReinforce = place => Muster.Nearest(place.Id) != null;
+            Armies.Reinforce = place => Muster.Begin(Muster.Nearest(place.Id), place.Id);
             Cities.Passed = () =>
             {
                 Muster.Close();
@@ -235,6 +240,8 @@ namespace Sam11.View
             Atlas.Offer = (card, place) =>
             {
                 string guard = Words.Guard(war.HoldAt(place.Id));
+                if (war.Wars.FirstOrDefault(w => w.Place == place) is var (_, attacker) && attacker != null)
+                    card.Lines.Add($"{NameOf(war, attacker)}군이 치고 있습니다. 싸움이 끝날 때까지는 부대를 보내도 끼어들지 못하고 돌아옵니다.");
                 if (place.FactionId == war.PlayerId)
                 {
                     if (place is WorldPost) card.Lines.Add(guard);
@@ -249,7 +256,7 @@ namespace Sam11.View
                 else card.Lines.Add(guard + ". 우리 도시에서 갈 길이 없습니다.");
             };
             Cities.ToField = Armies.Visit = Visit;
-            Cities.Went = news => ShowNews(war, null, news);
+            Cities.Went = news => ShowNews(war, front, null, news);
             Armies.Refresh();
             if (practice || Desk == null) return;
             Tidings latest = null;
@@ -257,12 +264,12 @@ namespace Sam11.View
             Desk.Passed = () => (latest = Cities.Pass()).Field;
             Desk.Turned = () =>
             {
-                ShowNews(war, null, latest);
+                ShowNews(war, front, null, latest);
                 latest = null;
             };
             Desk.Ended = end =>
             {
-                ShowNews(war, end, latest);
+                ShowNews(war, front, end, latest);
                 latest = null;
             };
         }
@@ -279,19 +286,32 @@ namespace Sam11.View
             Open();
         }
 
-        /// <summary>끝난 싸움과 새로 벌어진 싸움을 창 하나에 모아 알린다 (규칙서 RL-440, RL-441, RL-449).</summary>
-        /// <param name="watched">보고 있던 싸움이 끝났으면 그 결과, 아니면 null</param>
+        private static string NameOf(Campaign war, string factionId) => war.Map.Factions.First(f => f.Id == factionId).Name;
+
+        /// <summary>끝난 싸움과 새로 벌어진 싸움을 창 하나에 모아 알린다 (규칙서 RL-440, RL-441, RL-449, RL-456, RL-459).</summary>
+        /// <param name="watched">전장을 펼친 싸움. 없으면 null</param>
+        /// <param name="over">보고 있던 싸움이 내 차례나 상대의 차례에 끝났으면 그 결과, 아니면 null</param>
         /// <param name="news">열흘 사이에 일어난 일. 열흘이 가기 전에 끝났으면 null</param>
-        private void ShowNews(Campaign war, Aftermath watched, Tidings news)
+        private void ShowNews(Campaign war, Front watched, Aftermath over, Tidings news)
         {
-            List<Aftermath> ends = (news?.Ended ?? new List<Aftermath>()).Where(e => e != watched).ToList();
-            if (watched != null) ends.Insert(0, watched);
+            List<Aftermath> ends = (news?.Ended ?? new List<Aftermath>()).Where(e => e != over).ToList();
+            if (over != null) ends.Insert(0, over);
             List<Front> opened = news?.Opened ?? new List<Front>();
             if (ends.Count + opened.Count == 0) return;
             var lines = new List<string>();
             foreach (Aftermath end in ends) lines.AddRange(Outcome(war, end));
-            foreach (Front front in opened)
-                lines.Add($"우리 부대가 {front.Place.Name}에 닿아 싸움이 벌어졌습니다. " + (front.Battle.ViewFor(war.PlayerId).Units.Any(u => u.Own == null) ? "적이 성 밖으로 나와 맞섭니다." : "적은 성벽 안에서 지킵니다."));
+            foreach (Front front in opened) lines.Add(Opening(war, front));
+            if (war.Ending != Ending.None)
+            {
+                bool fallen = war.Ending == Ending.Fallen;
+                lines.Add(fallen ? "도시를 모두 잃었습니다. 장수들은 뿔뿔이 흩어졌습니다." : $"{war.Turn}턴 만에 천하의 도시를 모두 차지했습니다!");
+                Hud.ShowEnd(fallen ? "멸망" : "천하 통일", string.Join("\n", lines), new Choice { Text = "처음부터 다시", Strong = true, Do = Again }, new Choice { Text = "천하 둘러보기", Do = () =>
+                {
+                    (_watch, _visit) = (null, null);
+                    Open();
+                } });
+                return;
+            }
             Aftermath taken = ends.FirstOrDefault(e => e.Taken && e.WinnerId == war.PlayerId);
             var choices = opened.Select(f => new Choice { Text = f.Place.Name + " 전장으로", Strong = true, Do = () => Visit(f) }).ToList();
             if (taken != null)
@@ -300,31 +320,47 @@ namespace Sam11.View
                     (_watch, _visit) = (null, taken.PlaceId);
                     Open();
                 } });
-            // 보던 싸움이 끝났거나 땅의 주인이 바뀌었으면 장면을 다시 세워야 한다.
-            if (watched != null) choices.Add(new Choice { Text = "나라로 돌아가기", Strong = choices.Count == 0, Do = () =>
+            // 보던 싸움이 끝났거나 내 땅이 드나들었으면 장면을 다시 세워야 한다.
+            if (watched != null && !war.Fronts.Contains(watched)) choices.Add(new Choice { Text = "나라로 돌아가기", Strong = choices.Count == 0, Do = () =>
             {
                 (_watch, _visit) = (null, null);
                 Open();
             } });
-            else choices.Add(new Choice { Text = opened.Count > 0 ? "나중에" : "계속하기", Strong = choices.Count == 0, Do = taken != null ? Open : () => { } });
-            string title = ends.Count + opened.Count > 1 ? "싸움터 소식" : opened.Count > 0 ? $"{opened[0].Place.Name} 싸움" : taken != null ? $"{taken.Place.Name} 점령" : ends[0].WinnerId == war.PlayerId ? "승리" : "패배";
-            Hud.ShowEnd(title, string.Join("\n", lines), choices.ToArray());
+            else choices.Add(new Choice { Text = opened.Count > 0 ? "나중에" : "계속하기", Strong = choices.Count == 0, Do = ends.Any(e => e.Taken) ? Open : () => { } });
+            Hud.ShowEnd(ends.Count + opened.Count > 1 ? "싸움터 소식" : opened.Count > 0 ? $"{opened[0].Place.Name} 싸움" : Title(war, ends[0]), string.Join("\n", lines), choices.ToArray());
+        }
+
+        private static string Title(Campaign war, Aftermath end) =>
+            end.WinnerId == war.PlayerId ? end.Taken ? $"{end.Place.Name} 점령" : "승리" : end.Taken ? $"{end.Place.Name} 함락" : "패배";
+
+        /// <summary>새로 벌어진 싸움을 알리는 말</summary>
+        private static string Opening(Campaign war, Front front)
+        {
+            List<KnownUnit> units = front.Battle.ViewFor(war.PlayerId).Units.ToList();
+            string place = front.Place.Name;
+            if (front.AttackerId == war.PlayerId)
+                return $"우리 부대가 {place}에 닿아 싸움이 벌어졌습니다. " + (units.Any(u => u.Own == null) ? "적이 성 밖으로 나와 맞섭니다." : "적은 성벽 안에서 지킵니다.");
+            KnownUnit foe = units.First(u => u.Own == null);
+            List<string> mine = units.Where(u => u.Own != null).Select(u => u.Commander.Name).ToList();
+            string text = $"{NameOf(war, front.AttackerId)}군 {foe.Commander.Name} 부대 {foe.Troops:N0}명이 {place}에 쳐들어왔습니다! ";
+            return text + (mine.Count > 0 ? $"{Korean.Subject(string.Join(", ", mine))} 성 밖으로 나가 맞섭니다." : "내보낼 부대가 없어 성벽과 수비병으로 지킵니다.");
         }
 
         private IEnumerable<string> Outcome(Campaign war, Aftermath end)
         {
             string name = end.Place.Name;
             bool won = end.WinnerId == war.PlayerId;
-            Hud.Log(won ? end.Taken ? $"{Korean.Object(name)} 차지했습니다!" : $"{Korean.Object(name)} 지켰습니다." : $"{name} 싸움에서 졌습니다.", won ? Hud.Gold : Hud.Red);
-            if (!won) yield return $"{Korean.Object(name)} 빼앗지 못했습니다. 장수들은 가까운 우리 도시로 돌아갑니다.";
-            else if (!end.Taken) yield return $"{Korean.Object(name)} 지켜 냈습니다.";
+            Hud.Log(won ? end.Taken ? $"{Korean.Object(name)} 차지했습니다!" : $"{Korean.Object(name)} 지켰습니다." : end.Taken ? $"{Korean.Object(name)} 잃었습니다." : $"{name} 싸움에서 졌습니다.", won ? Hud.Gold : Hud.Red);
+            if (!won && end.Taken) yield return $"{NameOf(war, end.WinnerId)}군에게 {Korean.Object(name)} 빼앗겼습니다." + (war.Ending == Ending.Fallen ? "" : end.Place is WorldCity ? " 그곳에 있던 장수들은 가까운 우리 도시로 물러납니다." : " 머물던 부대는 가까운 우리 도시로 물러납니다.");
+            else if (!won) yield return $"{Korean.Object(name)} 빼앗지 못했습니다." + (war.Ending == Ending.Fallen ? "" : " 장수들은 가까운 우리 도시로 돌아갑니다.");
+            else if (!end.Taken) yield return $"쳐들어온 {NameOf(war, end.AttackerId)}군을 물리치고 {Korean.Object(name)} 지켜 냈습니다." + (end.Entered == 0 ? "" : end.Place is WorldCity ? " 나가 싸우던 부대는 성으로 돌아왔습니다." : " 부대는 그곳에 머뭅니다.");
             else if (end.City != null)
             {
                 yield return $"{Korean.Object(name)} 빼앗아 시설 {end.City.Sites.Count(s => s.Facility != null)}곳과 금 {end.City.Gold:N0}, 병량 {end.City.Food:N0}을 이어받았습니다.";
                 yield return $"이제 성에는 병사 {end.City.Troops:N0}명이 있습니다. 싸움에 시달려 치안은 {end.City.Order}입니다.";
             }
             else yield return $"{Korean.Object(name)} 빼앗아 이제 우리 부대가 지나다닙니다. 부대는 그곳에 머물며 다음 명령을 기다립니다.";
-            if (end.FallenId != null) yield return $"도시를 모두 잃은 {Korean.Subject(war.Map.Factions.First(f => f.Id == end.FallenId).Name + "군")} 흩어졌습니다!";
+            if (end.FallenId != null && end.FallenId != war.PlayerId) yield return $"도시를 모두 잃은 {Korean.Subject(NameOf(war, end.FallenId) + "군")} 흩어졌습니다!";
         }
 
         /// <summary>연습을 그만두고 하던 판으로 돌아간다.</summary>

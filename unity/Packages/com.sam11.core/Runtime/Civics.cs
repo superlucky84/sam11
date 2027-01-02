@@ -86,7 +86,7 @@ namespace Sam11.Core
         public bool Single;
     }
 
-    /// <summary>부대를 내보내고 거점을 빼앗는 수치 (규칙서 RL-430~443). 이름은 civics.json의 war와 같다.</summary>
+    /// <summary>부대를 내보내고 거점을 빼앗는 수치 (규칙서 RL-430~459). 이름은 civics.json의 war와 같다.</summary>
     public sealed class WarRules
     {
         /// <summary>부대 하나의 병사: 가장 적은 수, 누구나 이끄는 수, 통솔 1마다 더 이끄는 수</summary>
@@ -105,6 +105,10 @@ namespace Sam11.Core
         public double ConquestOrder, Surrender;
         /// <summary>관문과 항구의 온전한 수비병과 성벽, 열흘마다 차는 수비병의 몫 (규칙서 RL-446)</summary>
         public double PassTroops, PassWall, PortTroops, PortWall, GarrisonFill;
+        /// <summary>남의 부대가 보이는 거리 (m, 규칙서 RL-455)</summary>
+        public double Sight;
+        /// <summary>시작하고 다른 나라가 새로 쳐들어가지 않는 턴 (규칙서 RL-454)</summary>
+        public double Calm;
     }
 
     /// <summary>내정의 수치 (규칙서 5장)</summary>

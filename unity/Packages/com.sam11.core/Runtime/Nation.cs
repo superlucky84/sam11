@@ -186,15 +186,19 @@ namespace Sam11.Core
         public IReadOnlyList<NationCity> Cities => _cities;
         public IReadOnlyList<Steward> Stewards => _stewards;
         public IReadOnlyList<Undertaking> Tasks => _tasks;
+        /// <summary>먼저 노리는 나라 (규칙서 RL-454)</summary>
+        internal HashSet<string> Aims { get; }
 
         /// <param name="readFile">파일 이름을 받아 내용을 돌려준다.</param>
         /// <param name="officers">장수 전체</param>
-        public Nation(Func<string, string> readFile, WorldMap map, IReadOnlyList<Officer> officers, uint seed, string factionId = "wei", string file = "nation-196.json")
+        /// <param name="rules">내정의 수치. 도시가 주인을 바꿔도 시설이 통하도록 여러 나라가 하나를 함께 쓴다. null이면 새로 읽는다.</param>
+        public Nation(Func<string, string> readFile, WorldMap map, IReadOnlyList<Officer> officers, uint seed, string factionId = "wei", string file = "nation-196.json", Civics rules = null)
         {
             JsonValue json = JsonValue.Parse(readFile(file)), mine = json["nations"].Items.First(n => n["factionId"].AsString == factionId);
-            Rules = Civics.Read(JsonValue.Parse(readFile("civics.json")));
+            Rules = rules ?? Civics.Read(JsonValue.Parse(readFile("civics.json")));
             _rng = Rng.FromSeed(seed);
             FactionId = factionId;
+            Aims = new HashSet<string>(mine["aims"].Items.Select(a => a.AsString));
             Date = new GameDate(json["year"].AsInt, json["month"].AsInt, json["decade"].AsInt);
             foreach (JsonValue c in mine["cities"].Items)
             {
