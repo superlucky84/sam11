@@ -31,7 +31,9 @@ internal static class Watch
             Console.WriteLine((row % 2 == 1 ? " " : "") + string.Join("", Enumerable.Range(0, map.Width).Select(col =>
             {
                 KnownUnit unit = view.UnitOn(Hex.FromOffset(col, row));
-                return unit == null ? Letters[(int)map[Hex.FromOffset(col, row)]] + " " : unit.Id.Substring(0, 1).ToUpper() + unit.Id.Split('-')[1];
+                KnownWork work = view.WorkOn(Hex.FromOffset(col, row));
+                return unit == null && work != null ? (work.Kind == WorkKind.Tower ? "T" : "X") + (work.Done ? " " : "'")
+                    : unit == null ? Letters[(int)map[Hex.FromOffset(col, row)]] + " " : unit.Id.Substring(0, 1).ToUpper() + unit.Id.Split('-')[1];
             })));
         Console.WriteLine(string.Join("  ", view.Castles.Select(c => $"{c.Title()} 수비병 {c.Troops} 성벽 {c.Defense}")));
         Console.WriteLine(string.Join("  ", view.Units.Select(u => $"{u.Id} {u.Commander.Name} {u.Troops}")));

@@ -28,22 +28,27 @@ namespace Sam11.Core
         public bool Peaceful => Kind == OrderKind.Enter || Kind == OrderKind.March;
     }
 
-    public enum ActionKind { Wait, Attack, Siege, Confuse, Enter }
+    public enum ActionKind { Wait, Attack, Siege, Confuse, Enter, Build, Raze }
 
     /// <summary>부대의 행동 한 번 (규칙서 RL-103)</summary>
     public readonly struct UnitAction
     {
         public readonly ActionKind Kind;
-        /// <summary>상대 부대나 거점. 대기는 null</summary>
+        /// <summary>상대 부대, 거점, 시설. 대기와 짓기는 null</summary>
         public readonly string TargetId;
         /// <summary>공격에 쓰는 전법. 일반 공격이면 null</summary>
         public readonly string TacticId;
+        /// <summary>지을 시설과 자리 (규칙서 RL-416). 쇠사슬이면 물목의 아무 칸이다.</summary>
+        public readonly WorkKind Work;
+        public readonly HexCoord At;
 
-        private UnitAction(ActionKind kind, string targetId, string tacticId = null)
+        private UnitAction(ActionKind kind, string targetId, string tacticId = null, WorkKind work = default, HexCoord at = default)
         {
             Kind = kind;
             TargetId = targetId;
             TacticId = tacticId;
+            Work = work;
+            At = at;
         }
 
         public static readonly UnitAction Wait = new UnitAction(ActionKind.Wait, null);
@@ -51,5 +56,7 @@ namespace Sam11.Core
         public static UnitAction Siege(string castleId) => new UnitAction(ActionKind.Siege, castleId);
         public static UnitAction Confuse(string unitId) => new UnitAction(ActionKind.Confuse, unitId);
         public static UnitAction Enter(string castleId) => new UnitAction(ActionKind.Enter, castleId);
+        public static UnitAction Build(WorkKind work, HexCoord at) => new UnitAction(ActionKind.Build, null, null, work, at);
+        public static UnitAction Raze(string workId) => new UnitAction(ActionKind.Raze, workId);
     }
 }

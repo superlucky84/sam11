@@ -21,22 +21,22 @@ namespace Sam11.Core
         bool Opened { get; }
     }
 
-    public interface ICastle
+    public interface ICastle : IShooter
     {
-        string Id { get; }
         string Name { get; }
         /// <summary>관문이나 항구면 참. 주인의 부대가 지나갈 수 있다 (규칙서 RL-407, RL-415).</summary>
         bool IsPost { get; }
         /// <summary>강둑에 붙어 배를 타고 내리는 항구면 참</summary>
         bool IsPort { get; }
-        string FactionId { get; }
         HexCoord Coord { get; }
-        IReadOnlyList<HexCoord> Cells { get; }
         int Troops { get; }
         int Defense { get; }
         int MaxDefense { get; }
         /// <summary>성벽이 두꺼워 맨손으로는 잘 허물지 못하는지 (규칙서 RL-409)</summary>
         bool Thick { get; }
+        /// <summary>남은 재료로 지을 수 있는 화살탑과 쇠사슬의 수 (규칙서 RL-416)</summary>
+        int Towers { get; }
+        int Chains { get; }
     }
 
     /// <summary>
@@ -49,6 +49,8 @@ namespace Sam11.Core
         HexMap Map { get; }
         IReadOnlyList<ICombatant> Units { get; }
         IReadOnlyList<ICastle> Castles { get; }
+        IReadOnlyList<IWork> Works { get; }
+        IReadOnlyList<Narrow> Narrows { get; }
     }
 
     /// <summary>주장과 부장을 합친 부대의 능력 (규칙서 RL-201)</summary>
@@ -88,10 +90,15 @@ namespace Sam11.Core
 
     public static class Battlefields
     {
-        public static int Distance(HexCoord from, ICastle castle) => castle.Cells.Min(c => Hex.Distance(from, c));
+        public static int Distance(HexCoord from, IShooter place) => place.Cells.Min(c => Hex.Distance(from, c));
+
+        /// <summary>차례 끝에 쏘는 것들. 이 순서대로 쏜다.</summary>
+        public static IEnumerable<IShooter> Shooters(this IBattlefield field) => field.Castles.Concat<IShooter>(field.Works);
 
         /// <summary>"복양성", "호로관", "연진 항구"처럼 부르는 이름</summary>
         public static string Title(this ICastle castle) => castle.IsPort ? castle.Name + " 항구" : castle.IsPost ? castle.Name : castle.Name + "성";
+
+        public static string Title(this IShooter place) => place is ICastle castle ? castle.Title() : Works.Name(((IWork)place).Kind);
 
         /// <summary>그 칸에 서면 배를 탄 것인지 (규칙서 RL-411)</summary>
         public static bool Afloat(this IBattlefield field, HexCoord coord) => field.Map.TryGet(coord, out Terrain terrain) && terrain == Terrain.River;
@@ -110,7 +117,7 @@ namespace Sam11.Core
         public static bool IsFree(this IBattlefield field, HexCoord coord, ICombatant mover) =>
             field.Map.TryGet(coord, out Terrain terrain)
             && Movement.TerrainCost(terrain, mover.Profile.Move) != Movement.Impassable && field.Afloat(coord) == field.Afloat(mover.Coord)
-            && field.CastleAt(coord) == null && field.UnitAt(coord) == null;
+            && field.CastleAt(coord) == null && field.WorkAt(coord) == null && field.UnitAt(coord) == null;
 
         public static MoveQuery Query(this IBattlefield field, ICombatant mover) => new MoveQuery
         {
@@ -121,11 +128,14 @@ namespace Sam11.Core
             Profile = mover.Profile.Move,
             IgnoreZoc = mover.Profile.IgnoreZoc,
             BlockedCities = new HashSet<HexCoord>(field.Castles
-                .Where(c => !c.IsPost || c.FactionId != mover.FactionId).SelectMany(c => c.Cells)),
+                .Where(c => !c.IsPost || c.FactionId != mover.FactionId).SelectMany(c => c.Cells)
+                .Concat(field.Works.Where(w => w.Kind == WorkKind.Tower || w.FactionId != mover.FactionId).SelectMany(w => w.Cells))),
             OpenGates = new HashSet<HexCoord>(field.Castles
-                .Where(c => c.IsPost && c.FactionId == mover.FactionId).SelectMany(c => c.Cells)),
+                .Where(c => c.IsPost && c.FactionId == mover.FactionId).SelectMany(c => c.Cells)
+                .Concat(field.Works.Where(w => w.Kind == WorkKind.Chain && w.FactionId == mover.FactionId).SelectMany(w => w.Cells))),
             HostileCities = new HashSet<HexCoord>(field.Castles
-                .Where(c => c.FactionId != mover.FactionId && c.Troops > 0).SelectMany(c => c.Cells)),
+                .Where(c => c.FactionId != mover.FactionId && c.Troops > 0).SelectMany(c => c.Cells)
+                .Concat(field.Works.Where(w => w.Kind == WorkKind.Tower && w.FactionId != mover.FactionId).SelectMany(w => w.Cells))),
         };
     }
 }

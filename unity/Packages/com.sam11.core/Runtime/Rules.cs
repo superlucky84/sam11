@@ -76,6 +76,22 @@ namespace Sam11.Core
         public double WallPower;
     }
 
+    /// <summary>방어 시설 (규칙서 RL-416~419)</summary>
+    public sealed class WorkRules
+    {
+        /// <summary>거점에서 이만큼 떨어진 칸까지 짓는다.</summary>
+        public double Reach;
+        public double TowerDefense, ChainDefense;
+        /// <summary>짓는 동안의 내구 비율</summary>
+        public double Unfinished;
+        /// <summary>화살탑에서 쏘는 병사의 수와 배를 쏠 때의 배율</summary>
+        public double TowerTroops, TowerBoat;
+        /// <summary>노병이 쇠사슬을 끊는 힘의 비율</summary>
+        public double ChainBow;
+        /// <summary>맡긴 부대와 AI가 시설을 부수는 한 턴을 이동 몇 턴으로 보는지. 여럿이 함께 치므로 1보다 작다.</summary>
+        public double AutoDelay;
+    }
+
     public sealed class ConfuseRules
     {
         public double MoraleCost, MinMoraleCost, Range, Base, PerIntel, Min, Max;
@@ -115,6 +131,7 @@ namespace Sam11.Core
         public TacticRules Tactic { get; private set; }
         public RestRules Rest { get; private set; }
         public SiegeRules Siege { get; private set; }
+        public WorkRules Works { get; private set; }
         public ConfuseRules Confuse { get; private set; }
         public TurnRules Turn { get; private set; }
         public JudgeRules Judge { get; private set; }
@@ -133,6 +150,7 @@ namespace Sam11.Core
             Tactic = Numbers<TacticRules>(json["tactic"]),
             Rest = Numbers<RestRules>(json["rest"]),
             Siege = Numbers<SiegeRules>(json["siege"]),
+            Works = Numbers<WorkRules>(json["works"]),
             Confuse = Numbers<ConfuseRules>(json["confuse"]),
             Turn = Numbers<TurnRules>(json["turn"]),
             Judge = Numbers<JudgeRules>(json["judge"]),

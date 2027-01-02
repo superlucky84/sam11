@@ -15,9 +15,11 @@ namespace Sam11.Core.Tests
 
         /// <param name="units">"부대 주장 병과 병력 열,행"</param>
         /// <param name="player">공격받으면 대응을 물어볼 세력</param>
+        /// <param name="narrow">쇠사슬을 칠 수 있는 물목의 칸들</param>
         /// <param name="gate">적으면 성 대신 그 칸의 관문이나 항구를 여포군이 지킨다.</param>
         public static Battle Start(uint seed, string[] units, int garrison = 5000, int defense = 2000, int lastTurn = 15,
-            string[] rows = null, int food = 5000, string player = null, (int Col, int Row)? gate = null, bool thick = false)
+            string[] rows = null, int food = 5000, string player = null, (int Col, int Row)? gate = null, bool thick = false,
+            int towers = 0, int chains = 0, (int Col, int Row)[] narrow = null)
         {
             string Quote(string text) => $"\"{text}\"";
             string Coord(int col, int row)
@@ -38,13 +40,14 @@ namespace Sam11.Core.Tests
                     + $"\"troops\":{s[3]},\"morale\":80,\"food\":{food},\"coord\":{Coord(at[0], at[1])},\"facing\":0}}";
             }
 
-            string strong = $"\"factionId\":\"lu\",\"troops\":{garrison},\"defense\":{defense},\"maxDefense\":{defense},\"thick\":{(thick ? "true" : "false")}";
+            string strong = $"\"factionId\":\"lu\",\"troops\":{garrison},\"defense\":{defense},\"maxDefense\":{defense},\"thick\":{(thick ? "true" : "false")},\"towers\":{towers},\"chains\":{chains}";
+            string narrows = narrow == null ? "" : $"{{\"name\":\"물목\",\"cells\":[{string.Join(",", narrow.Select(c => Coord(c.Col, c.Row)))}]}}";
             string gates = gate == null ? "" : $"{{\"id\":\"castle\",\"name\":\"호로관\",\"hanja\":\"虎牢關\",\"coord\":{Coord(gate.Value.Col, gate.Value.Row)},{strong}}}";
             string cities = gate != null ? "" : $"{{\"id\":\"castle\",\"name\":\"복양\",\"hanja\":\"濮陽\",\"coord\":{Coord(2, 3)},\"gold\":0,\"food\":0,"
                 + $"\"morale\":80,\"order\":80,{strong},\"weapons\":{{\"spear\":0,\"halberd\":0,\"bow\":0,\"cavalry\":0}},\"plotCoords\":[]}}";
             string scenario = "{\"id\":\"t\",\"name\":\"t\",\"year\":196,\"month\":1,\"decade\":1,\"description\":\"\","
                 + $"\"objective\":{{\"attackerId\":\"wei\",\"castleId\":\"castle\",\"lastTurn\":{lastTurn}}},"
-                + $"\"mapWidth\":16,\"mapHeight\":10,\"rows\":[{string.Join(",", (rows ?? Rows).Select(Quote))}],\"gates\":[{gates}],"
+                + $"\"mapWidth\":16,\"mapHeight\":10,\"rows\":[{string.Join(",", (rows ?? Rows).Select(Quote))}],\"gates\":[{gates}],\"narrows\":[{narrows}],"
                 + $"\"factions\":[{FactionJson("wei", "조조군")},{FactionJson("lu", "여포군")}],"
                 + $"\"cities\":[{cities}],"
                 + $"\"officerIds\":[{string.Join(",", specs.Select(s => Quote(s[1])))}],\"units\":[{string.Join(",", specs.Select(UnitJson))}]}}";

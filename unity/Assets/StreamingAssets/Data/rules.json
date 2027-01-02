@@ -33,6 +33,10 @@
     "shotRange": 2, "shotScale": 4.0, "minShot": 60,
     "shelter": 0.5, "thickWall": 0.5, "wallReach": 1, "wallPower": 1.5
   },
+  "works": {
+    "reach": 4, "towerDefense": 1200, "chainDefense": 2200, "unfinished": 0.5,
+    "towerTroops": 2500, "towerBoat": 1.5, "chainBow": 0.5, "autoDelay": 0.5
+  },
   "confuse": {
     "moraleCost": 15, "minMoraleCost": 5, "range": 2, "base": 0.52, "perIntel": 0.008,
     "min": 0.1, "max": 0.95, "autoMin": 0.6

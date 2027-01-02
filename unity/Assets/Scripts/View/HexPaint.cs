@@ -44,6 +44,14 @@ namespace Sam11.View
             _dirty = true;
         }
 
+        /// <summary>한 가지 표시만 지운다.</summary>
+        public void Clear(Mark mark)
+        {
+            for (int i = 0; i < _pixels.Length; i++)
+                if (_pixels[i].r == (byte)mark) _pixels[i].r = 0;
+            _dirty = true;
+        }
+
         public void Set(HexCoord c, Mark mark)
         {
             (int col, int row) = Hex.ToOffset(c);
@@ -52,7 +60,7 @@ namespace Sam11.View
             _dirty = true;
         }
 
-        /// <summary>적 성의 화살이 닿는 칸. 다른 표시와 겹쳐 보인다 (규칙서 RL-403).</summary>
+        /// <summary>적 성이나 탑의 화살이 닿는 칸. 다른 표시와 겹쳐 보인다 (규칙서 RL-403, RL-417).</summary>
         public void Warn(HexCoord c)
         {
             (int col, int row) = Hex.ToOffset(c);

@@ -124,6 +124,8 @@ namespace Sam11.Core
         public int MaxDefense;
         /// <summary>성벽이 두꺼운지 (규칙서 RL-409)</summary>
         public bool Thick;
+        /// <summary>쌓아 둔 재료로 지을 수 있는 화살탑과 쇠사슬의 수 (규칙서 RL-416)</summary>
+        public int Towers, Chains;
         /// <summary>차지한 칸 (규칙서 RL-406, RL-407). 가운데 칸이 맨 앞이다.</summary>
         public IReadOnlyList<HexCoord> Footprint;
     }
@@ -183,6 +185,8 @@ namespace Sam11.Core
         public IReadOnlyList<Gate> Gates;
         public IReadOnlyList<Officer> Officers;
         public IReadOnlyList<UnitSetup> Units;
+        /// <summary>쇠사슬을 칠 수 있는 물목 (규칙서 RL-418)</summary>
+        public IReadOnlyList<Narrow> Narrows;
         /// <summary>정해진 목표가 없는 시나리오는 null</summary>
         public Objective Objective;
         /// <summary>처음에 화면 가운데에 둘 칸</summary>
@@ -408,6 +412,8 @@ namespace Sam11.Core
                     Defense = c["defense"].AsInt,
                     MaxDefense = c["maxDefense"].AsInt,
                     Thick = c.Find("thick")?.AsBool ?? false,
+                    Towers = c.Find("towers")?.AsInt ?? 0,
+                    Chains = c.Find("chains")?.AsInt ?? 0,
                     // 검은 무기가 따로 필요 없어 적지 않는다.
                     Weapons = new[] { Branch.Spear, Branch.Halberd, Branch.Bow, Branch.Cavalry }
                         .ToDictionary(b => b, b => c["weapons"][b.ToString().ToLowerInvariant()].AsInt),
@@ -424,7 +430,14 @@ namespace Sam11.Core
                     Defense = g["defense"].AsInt,
                     MaxDefense = g["maxDefense"].AsInt,
                     Thick = g.Find("thick")?.AsBool ?? false,
+                    Towers = g.Find("towers")?.AsInt ?? 0,
+                    Chains = g.Find("chains")?.AsInt ?? 0,
                 }).ToList(),
+                Narrows = json.Find("narrows")?.Items.Select(n => new Narrow
+                {
+                    Name = n["name"].AsString,
+                    Cells = n["cells"].Items.Select(ReadCoord).ToList(),
+                }).ToList() ?? new List<Narrow>(),
                 Focus = json.Find("focus") is JsonValue focus ? ReadCoord(focus) : Hex.FromOffset(map.Width / 2, map.Height / 2),
             };
 
@@ -451,6 +464,13 @@ namespace Sam11.Core
                 CheckTile(gate.Id, gate.Coord, gate.IsPort ? Terrain.Port : Terrain.Gate);
                 gate.Footprint = tileOwners.Where(t => t.Value == gate.Id).Select(t => t.Key)
                     .OrderBy(c => Hex.Distance(c, gate.Coord)).ThenBy(c => c.R).ThenBy(c => c.Q).ToList();
+            }
+
+            foreach (Narrow narrow in scenario.Narrows)
+            {
+                if (narrow.Cells.Any(c => !map.TryGet(c, out Terrain terrain) || terrain != Terrain.River)) errors.Add($"물목 {narrow.Name}: 강이 아닌 칸이 있다");
+                for (int i = 1; i < narrow.Cells.Count; i++)
+                    if (Hex.Distance(narrow.Cells[i - 1], narrow.Cells[i]) != 1) errors.Add($"물목 {narrow.Name}: {i + 1}번째 칸이 앞 칸과 이어지지 않는다");
             }
 
             List<JsonValue> setups = json.Find("units")?.Items.ToList() ?? new List<JsonValue>();

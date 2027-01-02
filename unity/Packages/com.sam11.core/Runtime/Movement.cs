@@ -32,11 +32,11 @@ namespace Sam11.Core
         public string UnitId;
         public MoveProfile Profile;
         public bool IgnoreZoc;
-        /// <summary>들어갈 수 없는 거점</summary>
+        /// <summary>들어갈 수 없는 거점과 시설</summary>
         public ISet<HexCoord> BlockedCities;
-        /// <summary>지나갈 수는 있으나 멈출 수 없는 아군 관문과 항구</summary>
+        /// <summary>지나갈 수는 있으나 멈출 수 없는 아군 관문, 항구, 쇠사슬</summary>
         public ISet<HexCoord> OpenGates;
-        /// <summary>둘레에 지배 영역을 가진 적 거점</summary>
+        /// <summary>둘레에 지배 영역을 가진 적 거점과 화살탑</summary>
         public ISet<HexCoord> HostileCities;
     }
 
@@ -289,8 +289,10 @@ namespace Sam11.Core
             TravelCostField(map, new[] { goal }, profile, blocked, outward);
 
         /// <summary>여러 칸을 차지한 성처럼 어느 한 칸에만 닿으면 되는 목표</summary>
+        /// <param name="tolls">지나려면 먼저 부숴야 해서 더 드는 비용</param>
         public static Dictionary<HexCoord, int> TravelCostField(
-            HexMap map, IReadOnlyCollection<HexCoord> goals, MoveProfile profile, ISet<HexCoord> blocked = null, bool outward = false)
+            HexMap map, IReadOnlyCollection<HexCoord> goals, MoveProfile profile, ISet<HexCoord> blocked = null, bool outward = false,
+            IReadOnlyDictionary<HexCoord, int> tolls = null)
         {
             var field = new Dictionary<HexCoord, int>();
 
@@ -311,6 +313,7 @@ namespace Sam11.Core
                     // 이 병과가 설 수 없는 칸이 목표면 옆 칸까지만 계산한다.
                     int terrainCost = TerrainCost(map[coord], profile);
                     int total = cost + (terrainCost == Impassable ? 0 : terrainCost);
+                    if (tolls != null && tolls.TryGetValue(coord, out int toll)) total += toll;
                     foreach (HexCoord d in Hex.Directions)
                     {
                         HexCoord next = coord + d;

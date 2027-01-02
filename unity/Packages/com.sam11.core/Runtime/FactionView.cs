@@ -106,13 +106,13 @@ namespace Sam11.Core
             Own = own ? new OwnUnit(unit) : null;
         }
 
-        private KnownUnit(KnownUnit unit, HexCoord coord)
+        private KnownUnit(KnownUnit unit, HexCoord coord, int troops)
         {
             Id = unit.Id;
             FactionId = unit.FactionId;
             Officers = unit.Officers;
             Profile = unit.Profile;
-            Troops = unit.Troops;
+            Troops = troops;
             MaxTroops = unit.MaxTroops;
             Morale = unit.Morale;
             Composure = unit.Composure;
@@ -123,7 +123,8 @@ namespace Sam11.Core
             Coord = coord;
         }
 
-        internal KnownUnit At(HexCoord coord) => new KnownUnit(this, coord);
+        internal KnownUnit At(HexCoord coord) => new KnownUnit(this, coord, Troops);
+        internal KnownUnit After(int loss) => new KnownUnit(this, Coord, Troops - loss);
     }
 
     public sealed class KnownCastle : ICastle
@@ -139,6 +140,8 @@ namespace Sam11.Core
         public int Defense { get; }
         public int MaxDefense { get; }
         public bool Thick { get; }
+        public int Towers { get; }
+        public int Chains { get; }
 
         internal KnownCastle(ICastle castle)
         {
@@ -153,6 +156,8 @@ namespace Sam11.Core
             Defense = castle.Defense;
             MaxDefense = castle.MaxDefense;
             Thick = castle.Thick;
+            Towers = castle.Towers;
+            Chains = castle.Chains;
         }
     }
 
@@ -166,6 +171,8 @@ namespace Sam11.Core
         public HexMap Map { get; }
         public IReadOnlyList<KnownUnit> Units { get; }
         public IReadOnlyList<KnownCastle> Castles { get; }
+        public IReadOnlyList<KnownWork> Works { get; }
+        public IReadOnlyList<Narrow> Narrows { get; }
         public Objective Objective { get; }
         public int Turn { get; }
         public string ActiveFactionId { get; }
@@ -174,6 +181,7 @@ namespace Sam11.Core
 
         IReadOnlyList<ICombatant> IBattlefield.Units => Units;
         IReadOnlyList<ICastle> IBattlefield.Castles => Castles;
+        IReadOnlyList<IWork> IBattlefield.Works => Works;
 
         internal FactionView(BattleState state, string factionId)
         {
@@ -182,6 +190,8 @@ namespace Sam11.Core
             Map = state.Map;
             Units = state.Units.Select(u => new KnownUnit(u, factionId, state.KnownDispositions[factionId])).ToList();
             Castles = state.Castles.Select(c => new KnownCastle(c)).ToList();
+            Works = state.Works.Select(w => new KnownWork(w)).ToList();
+            Narrows = state.Narrows;
             Objective = state.Scenario.Objective;
             Turn = state.Turn;
             ActiveFactionId = state.ActiveFactionId;
@@ -194,6 +204,8 @@ namespace Sam11.Core
             Rules = view.Rules;
             Map = view.Map;
             Castles = view.Castles;
+            Works = view.Works;
+            Narrows = view.Narrows;
             Objective = view.Objective;
             Turn = view.Turn;
             ActiveFactionId = view.ActiveFactionId;
@@ -209,6 +221,8 @@ namespace Sam11.Core
         public KnownUnit UnitOn(HexCoord coord) => Units.FirstOrDefault(u => u.Coord == coord);
         public KnownCastle Castle(string id) => Castles.FirstOrDefault(c => c.Id == id);
         public KnownCastle CastleOn(HexCoord coord) => Castles.FirstOrDefault(c => c.Cells.Contains(coord));
+        public KnownWork Work(string id) => Works.FirstOrDefault(w => w.Id == id);
+        public KnownWork WorkOn(HexCoord coord) => Works.FirstOrDefault(w => w.Cells.Contains(coord));
         public bool IsOwn(KnownUnit unit) => unit.FactionId == FactionId;
 
         /// <summary>이번 턴에 더 갈 수 있는 칸 (제자리는 빼고)</summary>
@@ -236,6 +250,18 @@ namespace Sam11.Core
         /// <summary>이번 턴에 그 거점을 칠 수 있는 자리 (규칙서 RL-115). 배에서는 함락하지 못하므로 내려서 칠 수 있으면 내린다 (RL-414).</summary>
         public HexCoord? SpotAgainst(KnownUnit unit, KnownCastle castle) => Combat.InRange(this, unit, castle) ? unit.Coord
             : Spots(unit, c => Battlefields.Distance(c, castle) <= Combat.Reach(this, unit, c), c => this.Afloat(c) ? 0 : 1);
+
+        /// <summary>이번 턴에 그 시설을 칠 수 있는 자리 (규칙서 RL-419)</summary>
+        public HexCoord? SpotAgainst(KnownUnit unit, KnownWork work) => Core.Works.InReach(this, unit, unit.Coord, work) ? unit.Coord
+            : Spots(unit, c => Core.Works.InReach(this, unit, c, work), c => 0);
+
+        /// <summary>이번 턴에 그곳에 시설을 지을 수 있는 자리. 덜 다치는 땅을 먼저 고른다 (규칙서 RL-416).</summary>
+        public HexCoord? SpotToBuild(KnownUnit unit, WorkKind kind, HexCoord at)
+        {
+            if (Core.Works.SiteError(this, unit, kind, at) != null) return null;
+            return Core.Works.BuildError(this, unit, unit.Coord, kind, at) == null ? unit.Coord
+                : Spots(unit, c => Core.Works.BuildError(this, unit, c, kind, at) == null, c => -Rules.Terrain[Map[c]]);
+        }
 
         private HexCoord? Spots(KnownUnit unit, Func<HexCoord, bool> near, Func<HexCoord, double> gain)
         {
@@ -282,15 +308,44 @@ namespace Sam11.Core
 
         public SiegeForecast PreviewSiege(KnownUnit attacker, KnownCastle castle) => Combat.Siege(this, attacker, castle);
 
-        /// <summary>그 칸에 서면 화살이 닿는 적 거점. 없으면 null (규칙서 RL-403)</summary>
-        public KnownCastle CoveredBy(HexCoord coord) =>
-            Castles.FirstOrDefault(c => c.FactionId != FactionId && Combat.Covers(Rules, c, coord));
+        /// <summary>그 칸에 서면 화살이 닿는 적 거점이나 화살탑. 없으면 null (규칙서 RL-403, RL-417)</summary>
+        public IShooter CoveredBy(HexCoord coord) =>
+            this.Shooters().FirstOrDefault(s => s.FactionId != FactionId && Combat.Covers(Rules, s, coord));
 
-        /// <summary>자동 부대가 계획대로 움직인 뒤 거점마다 쏠 부대. 싸움으로 바뀌는 것까지는 내다보지 않는다 (규칙서 RL-403).</summary>
+        /// <summary>적의 시설을 부수며 갈 때, 모든 칸과 목표 사이에 남은 비용 (DC-51)</summary>
+        /// <param name="force">거짓이면 시설을 부수지 않고 돌아간다.</param>
+        internal Dictionary<HexCoord, int> Ways(KnownUnit unit, IReadOnlyCollection<HexCoord> goals, bool outward = false, bool force = true)
+        {
+            ISet<HexCoord> blocked = this.Query(unit).BlockedCities;
+            var tolls = new Dictionary<HexCoord, int>();
+            foreach (KnownWork work in Works.Where(w => force && w.FactionId != unit.FactionId))
+            {
+                double turns = Math.Ceiling((double)work.Defense / Core.Works.Raze(this, unit, work));
+                foreach (HexCoord cell in work.Cells)
+                {
+                    blocked.Remove(cell);
+                    tolls[cell] = Rules.Round(turns * unit.Profile.MoveBudget * Rules.Works.AutoDelay);
+                }
+            }
+            return Movement.TravelCostField(Map, goals, unit.Profile.Move, blocked, outward, tolls);
+        }
+
+        /// <summary>
+        /// 자동 부대가 계획대로 움직인 뒤 거점과 화살탑마다 쏠 부대. 싸움으로 바뀌는 것까지는 내다보지 않는다 (규칙서 RL-403).
+        /// 여럿이 쏘면 앞사람이 쏜 뒤의 병력으로 다음 표적을 고른다.
+        /// </summary>
         public IReadOnlyList<ShotForecast> ExpectShots(IReadOnlyList<AutoStep> plan)
         {
             FactionView view = plan.Where(s => s.MoveTo.HasValue).Aggregate(this, (v, s) => v.WithUnitAt(s.UnitId, s.MoveTo.Value));
-            return Castles.Select(c => Combat.Shoot(view, c)).Where(s => s != null).ToList();
+            var shots = new List<ShotForecast>();
+            foreach (IShooter shooter in this.Shooters())
+            {
+                ShotForecast shot = Combat.Shoot(view, shooter);
+                if (shot == null) continue;
+                shots.Add(shot);
+                view = new FactionView(view, view.Units.Select(u => u.Id == shot.TargetId ? u.After(shot.Damage) : u).Where(u => u.Troops > 0).ToList());
+            }
+            return shots;
         }
 
         /// <summary>지도에서 누른 칸을 목표로 바꾼다: 적 부대는 섬멸, 적 거점은 공략, 아군 거점은 입성, 빈 칸은 이동.</summary>

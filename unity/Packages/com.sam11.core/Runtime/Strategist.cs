@@ -23,10 +23,56 @@ namespace Sam11.Core
         public static bool WantsRest(FactionView view, KnownUnit unit) => unit.Morale < view.Rules.Rest.AutoBelow
             && view.Units.All(u => view.IsOwn(u) || Hex.Distance(u.Coord, unit.Coord) > view.Rules.Judge.ThreatRadius);
 
+        /// <summary>
+        /// 재료가 있고 이번 턴에 싸울 적이 없으면 방어 시설을 짓는다 (규칙서 RL-416). 배가 오고 있으면 가장 넓은 물목부터 막고,
+        /// 화살탑은 적이 내리거나 거점에 붙을 칸이 많이 닿는 곳에 세운다. 지을 곳이 없으면 null
+        /// </summary>
+        public static AutoStep Build(FactionView view, KnownUnit unit)
+        {
+            int towers = view.Stock(view.FactionId, WorkKind.Tower), chains = view.Stock(view.FactionId, WorkKind.Chain);
+            List<KnownUnit> enemies = view.Units.Where(u => !view.IsOwn(u)).ToList();
+            if (towers + chains == 0 || unit.Own.Acted || enemies.Any(e => view.SpotAgainst(unit, e).HasValue)) return null;
+
+            AutoStep best = null;
+            double bestValue = 0;
+            void Consider(WorkKind kind, HexCoord at, double value)
+            {
+                if (value <= bestValue || !(view.SpotToBuild(unit, kind, at) is HexCoord from)) return;
+                bestValue = value;
+                best = new AutoStep
+                {
+                    UnitId = unit.Id, MoveTo = from == unit.Coord ? (HexCoord?)null : from, Action = UnitAction.Build(kind, at),
+                    Reason = $"{Korean.Object(Works.Name(kind))} 지으려 합니다",
+                };
+            }
+
+            if (chains > 0 && enemies.Any(e => view.Afloat(e.Coord)))
+            {
+                // 더 넓은 물목에 닿는 아군이 있으면 그 부대에 맡긴다.
+                Narrow widest = view.Narrows.Where(n => view.Units.Any(u => view.IsOwn(u) && !u.Own.Acted && view.SpotToBuild(u, WorkKind.Chain, n.Cells[0]).HasValue))
+                    .OrderByDescending(n => n.Cells.Count).FirstOrDefault();
+                if (widest != null) Consider(WorkKind.Chain, widest.Cells[0], 100);
+            }
+            if (towers > 0)
+                foreach (HexCoord at in view.Map.Coords.Where(c => enemies.All(e => Hex.Distance(c, e.Coord) > view.Rules.Siege.ShotRange)))
+                    Consider(WorkKind.Tower, at, TowerValue(view, at));
+            return best;
+        }
+
+        /// <summary>적이 내리거나 거점에 붙을 칸이 화살에 얼마나 닿는지. 이미 다른 탑이 지키는 칸은 세지 않는다.</summary>
+        private static double TowerValue(FactionView view, HexCoord at)
+        {
+            bool Beside(HexCoord c) => view.Castles.Any(castle => castle.FactionId == view.FactionId && Battlefields.Distance(c, castle) == 1);
+            double value = Beside(at) ? -5 : 0; // 거점 바로 옆은 부대가 설 자리로 남긴다.
+            foreach (HexCoord c in Hex.Spiral(at, (int)view.Rules.Siege.ShotRange))
+                if (view.Map.TryGet(c, out Terrain terrain) && view.Works.All(w => w.Kind != WorkKind.Tower || Battlefields.Distance(c, w) > view.Rules.Siege.ShotRange))
+                    value += terrain == Terrain.Shore ? 3 : terrain == Terrain.River || Beside(c) ? 1 : 0;
+            return value;
+        }
+
         public static Order ChooseOrder(FactionView view, KnownUnit unit)
         {
-            Dictionary<HexCoord, int> costs = Movement.TravelCostField(
-                view.Map, unit.Coord, unit.Profile.Move, view.Query(unit).BlockedCities, true);
+            Dictionary<HexCoord, int> costs = view.Ways(unit, new[] { unit.Coord }, outward: true);
             double Turns(IEnumerable<HexCoord> around)
             {
                 int cost = around.Where(costs.ContainsKey).Select(c => costs[c]).DefaultIfEmpty(1000).Min();

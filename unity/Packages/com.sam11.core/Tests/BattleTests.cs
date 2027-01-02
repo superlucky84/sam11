@@ -140,10 +140,10 @@ namespace Sam11.Core.Tests
 
         // ── 성의 사격 (RL-403) ───────────────────────────────────
 
-        private static CastleShot Shot(Battle battle)
+        private static ShotFired Shot(Battle battle)
         {
             battle.EndTurn().Do();
-            return battle.EndTurn().Do().Events.OfType<CastleShot>().SingleOrDefault();
+            return battle.EndTurn().Do().Events.OfType<ShotFired>().SingleOrDefault();
         }
 
         [Test]
@@ -155,8 +155,8 @@ namespace Sam11.Core.Tests
             FactionView view = battle.ViewFor("wei");
             ShotForecast seen = view.ExpectShots(view.PlanAuto()).Single();
             Assert.AreEqual("wei-2", seen.TargetId, "병력이 적어도 성벽에 가까운 부대");
-            Assert.IsNull(battle.EndTurn().Do().Events.OfType<CastleShot>().FirstOrDefault(), "치는 쪽의 차례에는 쏘지 않는다");
-            CastleShot shot = battle.EndTurn().Do().Events.OfType<CastleShot>().Single();
+            Assert.IsNull(battle.EndTurn().Do().Events.OfType<ShotFired>().FirstOrDefault(), "치는 쪽의 차례에는 쏘지 않는다");
+            ShotFired shot = battle.EndTurn().Do().Events.OfType<ShotFired>().Single();
             Assert.AreEqual((seen.TargetId, seen.Damage), (shot.TargetId, shot.Damage), "미리 본 것과 같다");
             KnownUnit hit = battle.ViewFor("wei").Unit("wei-2");
             Assert.AreEqual(3000 - shot.Damage, hit.Troops);
@@ -166,7 +166,7 @@ namespace Sam11.Core.Tests
         [Test]
         public void 거리가_같으면_병력이_많은_부대를_쏜다()
         {
-            CastleShot shot = Shot(TestBattle.Start(1, new[]
+            ShotFired shot = Shot(TestBattle.Start(1, new[]
             {
                 "wei-1 yue_jin spear 4000 4,3", "wei-2 li_dian sword 7000 4,4", "lu-1 gao_shun spear 6000 15,9",
             }));

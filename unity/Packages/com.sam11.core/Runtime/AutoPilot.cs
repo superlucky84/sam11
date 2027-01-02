@@ -30,6 +30,9 @@ namespace Sam11.Core
         /// <summary>적 성의 화살이 닿는 칸을 얼마나 꺼리는지. 평지 두 칸을 돌아가는 값이다.</summary>
         private const double CoveredPenalty = 200;
 
+        /// <summary>적 화살탑의 화살은 덜 꺼린다. 길목에 서 있어 늘 비켜 갈 수는 없기 때문이다.</summary>
+        private const double TowerPenalty = 60;
+
         /// <summary>관문을 지킬 때 앞을 막아설 만큼 성한 병력의 비율</summary>
         internal const double FrontTroops = .45;
 
@@ -52,6 +55,8 @@ namespace Sam11.Core
             private readonly KnownCastle _castle;
             private readonly List<KnownUnit> _enemies;
             private readonly List<ReachableHex> _spots;
+            /// <summary>모든 칸에서 목표까지 남은 비용. 행군할 때 셈한다.</summary>
+            private Dictionary<HexCoord, int> _costs;
 
             public Decision(FactionView view, KnownUnit unit)
             {
@@ -155,7 +160,7 @@ namespace Sam11.Core
                     return Step($"{_castle.Name}에 들어가려 합니다", moveTo, UnitAction.Enter(_castle.Id));
                 if (_order.Kind != OrderKind.March) return null;
                 KnownUnit there = _view.UnitOn(_order.Coord);
-                bool arrived = at == _order.Coord || Gap(at) == 1 && there != null && there.Id != _unit.Id;
+                bool arrived = at == _order.Coord || Gap(at) == 1 && (there != null && there.Id != _unit.Id || _view.WorkOn(_order.Coord) != null);
                 return arrived ? Step("지정한 칸에 멈추려 합니다", moveTo, done: true) : null;
             }
 
@@ -262,7 +267,20 @@ namespace Sam11.Core
                 }
                 // 내릴 곳이 없으면 배에서라도 친다.
                 if (_order.Kind == OrderKind.Capture && Gap(at) <= Reach(at)) return Storm(to);
+                done = _order.Peaceful ? null : Breach(at, to);
+                if (done != null) return done;
                 return Step(to.HasValue ? GoalReason() : _unit.Bound ? "발이 묶여 제자리에 있으려 합니다" : "길이 막혀 제자리에 있으려 합니다", to);
+            }
+
+            /// <summary>길을 막는 시설을 먼저, 그다음 저를 쏘는 화살탑을 친다 (규칙서 RL-419).</summary>
+            private AutoStep Breach(HexCoord at, HexCoord? to)
+            {
+                int here = _costs.TryGetValue(at, out int c) ? c : int.MaxValue;
+                bool InWay(KnownWork w) => w.Cells.Any(cell => _costs.TryGetValue(cell, out int cost) && cost < here);
+                KnownWork work = _view.Works.Where(w => w.FactionId != _unit.FactionId && Works.InReach(_view, _unit, at, w) && (w.Kind == WorkKind.Tower || InWay(w)))
+                    .OrderBy(w => InWay(w) ? 0 : 1).ThenBy(w => w.Defense).FirstOrDefault();
+                string what = work == null ? null : Korean.Object(Works.Name(work.Kind));
+                return work == null ? null : Step(InWay(work) ? $"길을 막는 {what} 부수려 합니다" : $"다가가며 {what} 부수려 합니다", to, UnitAction.Raze(work.Id));
             }
 
             private string GoalReason()
@@ -290,7 +308,7 @@ namespace Sam11.Core
                         goals = around.Where(n => !_view.Afloat(n) && !blocked.Contains(n)
                             && Movement.TerrainCost(_view.Map[n], _unit.Profile.Move) != Movement.Impassable).ToList();
                 }
-                Dictionary<HexCoord, int> costs = Movement.TravelCostField(_view.Map, goals, _unit.Profile.Move, blocked);
+                Dictionary<HexCoord, int> costs = _costs = _view.Ways(_unit, goals, force: !_order.Peaceful);
                 int hereCost = costs.TryGetValue(_unit.Coord, out int c) ? c : int.MaxValue / 100;
                 int hereGap = Gap(_unit.Coord);
                 List<KnownUnit> blockers = _order.Peaceful ? new List<KnownUnit>()
@@ -317,8 +335,8 @@ namespace Sam11.Core
                         if (_nature.Trick && _view.Map[spot.Coord] == Terrain.Forest) score += 60;
                     }
                     // 노리는 성이 아니면 화살이 닿는 칸을 되도록 비켜 간다 (규칙서 RL-403).
-                    KnownCastle covering = _view.CoveredBy(spot.Coord);
-                    if (covering != null && covering.Id != _castle?.Id) score -= CoveredPenalty;
+                    IShooter covering = _view.CoveredBy(spot.Coord);
+                    if (covering != null && covering.Id != _castle?.Id) score -= covering is KnownWork ? TowerPenalty : CoveredPenalty;
                     if (score <= bestScore) continue;
                     bestScore = score;
                     best = spot.Coord;

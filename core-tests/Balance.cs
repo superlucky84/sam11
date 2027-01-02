@@ -33,12 +33,16 @@ internal static class Balance
             FactionView view = battle.ViewFor(player);
             KnownUnit unit = view.Unit(id);
             if (battle.WinnerId != null || unit == null || unit.Own.Duty == Duty.Confused) continue;
-            battle.SetOrder(id, Strategist.ChooseOrder(view, unit));
-            view = battle.ViewFor(player);
-            if (view.Unit(id).Own.Order == null) continue;
-            AutoStep step = AutoPilot.Decide(view, view.Unit(id));
-            battle.SetOrder(id, null);
-            if (focus && step.Action.Kind != ActionKind.Wait) battle.Focus(id);
+            AutoStep step = Strategist.Build(view, unit);
+            if (step == null)
+            {
+                battle.SetOrder(id, Strategist.ChooseOrder(view, unit));
+                view = battle.ViewFor(player);
+                if (view.Unit(id).Own.Order == null) continue;
+                step = AutoPilot.Decide(view, view.Unit(id));
+                battle.SetOrder(id, null);
+            }
+            if (focus && step.Action.Kind != ActionKind.Wait && step.Action.Kind != ActionKind.Build) battle.Focus(id);
             if (step.MoveTo.HasValue) battle.Move(id, step.MoveTo.Value);
             count(battle.Act(id, step.Action));
         }

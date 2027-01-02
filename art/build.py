@@ -16,6 +16,7 @@ import post
 import ship
 import soldier
 import textures
+import works
 from mesh import export, shade
 
 OUT = os.path.join(HERE, '..', 'unity', 'Assets', 'Art', 'Resources')
@@ -99,6 +100,10 @@ for suffix, far in (('', False), ('_far', True)):
     if want(f'ship{suffix}'):
         m = ship.build(far)
         export(f'ship{suffix}', m, MODELS, shade(m, 12 if far else 26, 2.5))
+for name, make in works.WORKS.items():
+    if want(f'work_{name}'):
+        m = make()
+        export(f'work_{name}', m, MODELS, shade(m, 26, 3.0))
 for kind, make in (('pine', nature.pine), ('broad', nature.broad)):
     for seed in range(3):
         for lod in range(3):

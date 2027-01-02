@@ -66,13 +66,34 @@ namespace Sam11.Core
         public int Garrison { get; internal set; }
     }
 
-    /// <summary>거점이 다가온 적을 쏘았다 (규칙서 RL-403).</summary>
-    public sealed class CastleShot : BattleEvent
+    /// <summary>거점이나 화살탑이 다가온 적을 쏘았다 (규칙서 RL-403, RL-417).</summary>
+    public sealed class ShotFired : BattleEvent
     {
-        public string CastleId { get; internal set; }
+        /// <summary>쏜 거점이나 시설</summary>
+        public string ShooterId { get; internal set; }
         public string TargetId { get; internal set; }
         public int Damage { get; internal set; }
         public int TargetTroops { get; internal set; }
+    }
+
+    /// <summary>방어 시설을 짓기 시작했다 (규칙서 RL-416).</summary>
+    public sealed class WorkBegun : BattleEvent
+    {
+        public string UnitId { get; internal set; }
+        public KnownWork Work { get; internal set; }
+    }
+
+    public sealed class WorkFinished : BattleEvent
+    {
+        public KnownWork Work { get; internal set; }
+    }
+
+    /// <summary>시설을 쳤다. 남은 내구가 0이면 사라졌다 (규칙서 RL-419).</summary>
+    public sealed class WorkHit : BattleEvent
+    {
+        public string AttackerId { get; internal set; }
+        public int Damage { get; internal set; }
+        public KnownWork Work { get; internal set; }
     }
 
     public sealed class CastleFell : BattleEvent

@@ -28,9 +28,11 @@ namespace Sam11.View
         private readonly Camera _camera;
         private readonly Arrows _arrows = new Arrows();
         private readonly Marks _marks;
+        private readonly Barriers _barriers;
         private readonly Dictionary<string, Actor> _actors = new Dictionary<string, Actor>();
         private readonly List<Squad> _leaving = new List<Squad>();
         private readonly Dictionary<string, Plate> _castlePlates = new Dictionary<string, Plate>();
+        private readonly Dictionary<string, KnownWork> _works = new Dictionary<string, KnownWork>();
 
         public int Soldiers => _actors.Values.Sum(a => a.Squad.Count);
 
@@ -42,6 +44,7 @@ namespace Sam11.View
             _rig = rig;
             _camera = camera;
             _marks = new Marks(ground);
+            _barriers = new Barriers(scenario, ground, art, hud);
             var motion = new SoldierMotion();
             Material soldier = Art.Load("Soldier"), cloth = Art.Load("Banner");
             soldier.SetTexture("_Bones", motion.Texture);
@@ -91,6 +94,7 @@ namespace Sam11.View
                 actor.Plate.Show($"{Words.Of(unit.Profile.Branch)} {unit.Troops:N0} · 기력 {unit.Morale}", (float)unit.Troops / unit.MaxTroops, tag, color);
             }
             foreach (KnownCastle castle in view.Castles) ShowCastle(castle.Id, castle.Troops, castle.Defense, castle.MaxDefense);
+            foreach (KnownWork work in view.Works) _barriers.Show(work);
         }
 
         private static (string, Color) Mark(Actor actor) => actor.States.Count == 0 ? (null, Hud.Dim)
@@ -120,6 +124,7 @@ namespace Sam11.View
                 actor.Squad.Update(Time.deltaTime);
             }
             foreach (Squad squad in _leaving) squad.Update(Time.deltaTime);
+            _barriers.Update(Time.deltaTime);
         }
 
         public void Draw(Vector3 eye)
@@ -146,7 +151,15 @@ namespace Sam11.View
                     case UnitMoved move: yield return March(_actors[move.UnitId], move.Path); break;
                     case UnitAttacked attack: yield return Fight(attack); break;
                     case CastleAttacked siege: yield return Siege(siege); break;
-                    case CastleShot shot: yield return Shoot(shot); break;
+                    case ShotFired shot: yield return Shoot(shot); break;
+                    case WorkBegun begun: yield return Begin(begun); break;
+                    case WorkFinished finished:
+                        _works[finished.Work.Id] = finished.Work;
+                        _barriers.Show(finished.Work);
+                        _hud.Rise(_barriers.Heart(finished.Work), "완성!", Hud.Gold, 24);
+                        yield return new WaitForSeconds(.5f);
+                        break;
+                    case WorkHit hit: yield return Raze(hit); break;
                     case CastleFell fall:
                         Faction owner = _scenario.Factions.First(f => f.Id == fall.FactionId);
                         _castlePlates[fall.CastleId].Own(Field.Parse(owner.AccentColor));
@@ -353,23 +366,68 @@ namespace Sam11.View
             Vector3.Lerp(Field.Center(wall), Field.Center(toward), .3f / Hex.Distance(wall, toward))
             + Vector3.up * 5.5f + Quaternion.Euler(0, i * 15, 0) * Vector3.forward * (i % 4 + 1)).ToList();
 
-        /// <summary>성이 다가온 부대를 쏜다 (규칙서 RL-403).</summary>
-        private IEnumerator Shoot(CastleShot e)
+        /// <summary>성이나 화살탑이 다가온 부대를 쏜다 (규칙서 RL-403, RL-417).</summary>
+        private IEnumerator Shoot(ShotFired e)
         {
             Actor target = _actors[e.TargetId];
-            HexCoord wall = Place(e.CastleId).Footprint.OrderBy(c => Hex.Distance(target.Cell, c)).First();
+            bool tower = _works.TryGetValue(e.ShooterId, out KnownWork work);
+            HexCoord wall = tower ? work.Cells[0] : Place(e.ShooterId).Footprint.OrderBy(c => Hex.Distance(target.Cell, c)).First();
             _rig.Uncover(Field.Center(wall) + Vector3.forward * 12, target.Squad.Centre, _hud.FreeArea());
             _rig.Reveal(target.Squad.Centre, _camera);
             yield return new WaitForSeconds(.5f);
-            _hud.Rise(CastleTop(e.CastleId), "쏴라!", Hud.Gold, 26);
+            _hud.Rise(tower ? _barriers.Heart(work) : CastleTop(e.ShooterId), "쏴라!", Hud.Gold, 26);
             yield return new WaitForSeconds(.45f);
-            List<Vector3> battlement = Battlement(wall, target.Cell);
+            List<Vector3> battlement = tower ? _barriers.Archers(work) : Battlement(wall, target.Cell);
             _arrows.Volley(battlement, target.Squad.Places());
             yield return new WaitForSeconds(_arrows.Volley(battlement, target.Squad.Places()) - .1f);
             target.Squad.Shrink(e.TargetTroops);
             ShowTroops(target, e.TargetTroops);
             _hud.Rise(Above(target), $"−{e.Damage:N0}", Hud.Red, 24);
             yield return new WaitForSeconds(.6f);
+        }
+
+        private IEnumerator Begin(WorkBegun e)
+        {
+            Actor a = _actors[e.UnitId];
+            _works[e.Work.Id] = e.Work;
+            Face(a, e.Work.Cells.OrderBy(c => Hex.Distance(a.Cell, c)).First());
+            _rig.Uncover(Field.Center(Barriers.Middle(e.Work)), a.Squad.Centre, _hud.FreeArea());
+            _rig.Reveal(a.Squad.Centre, _camera);
+            a.Squad.Pose(Act.Guard, Act.Attack, 99, 0);
+            yield return new WaitForSeconds(.5f);
+            _barriers.Show(e.Work);
+            _hud.Rise(_barriers.Heart(e.Work), Works.Name(e.Work.Kind), Hud.Gold, 24);
+            yield return new WaitForSeconds(1.1f);
+            a.Squad.Pose(Act.Guard, Act.Guard, 0, 0);
+        }
+
+        private IEnumerator Raze(WorkHit e)
+        {
+            Actor a = _actors[e.AttackerId];
+            HexCoord near = e.Work.Cells.OrderBy(c => Hex.Distance(a.Cell, c)).First();
+            _rig.Uncover(Field.Center(near), a.Squad.Centre, _hud.FreeArea());
+            _rig.Reveal(a.Squad.Centre, _camera);
+            Face(a, near);
+            bool shoot = a.Branch == Words.Of(Branch.Bow) && Hex.Distance(a.Cell, near) > 1;
+            a.Squad.Pose(Act.Guard, Act.Attack, 99, shoot ? 0 : 2);
+            yield return new WaitForSeconds(.5f);
+            if (shoot) yield return new WaitForSeconds(_arrows.Volley(a.Squad.Places(), _barriers.Foot(e.Work)) - .2f);
+            else yield return new WaitForSeconds(.5f);
+            if (e.Work.Defense > 0)
+            {
+                _hud.Rise(_barriers.Heart(e.Work), $"−{e.Damage:N0}", Hud.Gold, 24);
+                _barriers.Show(e.Work);
+                _barriers.Shake(e.Work);
+            }
+            else
+            {
+                _works.Remove(e.Work.Id);
+                _barriers.Fall(e.Work);
+                _hud.Rise(_barriers.Heart(e.Work), e.Work.Kind == WorkKind.Chain ? "끊어짐!" : "무너짐!", Hud.Red, 28);
+                yield return new WaitForSeconds(.8f);
+            }
+            yield return new WaitForSeconds(.7f);
+            a.Squad.Pose(Act.Guard, Act.Guard, 0, 0);
         }
 
         private IEnumerator Siege(CastleAttacked e)

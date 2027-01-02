@@ -33,6 +33,9 @@ namespace Sam11.View
         private HexCoord? _target, _hover;
         /// <summary>고른 전법. 일반 공격이면 null</summary>
         private string _way;
+        /// <summary>지을 자리를 고르는 중인 시설과, 이번 턴에 지을 수 있는 칸 (규칙서 RL-416)</summary>
+        private WorkKind? _build;
+        private List<HexCoord> _sites = new List<HexCoord>();
         /// <summary>왼쪽 목록에 거점을 보여 주는 중인지</summary>
         private bool _places;
 
@@ -92,8 +95,9 @@ namespace Sam11.View
                 _selected = unit?.Id == _selected ? null : unit?.Id;
                 _target = null;
                 _way = null;
+                _build = null;
             }
-            else if (CanMove(mine) && _view.Reachable(mine).Any(r => r.Coord == cell.Value))
+            else if (_build == null && CanMove(mine) && _view.Reachable(mine).Any(r => r.Coord == cell.Value))
             {
                 _target = null;
                 Do(_battle.Move(mine.Id, cell.Value));
@@ -118,7 +122,7 @@ namespace Sam11.View
         public void TapPlate(string id)
         {
             KnownUnit unit = _view.Unit(id);
-            Tap(unit?.Coord ?? _view.Castle(id)?.Coord);
+            Tap(unit?.Coord ?? _view.Castle(id)?.Coord ?? (_view.Work(id) is KnownWork work ? Barriers.Middle(work) : (HexCoord?)null));
         }
 
         public void Hover(HexCoord? cell)
@@ -132,6 +136,7 @@ namespace Sam11.View
         {
             if (Busy) return;
             if (_target.HasValue) _target = null;
+            else if (_build.HasValue) _build = null;
             else _selected = null;
             Show();
         }
@@ -151,15 +156,18 @@ namespace Sam11.View
             _selected = unit.Id;
             _target = null;
             _way = null;
+            _build = null;
             _rig.Look(Field.Center(unit.Coord));
             Show();
         }
 
-        private void Show(KnownCastle castle)
+        /// <summary>목록에서 누른 거점이나 시설을 보여 준다.</summary>
+        private void Look(HexCoord cell)
         {
             if (Busy) return;
-            _target = castle.Coord;
-            _rig.Look(Field.Center(castle.Coord));
+            _build = null;
+            _target = cell;
+            _rig.Look(Field.Center(cell));
             Show();
         }
 
@@ -173,6 +181,7 @@ namespace Sam11.View
             }
             _selected = null;
             _target = null;
+            _build = null;
             Busy = true;
             _run(PassTurn());
         }
@@ -318,6 +327,7 @@ namespace Sam11.View
         {
             _target = null;
             _way = null;
+            _build = null;
             Do(_battle.Act(_selected, action));
         }
 
@@ -333,6 +343,7 @@ namespace Sam11.View
         private void Strike(HexCoord from, UnitAction action)
         {
             _target = null;
+            _build = null;
             if (from == Selected.Coord)
             {
                 Act(action);
@@ -371,8 +382,11 @@ namespace Sam11.View
 
         private void Show()
         {
-            Paint();
             KnownUnit mine = Selected;
+            _sites.Clear();
+            if (_build is WorkKind kind && mine != null)
+                _sites = _view.Map.Coords.Where(c => Works.SiteError(_view, mine, kind, c) == null && _view.SpotToBuild(mine, kind, c).HasValue).ToList();
+            Paint();
             _hud.ShowCards(mine == null ? null : OwnCard(mine), _target.HasValue ? TargetCard(mine, _target.Value) : null);
             ShowTurn();
             ShowRoster();
@@ -392,8 +406,12 @@ namespace Sam11.View
                 ? _view.Castles.Select(c => new Entry
                 {
                     Name = c.Name, Text = $"수비병 {c.Troops:N0} · 성벽 {c.Defense:N0}", Accent = ColorOf(c.FactionId),
-                    Tag = _scenario.Factions.First(f => f.Id == c.FactionId).Name, TagColor = ColorOf(c.FactionId), Do = () => Show(c),
-                })
+                    Tag = NameOf(c.FactionId), TagColor = ColorOf(c.FactionId), Do = () => Look(c.Coord),
+                }).Concat(_view.Works.Select(w => new Entry
+                {
+                    Name = Works.Name(w.Kind), Text = $"내구 {w.Defense:N0}" + (w.Done ? "" : " · 짓는 중"), Accent = ColorOf(w.FactionId),
+                    Tag = NameOf(w.FactionId), TagColor = ColorOf(w.FactionId), Do = () => Look(Barriers.Middle(w)),
+                }))
                 : units.Select(u => new Entry
                 {
                     Face = Art.Portrait(u.Commander.PortraitKey), Name = u.Commander.Name, Accent = ColorOf(u.FactionId),
@@ -402,7 +420,7 @@ namespace Sam11.View
                     TagColor = u.Composure == Composure.Confused || u.Bound ? Hud.Red : u.Own.Order != null && !u.Own.Moved ? Hud.Green : Hud.Dim,
                     Do = () => Pick(u),
                 });
-            _hud.ShowRoster(new[] { Tab($"부대 {left}/{units.Count}", false), Tab($"거점 {_view.Castles.Count}", true) }, entries);
+            _hud.ShowRoster(new[] { Tab($"부대 {left}/{units.Count}", false), Tab(_view.Works.Count == 0 ? $"거점 {_view.Castles.Count}" : $"거점·시설 {_view.Castles.Count + _view.Works.Count}", true) }, entries);
         }
 
         /// <summary>재생이 이어지는 동안에도 목록은 지금 병력과 기력을 보여 준다.</summary>
@@ -427,21 +445,33 @@ namespace Sam11.View
             KnownUnit mine = Selected;
             // 부대를 움직이려 하거나 적 성을 눌렀으면 성의 화살이 닿는 칸을 보여 준다 (규칙서 RL-403).
             KnownCastle looked = _target.HasValue ? _view.CastleOn(_target.Value) : null;
-            if (mine != null && !mine.Own.Acted || looked != null && looked.FactionId != _player)
-                foreach (HexCoord cell in _view.Map.Coords.Where(c => _view.CoveredBy(c) != null && _view.CastleOn(c) == null
-                             && Movement.TerrainCost(_view.Map[c], Walker) != Movement.Impassable)) _paint.Warn(cell);
+            bool Open(HexCoord c) => _view.CastleOn(c) == null && _view.WorkOn(c)?.Kind != WorkKind.Tower && Movement.TerrainCost(_view.Map[c], Walker) != Movement.Impassable;
+            // 지으려는 탑이나 누른 탑은 그 탑의 화살이 닿는 칸만 보여 준다.
+            HexCoord? tower = _target.HasValue && (_build == WorkKind.Tower || _build == null && _view.WorkOn(_target.Value)?.Kind == WorkKind.Tower) ? _target : null;
+            if (tower.HasValue) foreach (HexCoord cell in Hex.Spiral(tower.Value, (int)_view.Rules.Siege.ShotRange).Where(c => _view.Map.Contains(c) && Open(c))) _paint.Warn(cell);
+            else if (_build == null && (mine != null && !mine.Own.Acted || looked != null && looked.FactionId != _player))
+                foreach (HexCoord cell in _view.Map.Coords.Where(c => _view.CoveredBy(c) != null && Open(c))) _paint.Warn(cell);
             foreach (AutoStep step in _plan)
                 if (step.MoveTo.HasValue) _paint.Set(step.MoveTo.Value, Mark.Plan);
-            if (mine != null)
+            if (mine != null && _build.HasValue)
+            {
+                _paint.Clear(Mark.Plan);
+                foreach (HexCoord site in _sites) _paint.Set(site, Mark.Plan);
+                _paint.Set(mine.Coord, Mark.Select);
+            }
+            else if (mine != null)
             {
                 if (CanMove(mine)) foreach (ReachableHex reach in _view.Reachable(mine)) _paint.Set(reach.Coord, Mark.Move);
+                if (!mine.Own.Acted)
+                    foreach (KnownWork work in _view.Works.Where(w => w.FactionId != _player && _view.SpotAgainst(mine, w).HasValue))
+                    foreach (HexCoord cell in work.Cells) _paint.Set(cell, Mark.Target);
                 if (!mine.Own.Acted)
                     foreach (KnownUnit enemy in _view.Units.Where(u => u.Own == null && _view.SpotAgainst(mine, u, Way(mine, u)).HasValue)) _paint.Set(enemy.Coord, Mark.Target);
                 _paint.Set(mine.Coord, Mark.Select);
             }
             if (mine != null && !mine.Own.Acted && _target.HasValue && SpotFor(mine, _target.Value) is HexCoord spot)
             {
-                if (spot != mine.Coord) _paint.Set(spot, Mark.Plan);
+                if (spot != mine.Coord) _paint.Set(spot, _build.HasValue ? Mark.Move : Mark.Plan);
                 // 전법으로 밀어낼 칸을 미리 보여 준다.
                 FactionView there = _view.WithUnitAt(mine.Id, spot);
                 KnownUnit foe = there.UnitOn(_target.Value);
@@ -449,10 +479,14 @@ namespace Sam11.View
                 if (pushed.HasValue) _paint.Set(pushed.Value, Mark.Hover);
             }
             if (_target.HasValue) _paint.Set(_target.Value, _view.UnitOn(_target.Value) != null ? Mark.Target : Mark.Hover);
+            if (_target.HasValue && _build == WorkKind.Chain && _view.NarrowAt(_target.Value) is Narrow narrow)
+                foreach (HexCoord cell in narrow.Cells) _paint.Set(cell, Mark.Hover);
             if (_hover.HasValue && _hover != mine?.Coord && _hover != _target) _paint.Set(_hover.Value, Mark.Hover);
         }
 
         private static readonly MoveProfile Walker = new MoveProfile(Branch.Sword);
+
+        private string NameOf(string factionId) => _scenario.Factions.First(f => f.Id == factionId).Name;
 
         private Color ColorOf(string factionId) => Field.Parse(_scenario.Factions.First(f => f.Id == factionId).AccentColor);
 
@@ -476,7 +510,7 @@ namespace Sam11.View
             {
                 KnownUnit target = _view.Unit(shot.TargetId);
                 bool mine = target.Own != null;
-                rows.Add((_view.Castle(shot.CastleId).Title(), $"{Korean.Object(target.Name)} 쏩니다 (−{shot.Damage:N0})", mine ? Hud.Red : Hud.Green,
+                rows.Add((_view.Shooters().First(s => s.Id == shot.ShooterId).Title(), $"{Korean.Object(target.Name)} 쏩니다 (−{shot.Damage:N0})", mine ? Hud.Red : Hud.Green,
                     () => { if (mine) Pick(target); else _rig.Look(Field.Center(target.Coord)); }));
             }
             _hud.ShowTurn(heading, rows, Modes(), "진행", EndTurn);
@@ -501,11 +535,14 @@ namespace Sam11.View
         private string TacticError(KnownUnit mine, KnownUnit enemy, Tactic tactic) => Combat.TacticError(mine, tactic)
             ?? (_view.SpotAgainst(mine, enemy).HasValue && !_view.SpotAgainst(mine, enemy, tactic).HasValue ? Combat.NoFooting : null);
 
-        /// <summary>그 칸의 적이나 적 성을 이번 턴에 칠 수 있는 자리</summary>
+        /// <summary>그 칸의 적이나 적 성을 이번 턴에 칠 수 있는 자리. 지을 곳을 고르는 중이면 지을 수 있는 자리</summary>
         private HexCoord? SpotFor(KnownUnit mine, HexCoord cell)
         {
+            if (_build.HasValue) return _view.SpotToBuild(mine, _build.Value, cell);
             KnownUnit enemy = _view.UnitOn(cell);
             if (enemy != null) return enemy.Own == null ? _view.SpotAgainst(mine, enemy, Way(mine, enemy)) : null;
+            KnownWork work = _view.WorkOn(cell);
+            if (work != null) return work.FactionId != _player ? _view.SpotAgainst(mine, work) : null;
             KnownCastle castle = _view.CastleOn(cell);
             return castle != null && castle.FactionId != _player ? _view.SpotAgainst(mine, castle) : null;
         }
@@ -549,7 +586,7 @@ namespace Sam11.View
             bool brief = _target.HasValue;
             card.Powers.Add(("정신력", own.Spirit.ToString()));
             card.Lines.Add($"병량 {own.Food:N0}   굳게 지키면 피해 −{Words.Percent(Combat.HoldGuard(_view.Rules, unit))}");
-            if (_view.CoveredBy(unit.Coord) is KnownCastle covering) card.Lines.Add(Words.Covered(_view, covering, unit));
+            if (_view.CoveredBy(unit.Coord) is IShooter covering) card.Lines.Add(Words.Covered(_view, covering, unit));
             if (Combat.OnWall(_view, unit, unit.Coord)) card.Lines.Add($"성벽에 올라 {Combat.Reach(_view, unit, unit.Coord)}칸까지 쏘고 피해가 {_view.Rules.Siege.WallPower:0.#}배입니다.");
             if (unit.Bound) card.Lines.Add("발이 묶여 이번 턴은 이동하지 못합니다.");
             if (confused) card.Lines.Add("혼란에 빠져 이번 턴은 명령을 듣지 못합니다.");
@@ -572,6 +609,17 @@ namespace Sam11.View
             if (own.Moved && !own.Acted) acts.Add(new Choice { Text = "이동 취소", Do = () => Undo(unit) });
             if (own.Order != null) acts.Add(new Choice { Text = "맡긴 일 취소", Do = () => Order(null) });
             card.Rows.Add((own.Order == null ? null : "맡긴 일: " + _view.Describe(own.Order), acts));
+            List<Choice> works = own.Acted || confused || brief && _build == null ? new List<Choice>() : Enum.GetValues(typeof(WorkKind)).Cast<WorkKind>()
+                .Select(kind => (Kind: kind, Left: _view.Stock(_player, kind))).Where(w => w.Left > 0).Select(w => new Choice
+                {
+                    Text = $"{Works.Name(w.Kind)} (남은 {w.Left})", Chosen = _build == w.Kind, Blocked = _view.Afloat(unit.Coord) ? "배 위에서는 짓지 못합니다." : null, Do = () =>
+                    {
+                        _build = _build == w.Kind ? (WorkKind?)null : w.Kind;
+                        _target = null;
+                        Show();
+                    },
+                }).ToList();
+            if (works.Count > 0) card.Rows.Add((_build == null ? "옆 칸에 짓기" : _sites.Count > 0 ? "초록색 자리 가운데 지을 곳을 누르세요" : "이번 턴에 지을 수 있는 자리가 없습니다", works));
             if (brief)
             {
                 card.Face = null;
@@ -591,17 +639,77 @@ namespace Sam11.View
             Do(outcome);
         }
 
+        /// <summary>그 자리에 지으면 어떻게 되는지 보여 주고 짓기를 묻는다 (규칙서 RL-416).</summary>
+        private Card BuildCard(KnownUnit mine, WorkKind kind, HexCoord cell)
+        {
+            bool tower = kind == WorkKind.Tower;
+            string error = Works.SiteError(_view, mine, kind, cell);
+            HexCoord? spot = _view.SpotToBuild(mine, kind, cell);
+            string name = !tower && _view.NarrowAt(cell) is Narrow narrow ? $"{narrow.Name} 앞에 쇠사슬 치기" : Works.Name(kind) + (tower ? " 짓기" : " 치기");
+            var card = new Card { Title = name, Accent = ColorOf(_player) };
+            card.Lines.AddRange(Words.About(_view, kind));
+            if (error == null)
+            {
+                int most = (int)(tower ? _view.Rules.Works.TowerDefense : _view.Rules.Works.ChainDefense);
+                card.Forecast.Add($"다음 내 차례에 다 지어집니다. 그때까지는 내구가 {most * _view.Rules.Works.Unfinished:N0}이고, 다 지으면 {most:N0}입니다.");
+                if (tower) card.Forecast.Add("붉은 빗금을 그은 칸에 화살이 닿습니다.");
+            }
+            card.Rows.Add(("이번 턴에 바로", new List<Choice>
+            {
+                new Choice
+                {
+                    Text = (spot.HasValue && spot != mine.Coord ? "다가가서 " : "") + (tower ? "짓기" : "치기"), Strong = true,
+                    Blocked = error ?? (spot.HasValue ? null : "이번 턴에는 닿지 않습니다."), Do = () => Strike(spot.Value, UnitAction.Build(kind, cell)),
+                },
+                new Choice { Text = "그만두기", Do = () =>
+                {
+                    _build = null;
+                    _target = null;
+                    Show();
+                } },
+            }));
+            return card;
+        }
+
+        private Card WorkCard(KnownUnit mine, KnownWork work)
+        {
+            var card = new Card { Title = Works.Name(work.Kind), Accent = ColorOf(work.FactionId), Lines = { Words.State(work, NameOf(work.FactionId)) } };
+            card.Lines.AddRange(Words.About(_view, work.Kind));
+            if (mine == null || work.FactionId == _player) return card;
+            string busy = mine.Composure == Composure.Confused ? "혼란에 빠졌습니다." : mine.Own.Acted ? "이미 행동했습니다." : null;
+            HexCoord? spot = busy == null ? _view.SpotAgainst(mine, work) : null;
+            string verb = work.Kind == WorkKind.Chain ? "끊기" : "부수기";
+            if (spot.HasValue)
+            {
+                FactionView there = _view.WithUnitAt(mine.Id, spot.Value);
+                int damage = Works.Raze(there, there.Unit(mine.Id), work);
+                card.Forecast.Add(damage >= work.Defense ? $"한 번에 {(work.Kind == WorkKind.Chain ? "끊깁니다" : "무너집니다")}!" : $"내구 −{damage:N0}. {work.Defense - damage:N0} 남습니다. 반격은 없습니다.");
+            }
+            card.Rows.Add(("이번 턴에 바로", new List<Choice>
+            {
+                new Choice
+                {
+                    Text = (spot.HasValue && spot != mine.Coord ? "다가가서 " : "") + verb, Strong = true, Blocked = busy ?? (spot.HasValue ? null : "이번 턴에는 닿지 않습니다."),
+                    Do = () => Strike(spot.Value, UnitAction.Raze(work.Id)),
+                },
+            }));
+            return card;
+        }
+
         private Card TargetCard(KnownUnit mine, HexCoord cell)
         {
+            if (mine != null && _build.HasValue) return BuildCard(mine, _build.Value, cell);
+            if (_view.WorkOn(cell) is KnownWork work) return WorkCard(mine, work);
             KnownUnit enemy = _view.UnitOn(cell);
             KnownCastle castle = _view.CastleOn(cell);
             Card card = enemy != null ? UnitCard(enemy) : castle != null ? new Card
             {
                 Title = castle.Title(), Accent = ColorOf(castle.FactionId),
-                Lines = { $"{_scenario.Factions.First(f => f.Id == castle.FactionId).Name}   수비병 {castle.Troops:N0}   성벽 {castle.Defense:N0} / {castle.MaxDefense:N0}" },
+                Lines = { $"{NameOf(castle.FactionId)}   수비병 {castle.Troops:N0}   성벽 {castle.Defense:N0} / {castle.MaxDefense:N0}" },
             } : new Card { Title = Words.Of(_view.Map[cell]), Accent = Hud.Dim };
             if (castle != null) card.Lines.AddRange(Words.About(_view, castle));
             else if (enemy == null) card.Lines.AddRange(Words.About(_view, _view.Map[cell]));
+            if (enemy == null && _view.NarrowAt(cell) is Narrow narrow) card.Lines.Add($"{narrow.Name} 앞의 물목입니다. 쇠사슬로 막을 수 있습니다.");
             if (mine == null) return card;
 
             var acts = new List<Choice>();

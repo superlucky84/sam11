@@ -69,10 +69,10 @@ namespace Sam11.Core
         public bool Afloat;
     }
 
-    /// <summary>거점이 차례 끝에 쏠 부대 (규칙서 RL-403)</summary>
+    /// <summary>거점이나 화살탑이 차례 끝에 쏠 부대 (규칙서 RL-403, RL-417)</summary>
     public sealed class ShotForecast
     {
-        public string CastleId, TargetId;
+        public string ShooterId, TargetId;
         public int Damage;
     }
 
@@ -137,7 +137,7 @@ namespace Sam11.Core
         public static int TacticCost(ICombatant unit, Tactic tactic) => Rules.Round(tactic.MoraleCost * TraitRules.MoraleCost(unit.Profile));
 
         /// <summary>물 위의 싸움에서 그 부대가 내는 힘의 비율. 둘 다 뭍에 있으면 1 (규칙서 RL-413)</summary>
-        private static double Boat(IBattlefield field, ICombatant from, HexCoord target) =>
+        internal static double Boat(IBattlefield field, ICombatant from, HexCoord target) =>
             field.Afloat(from.Coord) || field.Afloat(target) ? field.Rules.Boat[from.Profile.Branch] : 1;
 
         /// <summary>그 칸에서 전법을 쓸 수 있는지. 배 위에서는 노병만 쓴다 (규칙서 RL-413).</summary>
@@ -317,19 +317,23 @@ namespace Sam11.Core
                 .OrderBy(Score).ThenBy(c => c.Q).ThenBy(c => c.R).Cast<HexCoord?>().FirstOrDefault();
         }
 
+        /// <summary>성벽이나 시설을 한 번 쳐서 깎는 내구</summary>
+        internal static int WallDamage(Rules all, ICombatant attacker, double factor)
+        {
+            SiegeRules rules = all.Siege;
+            OfficerStats stats = attacker.Profile.Stats;
+            double power = rules.StatBase + (stats.Lead * rules.LeadWeight + stats.Might * rules.MightWeight) / rules.StatScale;
+            return Math.Max((int)rules.MinDamage, Rules.Round(Math.Sqrt(Math.Max(rules.MinTroops, attacker.Troops)) * rules.Scale * power
+                * all.Aptitude[attacker.Profile.Aptitude] * TraitRules.Attack(attacker.Profile, null, Terrain.City).Power * factor));
+        }
+
         public static SiegeForecast Siege(IBattlefield field, ICombatant attacker, ICastle castle)
         {
             SiegeRules rules = field.Rules.Siege;
-            OfficerStats stats = attacker.Profile.Stats;
-            double power = rules.StatBase + (stats.Lead * rules.LeadWeight + stats.Might * rules.MightWeight) / rules.StatScale;
             var forecast = new SiegeForecast
             {
                 Afloat = field.Afloat(attacker.Coord),
-                WallDamage = Math.Max((int)rules.MinDamage, Rules.Round(
-                    Math.Sqrt(Math.Max(rules.MinTroops, attacker.Troops)) * rules.Scale * power
-                    * field.Rules.Aptitude[attacker.Profile.Aptitude]
-                    * TraitRules.Attack(attacker.Profile, null, Terrain.City).Power
-                    * (castle.Thick ? rules.ThickWall : 1) * Boat(field, attacker, attacker.Coord))),
+                WallDamage = WallDamage(field.Rules, attacker, (castle.Thick ? rules.ThickWall : 1) * Boat(field, attacker, attacker.Coord)),
             };
             forecast.TroopsDamage = Math.Max((int)rules.MinTroopsDamage, Rules.Round(forecast.WallDamage * rules.TroopsDamage));
             if (forecast.Afloat)
@@ -346,25 +350,28 @@ namespace Sam11.Core
             return forecast;
         }
 
-        /// <summary>그 칸에 선 적을 거점이 쏠 수 있는지 (규칙서 RL-403)</summary>
-        public static bool Covers(Rules rules, ICastle castle, HexCoord coord) =>
-            castle.Troops > 0 && Battlefields.Distance(coord, castle) <= rules.Siege.ShotRange;
+        /// <summary>그 칸에 선 적을 거점이나 화살탑이 쏠 수 있는지 (규칙서 RL-403, RL-417)</summary>
+        public static bool Covers(Rules rules, IShooter from, HexCoord coord) =>
+            Archers(rules, from) > 0 && Battlefields.Distance(coord, from) <= rules.Siege.ShotRange;
 
-        /// <summary>거점이 쏠 부대와 피해. 성벽에 가까운 부대, 병력이 많은 부대 순으로 고른다. 쏠 수 없으면 null (규칙서 RL-403)</summary>
-        public static ShotForecast Shoot(IBattlefield field, ICastle castle)
+        private static double Archers(Rules rules, IShooter from) => from is ICastle castle ? Math.Min(castle.Troops, rules.Siege.CounterMaxTroops)
+            : from is IWork work && work.Kind == WorkKind.Tower && work.Done ? rules.Works.TowerTroops : 0;
+
+        /// <summary>쏠 부대와 피해. 성벽이나 탑에 가까운 부대, 병력이 많은 부대 순으로 고른다. 쏠 수 없으면 null (규칙서 RL-403)</summary>
+        public static ShotForecast Shoot(IBattlefield field, IShooter from)
         {
-            ICombatant target = field.Units.Where(u => u.FactionId != castle.FactionId && Covers(field.Rules, castle, u.Coord))
-                .OrderBy(u => Battlefields.Distance(u.Coord, castle)).ThenByDescending(u => u.Troops)
+            ICombatant target = field.Units.Where(u => u.FactionId != from.FactionId && Covers(field.Rules, from, u.Coord))
+                .OrderBy(u => Battlefields.Distance(u.Coord, from)).ThenByDescending(u => u.Troops)
                 .ThenBy(u => u.Id, StringComparer.Ordinal).FirstOrDefault();
-            return target == null ? null : new ShotForecast { CastleId = castle.Id, TargetId = target.Id, Damage = ShotDamage(field, castle, target) };
+            return target == null ? null : new ShotForecast { ShooterId = from.Id, TargetId = target.Id, Damage = ShotDamage(field, from, target) };
         }
 
-        /// <summary>거점의 화살이 그 자리의 부대에 주는 피해. 늘 맞는다.</summary>
-        public static int ShotDamage(IBattlefield field, ICastle castle, ICombatant target)
+        /// <summary>거점이나 화살탑의 화살이 그 자리의 부대에 주는 피해. 늘 맞는다.</summary>
+        public static int ShotDamage(IBattlefield field, IShooter from, ICombatant target)
         {
             SiegeRules rules = field.Rules.Siege;
             return Math.Min(target.Troops, Math.Max((int)rules.MinShot, Rules.Round(
-                Math.Sqrt(Math.Min(castle.Troops, rules.CounterMaxTroops)) * rules.ShotScale
+                Math.Sqrt(Archers(field.Rules, from)) * rules.ShotScale * (from is IWork && field.Afloat(target.Coord) ? field.Rules.Works.TowerBoat : 1)
                 * field.Rules.Terrain[field.Map[target.Coord]] * TraitRules.DamageTaken(target))));
         }
 

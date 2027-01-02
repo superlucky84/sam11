@@ -96,6 +96,25 @@ namespace Sam11.View
             if (any.Likelihood == null) yield return "적장의 기질을 알아내면 가능성이 보입니다.";
         }
 
+        /// <summary>방어 시설이 하는 일 (규칙서 RL-416~418)</summary>
+        public static IEnumerable<string> About(FactionView view, WorkKind kind)
+        {
+            if (kind == WorkKind.Tower)
+            {
+                yield return $"주인의 차례가 끝날 때 {view.Rules.Siege.ShotRange}칸 안의 적 하나를 쏩니다. 배를 탄 적에게는 {view.Rules.Works.TowerBoat:0.#}배로 아픕니다.";
+                yield return "둘레에서 적의 이동이 멈추고, 이 칸에는 누구도 들어가지 못합니다.";
+            }
+            else
+            {
+                yield return "적의 배가 지나가지 못합니다. 주인의 배는 지나가되 이 칸에 멈추지 못합니다.";
+                yield return "옆 칸에서만 끊을 수 있고, 노병은 절반의 힘만 냅니다.";
+            }
+        }
+
+        /// <summary>지은 시설의 주인과 내구</summary>
+        public static string State(KnownWork work, string owner) =>
+            $"{owner}   내구 {work.Defense:N0} / {work.MaxDefense:N0}" + (work.Done ? "" : "   짓는 중 (주인의 다음 차례에 완성)");
+
         public static string Percent(double chance) => $"{chance * 100:0}%";
 
         /// <summary>강과 모래톱이 하는 일 (규칙서 RL-411, RL-412)</summary>
@@ -122,9 +141,9 @@ namespace Sam11.View
             return power < 1 ? open + $" 주는 피해가 {Percent(1 - power)} 줄고 전법을 못 씁니다." : open;
         }
 
-        /// <summary>적 성의 화살이 닿는 자리에 선 부대에게 알리는 말 (규칙서 RL-403)</summary>
-        public static string Covered(FactionView view, KnownCastle castle, KnownUnit unit) =>
-            $"{castle.Title()}의 화살이 닿는 자리입니다. 겨누면 −{Combat.ShotDamage(view, castle, unit):N0}";
+        /// <summary>적 성이나 화살탑의 화살이 닿는 자리에 선 부대에게 알리는 말 (규칙서 RL-403, RL-417)</summary>
+        public static string Covered(FactionView view, IShooter shooter, KnownUnit unit) =>
+            $"{shooter.Title()}의 화살이 닿는 자리입니다. 겨누면 −{Combat.ShotDamage(view, shooter, unit):N0}";
 
         /// <summary>거점의 성벽이 하는 일 (규칙서 RL-403, RL-407, RL-409, RL-410)</summary>
         public static IEnumerable<string> About(FactionView view, KnownCastle castle)

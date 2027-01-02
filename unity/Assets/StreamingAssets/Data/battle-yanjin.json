@@ -31,7 +31,11 @@
     ".ff...f...=...f.....fff."
   ],
   "gates": [
-    {"id": "yanjin", "name": "연진", "hanja": "延津", "coord": {"q": 6, "r": 10}, "factionId": "wei", "troops": 11000, "defense": 7500, "maxDefense": 7500}
+    {"id": "yanjin", "name": "연진", "hanja": "延津", "coord": {"q": 6, "r": 10}, "factionId": "wei", "troops": 11000, "defense": 7500, "maxDefense": 7500, "towers": 2, "chains": 1}
+  ],
+  "narrows": [
+    {"name": "서쪽 모래톱", "cells": [{"q": 4, "r": 9}, {"q": 4, "r": 8}, {"q": 3, "r": 8}, {"q": 2, "r": 8}, {"q": 1, "r": 8}, {"q": 0, "r": 8}]},
+    {"name": "동쪽 모래톱", "cells": [{"q": 9, "r": 9}, {"q": 10, "r": 9}, {"q": 11, "r": 9}]}
   ],
   "factions": [
     {"id": "wei", "name": "조조군", "shortName": "조", "leaderId": "cao_cao", "color": "#2B5B84", "accentColor": "#7FB3D5", "isPlayerDefault": true},
@@ -44,11 +48,11 @@
     {"id": "wei-2", "factionId": "wei", "commanderId": "xiahou_yuan", "deputyIds": [], "branch": "bow", "troops": 6000, "morale": 80, "food": 3000, "coord": {"q": 4, "r": 11}, "facing": 1},
     {"id": "wei-3", "factionId": "wei", "commanderId": "cao_ren", "deputyIds": ["li_dian"], "branch": "halberd", "troops": 6500, "morale": 80, "food": 3000, "coord": {"q": 2, "r": 11}, "facing": 2},
     {"id": "wei-4", "factionId": "wei", "commanderId": "yu_jin", "deputyIds": [], "branch": "spear", "troops": 6000, "morale": 80, "food": 3000, "coord": {"q": 8, "r": 11}, "facing": 1},
-    {"id": "lu-1", "factionId": "lu", "commanderId": "lu_bu", "deputyIds": ["chen_gong"], "branch": "cavalry", "troops": 7000, "morale": 80, "food": 3000, "coord": {"q": 9, "r": 3}, "facing": 4},
-    {"id": "lu-2", "factionId": "lu", "commanderId": "gao_shun", "deputyIds": [], "branch": "halberd", "troops": 6500, "morale": 80, "food": 3000, "coord": {"q": 3, "r": 4}, "facing": 4},
-    {"id": "lu-3", "factionId": "lu", "commanderId": "zhang_liao", "deputyIds": [], "branch": "bow", "troops": 6000, "morale": 80, "food": 3000, "coord": {"q": 9, "r": 4}, "facing": 4},
-    {"id": "lu-4", "factionId": "lu", "commanderId": "zang_ba", "deputyIds": [], "branch": "halberd", "troops": 6000, "morale": 80, "food": 3000, "coord": {"q": 12, "r": 4}, "facing": 5},
-    {"id": "lu-5", "factionId": "lu", "commanderId": "cao_xing", "deputyIds": ["song_xian"], "branch": "bow", "troops": 6000, "morale": 80, "food": 3000, "coord": {"q": 6, "r": 4}, "facing": 4},
-    {"id": "lu-6", "factionId": "lu", "commanderId": "wei_xu", "deputyIds": [], "branch": "spear", "troops": 5500, "morale": 80, "food": 3000, "coord": {"q": 15, "r": 3}, "facing": 5}
+    {"id": "lu-1", "factionId": "lu", "commanderId": "lu_bu", "deputyIds": ["chen_gong"], "branch": "cavalry", "troops": 7500, "morale": 80, "food": 3000, "coord": {"q": 9, "r": 3}, "facing": 4},
+    {"id": "lu-2", "factionId": "lu", "commanderId": "gao_shun", "deputyIds": [], "branch": "halberd", "troops": 7000, "morale": 80, "food": 3000, "coord": {"q": 3, "r": 4}, "facing": 4},
+    {"id": "lu-3", "factionId": "lu", "commanderId": "zhang_liao", "deputyIds": [], "branch": "bow", "troops": 6500, "morale": 80, "food": 3000, "coord": {"q": 9, "r": 4}, "facing": 4},
+    {"id": "lu-4", "factionId": "lu", "commanderId": "zang_ba", "deputyIds": [], "branch": "halberd", "troops": 6500, "morale": 80, "food": 3000, "coord": {"q": 12, "r": 4}, "facing": 5},
+    {"id": "lu-5", "factionId": "lu", "commanderId": "cao_xing", "deputyIds": ["song_xian"], "branch": "bow", "troops": 6500, "morale": 80, "food": 3000, "coord": {"q": 6, "r": 4}, "facing": 4},
+    {"id": "lu-6", "factionId": "lu", "commanderId": "wei_xu", "deputyIds": [], "branch": "spear", "troops": 6000, "morale": 80, "food": 3000, "coord": {"q": 15, "r": 3}, "facing": 5}
   ]
 }

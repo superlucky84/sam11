@@ -148,6 +148,12 @@ namespace Sam11.Core
                 FactionView view = ViewFor(unit.FactionId);
                 KnownUnit known = view.Unit(unit.Id);
                 if (known.Own.Duty == Duty.Confused) return;
+                AutoStep work = Strategist.Build(view, known);
+                if (work != null)
+                {
+                    Carry(unit, work);
+                    return;
+                }
                 unit.Order = Strategist.WantsRest(view, known) ? null : Strategist.ChooseOrder(view, known);
                 if (Strategist.WantsFocus(view, known)) Concentrate(unit);
                 if (unit.Order == null) return;
@@ -222,6 +228,8 @@ namespace Sam11.Core
                 case ActionKind.Confuse: return Confuse(unit, Enemy(unit, action.TargetId));
                 case ActionKind.Siege: return Siege(unit, _state.Castle(action.TargetId));
                 case ActionKind.Enter: return Enter(unit, _state.Castle(action.TargetId));
+                case ActionKind.Build: return Build(unit, action.Work, action.At);
+                case ActionKind.Raze: return Raze(unit, _state.Work(action.TargetId));
                 default:
                     unit.Acted = true;
                     return null;
@@ -427,6 +435,34 @@ namespace Sam11.Core
             return null;
         }
 
+        /// <summary>방어 시설을 짓기 시작한다 (규칙서 RL-416).</summary>
+        private string Build(UnitState unit, WorkKind kind, HexCoord at)
+        {
+            string error = Works.BuildError(_state, unit, unit.Coord, kind, at);
+            if (error != null) return error;
+            unit.Acted = unit.Worked = true;
+            WorkState work = Works.Build(_state, unit, kind, at);
+            Emit(new WorkBegun { UnitId = unit.Id, Work = new KnownWork(work) },
+                $"{Korean.Subject(unit.Name)} {(kind == WorkKind.Tower ? "화살탑을 짓기" : "물목에 쇠사슬을 치기")} 시작했습니다. 다음 차례에 다 됩니다.");
+            return null;
+        }
+
+        /// <summary>적의 시설을 친다 (규칙서 RL-419).</summary>
+        private string Raze(UnitState unit, WorkState work)
+        {
+            if (work == null || work.FactionId == unit.FactionId) return "부술 적의 시설이 없습니다.";
+            if (!Works.InReach(_state, unit, unit.Coord, work))
+                return work.Kind == WorkKind.Chain ? "쇠사슬은 바로 옆 칸에서만 끊습니다." : "공격이 닿지 않는 거리입니다.";
+            unit.Acted = unit.Worked = true;
+            int damage = Works.Raze(_state, unit, work);
+            work.Defense -= damage;
+            if (work.Defense <= 0) _state.Works.Remove(work);
+            string name = Korean.Object(Works.Name(work.Kind));
+            Emit(new WorkHit { AttackerId = unit.Id, Damage = damage, Work = new KnownWork(work) }, $"{Korean.Subject(unit.Name)} {name} "
+                + (work.Defense > 0 ? $"쳐서 내구를 {damage:N0} 깎았습니다. {work.Defense:N0} 남았습니다." : work.Kind == WorkKind.Chain ? "끊었습니다!" : "무너뜨렸습니다!"));
+            return null;
+        }
+
         private void Capture(CastleState castle, string factionId)
         {
             castle.FactionId = factionId;
@@ -506,7 +542,7 @@ namespace Sam11.Core
                 default:
                     return !_state.Map.TryGet(order.Coord, out Terrain terrain)
                            || Movement.TerrainCost(terrain, unit.Profile.Move) == Movement.Impassable
-                           || _state.CastleAt(order.Coord) != null || !_state.Leads(unit, order.Coord)
+                           || _state.CastleAt(order.Coord) != null || _state.WorkAt(order.Coord) != null || !_state.Leads(unit, order.Coord)
                         ? "부대가 설 수 없는 칸입니다." : null;
             }
         }
@@ -517,7 +553,7 @@ namespace Sam11.Core
             _leftToOfficers = false;
             List<UnitState> units = _state.Units.Where(u => u.FactionId == factionId).ToList();
             Rest(units);
-            foreach (CastleState castle in _state.Castles.Where(c => c.FactionId == factionId)) Shoot(castle);
+            foreach (IShooter shooter in _state.Shooters().Where(s => s.FactionId == factionId)) Shoot(shooter);
             if (WinnerId != null) return;
             foreach (UnitState unit in units)
             {
@@ -540,15 +576,15 @@ namespace Sam11.Core
             BeginTurn();
         }
 
-        /// <summary>거점이 다가온 적 하나를 쏜다 (규칙서 RL-403).</summary>
-        private void Shoot(CastleState castle)
+        /// <summary>거점이나 화살탑이 다가온 적 하나를 쏜다 (규칙서 RL-403, RL-417).</summary>
+        private void Shoot(IShooter shooter)
         {
-            ShotForecast shot = WinnerId != null ? null : Combat.Shoot(_state, castle);
+            ShotForecast shot = WinnerId != null ? null : Combat.Shoot(_state, shooter);
             if (shot == null) return;
             UnitState target = _state.Unit(shot.TargetId);
             target.Troops -= shot.Damage;
-            Emit(new CastleShot { CastleId = castle.Id, TargetId = target.Id, Damage = shot.Damage, TargetTroops = target.Troops },
-                $"{castle.Name}에서 쏜 화살에 {Korean.Subject(target.Name)} {shot.Damage:N0}명을 잃었습니다.");
+            Emit(new ShotFired { ShooterId = shooter.Id, TargetId = target.Id, Damage = shot.Damage, TargetTroops = target.Troops },
+                $"{(shooter is ICastle castle ? castle.Name : shooter.Title())}에서 쏜 화살에 {Korean.Subject(target.Name)} {shot.Damage:N0}명을 잃었습니다.");
             if (target.Troops <= 0) Rout(target, null);
         }
 
@@ -578,6 +614,11 @@ namespace Sam11.Core
                 Tell(unit.FactionId, $"{Korean.Subject(unit.Name)} 멈춰 적을 살폈습니다.");
                 foreach (string enemyId in step.Studied) Learn(unit.FactionId, _state.Unit(enemyId));
             }
+            Carry(unit, step);
+        }
+
+        private void Carry(UnitState unit, AutoStep step)
+        {
             string error = (step.MoveTo.HasValue ? MoveTo(unit, step.MoveTo.Value) : null) ?? Perform(unit, step.Action);
             if (error != null) throw new InvalidOperationException($"{unit.Name}의 자동 판단을 실행하지 못했다: {error}");
         }
@@ -589,6 +630,11 @@ namespace Sam11.Core
             Emit(new TurnBegan { FactionId = factionId, Turn = _state.Turn });
             foreach (CastleState castle in _state.Castles.Where(c => c.FactionId == factionId))
                 castle.Defense = Math.Min(castle.MaxDefense, castle.Defense + (int)rules.CastleRepair);
+            foreach (WorkState work in _state.Works.Where(w => w.FactionId == factionId && !w.Done))
+            {
+                Works.Complete(work, _state.Rules.Works);
+                Emit(new WorkFinished { Work = new KnownWork(work) }, work.Kind == WorkKind.Tower ? "화살탑이 다 지어졌습니다." : "쇠사슬이 팽팽하게 당겨졌습니다.");
+            }
 
             List<UnitState> units = _state.Units.Where(u => u.FactionId == factionId).ToList();
             foreach (UnitState unit in units)

@@ -615,7 +615,7 @@ Files:
 
 ## Phase 20 — Unity 첫 전투판: 규칙과 화면을 함께 (진행 중)
 
-Refs: RQ-20, RQ-21, RQ-22, RQ-24, RQ-25, RQ-27, RQ-29, RQ-30, RQ-31, RQ-32, RQ-33, RQ-34, RQ-35, RQ-36, RQ-37, RQ-38, RQ-39, DC-21, DC-22, DC-23, DC-24, DC-25, DC-27, DC-28, DC-30, DC-32, DC-33, DC-34, DC-35, DC-36, DC-37, DC-38, DC-39, DC-40, DC-41, DC-42, DC-43, DC-44, DC-45, DC-46, DC-47, DC-48, DC-49, DC-50, M-21, M-22, M-24, M-25, M-27, M-29, M-30, M-31, M-32, M-33, M-34, M-35, M-36, M-37, M-38, M-39, M-40, M-41, M-42, M-43, M-44, M-45
+Refs: RQ-20, RQ-21, RQ-22, RQ-24, RQ-25, RQ-27, RQ-29, RQ-30, RQ-31, RQ-32, RQ-33, RQ-34, RQ-35, RQ-36, RQ-37, RQ-38, RQ-39, DC-21, DC-22, DC-23, DC-24, DC-25, DC-27, DC-28, DC-30, DC-32, DC-33, DC-34, DC-35, DC-36, DC-37, DC-38, DC-39, DC-40, DC-41, DC-42, DC-43, DC-44, DC-45, DC-46, DC-47, DC-48, DC-49, DC-50, DC-51, M-21, M-22, M-24, M-25, M-27, M-29, M-30, M-31, M-32, M-33, M-34, M-35, M-36, M-37, M-38, M-39, M-40, M-41, M-42, M-43, M-44, M-45, M-46
 
 진입 조건은 Phase 19 완료다. 엔진을 다 만든 뒤 화면을 붙이지 않고, 작은 전투 하나를 규칙과 화면까지 함께 만들어 일찍 해 본다.
 
@@ -637,7 +637,7 @@ Refs: RQ-20, RQ-21, RQ-22, RQ-24, RQ-25, RQ-27, RQ-29, RQ-30, RQ-31, RQ-32, RQ-3
 - [x] Phase 20-15: 이름표와 목록의 초상화를 얼굴 위주로 잘라 또렷하게 보이고, 다가갈수록 크게 한다(RQ-22).
 - [x] Phase 20-16: 수묵 화풍을 켜고 끌 수 있는 화면 효과로 시험한다. 붓 윤곽선, 먹의 농담, 종이 결을 넣고 속도를 잰다(RQ-39, DC-49).
 - [x] Phase 20-17: 항구에서 배를 타고 모래톱에 내리는 싸움을 만든다. 배에서 강가의 성벽을 치되 점령은 뭍에서 한다. 연진을 지키거나 치는 전장을 만든다(RQ-38, RL-411~415, DC-50).
-- [ ] Phase 20-18: 강가에 짓는 화살탑과 물길을 막는 쇠사슬을 만든다(RQ-38, 규칙서 16장).
+- [x] Phase 20-18: 강둑에 화살탑을 짓고 모래톱 앞 물목을 쇠사슬로 막는다. 상대는 부수거나 돌아가고, AI도 짓고 부순다(RQ-38, RL-416~419, DC-51).
 - [ ] 지형이 만드는 전법, 계략, 불을 데이터 파일 기반으로 구현한다.
 - [ ] 병과 숙련과 진화(규칙서 15장)를 기병과 노병에서 시험한다. 노병의 단계별 효과는 만들기 전에 규칙서에 먼저 적는다.
 - [ ] 둑, 언 강, 진창, 불탄 숲을 칸의 상태로 구현한다.
@@ -1787,6 +1787,58 @@ Files:
 - `unity/Packages/com.sam11.core/Tests/BattleTests.cs` (modified)
 - `unity/Packages/com.sam11.core/Tests/CombatTests.cs` (modified)
 - `unity/Packages/com.sam11.core/Tests/TestBattle.cs` (modified)
+
+### Phase 20-18 결과 (2027-01-02)
+
+- **짓기**: 뭍에 선 부대의 카드에 [화살탑 (남은 2)]와 [쇠사슬 (남은 1)]이 있다. 누르면 이번 턴에 지을 수 있는 칸이 초록색이 되고, 그 칸을 누르면 하는 일과 내구, 탑의 화살이 닿는 칸을 보여 준 뒤 [다가가서 짓기]를 묻는다. 짓는 동안은 뼈대와 말뚝만 서고, 다음 제 차례에 다 지어진다. 쇠사슬은 물목의 어느 칸을 눌러도 물목 전체를 막는다.
+- **화살탑의 사격**: 성의 사격과 같은 계산을 `IShooter` 하나로 함께 쓴다. 누구를 쏠지는 [진행] 위의 요약에 미리 보인다. 배를 탄 적에게는 1.5배다.
+- **부수기**: 적의 시설을 누르면 깎을 내구나 "한 번에 끊깁니다!"를 미리 보이고 [다가가서 부수기]나 [다가가서 끊기]를 묻는다. 맡긴 부대와 AI는 길을 막는 시설을 부수는 데 드는 턴만큼 먼 길로 셈해, 부술지 돌아갈지를 정한다. AI도 물목에 쇠사슬을 치고 강둑에 탑을 짓는다.
+- **고친 것**: 여포군의 병력을 늘린 뒤로 고순이 짓는 중인 쇠사슬을 매번 혼자 한 번에 끊어, AI끼리 싸우면 쇠사슬이 한 번도 완성되지 않았다. 쇠사슬의 내구를 1800에서 2200으로 올려 두 부대가 힘을 모아야 한 턴에 끊게 했다.
+- **연진의 승률** (300판, 조조군/여포군): AI끼리 58/42, 조조군을 지휘하면 61/39, 여포군을 지휘하면 55/45, 가운데 9턴. 대응 하나만 고집하면 조조군은 굳게 지키기 60%, 흘려 물러나기 18%이고, 여포군은 25%와 65%다. 지키는 쪽에 시설이 생긴 만큼 여포군 여섯 부대의 병력을 500씩 늘렸다. 복양과 호로관은 시설이 없어 그대로다.
+- **속도** (M4, 2880×1790, 담채): 같은 자리에서 시설이 없을 때 63.9, 탑과 쇠사슬을 세운 뒤 62.0 FPS.
+- **확인**: 명령줄 시험 147개, Unity 시험 208개 통과. M4 앱에서 탑과 쇠사슬 짓기, 탑의 사격, 배로 쇠사슬 끊기, 배에서 탑 무너뜨리기를 해 보았고, 지키는 쪽으로 한 판을 승패까지 자동으로 넘겨 오류가 없음을 보았다. 어느 쪽을 막을지 고민이 되는지와 재미는 사용자가 볼 것(M-46).
+
+Files:
+- `art/build.py` (modified)
+- `art/works.py` (added)
+- `core-tests/Balance.cs` (modified)
+- `core-tests/Watch.cs` (modified)
+- `docs/DESIGN.md` (modified)
+- `docs/IMPLEMENT.md` (modified)
+- `docs/MANUAL_TEST_CHECKLIST.md` (modified)
+- `docs/REQUIREMENTS.md` (modified)
+- `docs/RULES.md` (modified)
+- `handsoff.md` (modified)
+- `unity/Assets/Art/Resources/Models/work_boom.fbx` (added)
+- `unity/Assets/Art/Resources/Models/work_chain.fbx` (added)
+- `unity/Assets/Art/Resources/Models/work_pile.fbx` (added)
+- `unity/Assets/Art/Resources/Models/work_tower.fbx` (added)
+- `unity/Assets/Art/Resources/Models/work_work.fbx` (added)
+- `unity/Assets/Scripts/Tests/BarrierTests.cs` (added)
+- `unity/Assets/Scripts/View/Barriers.cs` (added)
+- `unity/Assets/Scripts/View/CommandDesk.cs` (modified)
+- `unity/Assets/Scripts/View/Director.cs` (modified)
+- `unity/Assets/Scripts/View/HexPaint.cs` (modified)
+- `unity/Assets/Scripts/View/Words.cs` (modified)
+- `unity/Assets/StreamingAssets/Data/battle-yanjin.json` (modified)
+- `unity/Assets/StreamingAssets/Data/rules.json` (modified)
+- `unity/Packages/com.sam11.core/Runtime/AutoPilot.cs` (modified)
+- `unity/Packages/com.sam11.core/Runtime/Battle.cs` (modified)
+- `unity/Packages/com.sam11.core/Runtime/BattleState.cs` (modified)
+- `unity/Packages/com.sam11.core/Runtime/Battlefield.cs` (modified)
+- `unity/Packages/com.sam11.core/Runtime/Combat.cs` (modified)
+- `unity/Packages/com.sam11.core/Runtime/Events.cs` (modified)
+- `unity/Packages/com.sam11.core/Runtime/FactionView.cs` (modified)
+- `unity/Packages/com.sam11.core/Runtime/GameData.cs` (modified)
+- `unity/Packages/com.sam11.core/Runtime/Movement.cs` (modified)
+- `unity/Packages/com.sam11.core/Runtime/Orders.cs` (modified)
+- `unity/Packages/com.sam11.core/Runtime/Rules.cs` (modified)
+- `unity/Packages/com.sam11.core/Runtime/Strategist.cs` (modified)
+- `unity/Packages/com.sam11.core/Runtime/Works.cs` (added)
+- `unity/Packages/com.sam11.core/Tests/BattleTests.cs` (modified)
+- `unity/Packages/com.sam11.core/Tests/CombatTests.cs` (modified)
+- `unity/Packages/com.sam11.core/Tests/TestBattle.cs` (modified)
+- `unity/Packages/com.sam11.core/Tests/WorkTests.cs` (added)
 
 ## Phase 21 — C# 규칙 엔진 2: 거점·내정·인물·작전·외교·AI (예정)
 

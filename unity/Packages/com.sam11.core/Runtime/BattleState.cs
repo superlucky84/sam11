@@ -62,6 +62,8 @@ namespace Sam11.Core
         public string FactionId { get; set; }
         public int Troops { get; set; }
         public int Defense { get; set; }
+        public int Towers { get; set; }
+        public int Chains { get; set; }
 
         public CastleState(Stronghold place)
         {
@@ -76,6 +78,8 @@ namespace Sam11.Core
             Defense = place.Defense;
             MaxDefense = place.MaxDefense;
             Thick = place.Thick;
+            Towers = place.Towers;
+            Chains = place.Chains;
         }
     }
 
@@ -86,6 +90,9 @@ namespace Sam11.Core
         public readonly Scenario Scenario;
         public readonly List<UnitState> Units;
         public readonly List<CastleState> Castles;
+        public readonly List<WorkState> Works = new List<WorkState>();
+        /// <summary>지금까지 지은 시설의 수. 이름표를 겹치지 않게 짓는다.</summary>
+        public int Built;
         /// <summary>세력마다 기질을 알아낸 적장</summary>
         public readonly Dictionary<string, HashSet<string>> KnownDispositions;
         public int Turn = 1, Active;
@@ -93,6 +100,8 @@ namespace Sam11.Core
 
         IReadOnlyList<ICombatant> IBattlefield.Units => Units;
         IReadOnlyList<ICastle> IBattlefield.Castles => Castles;
+        IReadOnlyList<IWork> IBattlefield.Works => Works;
+        public IReadOnlyList<Narrow> Narrows => Scenario.Narrows;
 
         public BattleState(GameData data)
         {
@@ -106,6 +115,7 @@ namespace Sam11.Core
 
         public string ActiveFactionId => Scenario.Factions[Active].Id;
         public UnitState Unit(string id) => Units.FirstOrDefault(u => u.Id == id);
+        public WorkState Work(string id) => Works.FirstOrDefault(w => w.Id == id);
         public CastleState Castle(string id) => Castles.FirstOrDefault(c => c.Id == id);
         public string FactionName(string id) => Scenario.Factions.First(f => f.Id == id).Name;
     }
