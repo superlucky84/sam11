@@ -98,17 +98,17 @@ namespace Sam11.View
         public float Speed => Horse ? 36 : _branch.IsEngine() ? 15 : 24;
 
         /// <param name="density">병사 수의 배율. 성능을 잴 때 올린다.</param>
-        public Squad(UnitSetup unit, Faction faction, Ground ground, SoldierMotion motion, Art art, Material soldier, Material cloth, float density)
+        public Squad(string id, Branch branch, int troops, Faction faction, Ground ground, SoldierMotion motion, Art art, Material soldier, Material cloth, float density)
         {
             _ground = ground;
             _motion = motion;
             _soldier = soldier;
             _cloth = cloth;
-            _branch = unit.Branch;
-            _dress = unit.Branch == Branch.Ram ? Branch.Sword : unit.Branch == Branch.Belfry ? Branch.Bow : unit.Branch;
-            _troops = unit.Troops;
+            _branch = branch;
+            _dress = branch == Branch.Ram ? Branch.Sword : branch == Branch.Belfry ? Branch.Bow : branch;
+            _troops = troops;
             _density = density;
-            _random = new Random(StableHash(unit.Id));
+            _random = new Random(StableHash(id));
             string model = _dress.ToString().ToLowerInvariant();
             _meshes = new[] { art.Mesh(model + "_0"), art.Mesh(model + "_1"), art.Mesh(model + "_2") };
             _banner = art.Mesh("banner");
@@ -117,7 +117,7 @@ namespace Sam11.View
             _hull = art.Building;
             if (_branch.IsEngine()) for (int i = 0; i < 2; i++) _engines.Add(new SiegeEngine(!Towers, ground, art));
             float jitter = Horse ? .26f : .11f;
-            for (int i = CountFor(unit.Troops); i > 0; i--)
+            for (int i = CountFor(troops); i > 0; i--)
                 _men.Add(new Man
                 {
                     Jitter = new Vector2(Next(-jitter, jitter), Next(-jitter, jitter)),

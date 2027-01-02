@@ -254,6 +254,9 @@ namespace Sam11.Core
         public KnownWork WorkOn(HexCoord coord) => Works.FirstOrDefault(w => w.Cells.Contains(coord));
         public bool IsOwn(KnownUnit unit) => unit.FactionId == FactionId;
 
+        /// <summary>내 부대를 싸움터에서 물리면 일어날 일 (규칙서 RL-439)</summary>
+        public RetreatForecast PreviewRetreat(KnownUnit unit) => Combat.Retreat(this, unit, unit.Own.Acted);
+
         /// <summary>이번 턴에 더 갈 수 있는 칸 (제자리는 빼고)</summary>
         public IEnumerable<ReachableHex> Reachable(KnownUnit unit) =>
             Movement.Reachable(unit.Coord, unit.Bound ? 0 : unit.Own?.RemainingMove ?? unit.Profile.MoveBudget, this.Query(unit)).Values

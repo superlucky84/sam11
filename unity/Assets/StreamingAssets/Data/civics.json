@@ -5,13 +5,17 @@
   "city": { "monthlyGold": 250, "harvest": 1200 },
   "army": { "troopsPerFood": 40, "desertion": 0.1, "hungerOrder": 8 },
   "order": { "floor": 0.5, "drift": 2, "banditsBelow": 60, "banditsPerPoint": 0.015, "banditsTake": 0.15, "patrolBelow": 70 },
+  "war": {
+    "leastTroops": 1000, "baseTroops": 4000, "troopsPerLead": 60, "pace": 40, "riderMove": 24, "siegeTurns": 10,
+    "recruitMorale": 45, "wallRepair": 0.04, "conquestOrder": 30, "surrender": 0.5
+  },
   "facilities": [
     { "id": "market", "name": "시장", "summary": "달마다 금이 들어옵니다.", "land": ["field", "waterside"], "gold": 600, "work": 220, "monthlyGold": 130 },
     { "id": "farm", "name": "농장", "summary": "석 달마다 병량을 거둡니다. 강가에서는 더 많이 거둡니다.", "land": ["field", "waterside"], "gold": 400, "work": 150, "harvest": 1600 },
     { "id": "granary", "name": "곡창", "summary": "이웃한 농장의 수확을 늘립니다.", "land": ["field", "foothill"], "gold": 300, "work": 110 },
     { "id": "dock", "name": "나루", "summary": "달마다 금이 조금 들어오고, 이웃한 시장의 금을 늘립니다.", "land": ["waterside"], "gold": 500, "work": 200, "monthlyGold": 60 },
     { "id": "station", "name": "역참", "summary": "이웃한 시장의 금을 늘리고, 다른 도시에서 부른 장수가 바로 일을 시작합니다.", "land": ["field"], "gold": 400, "work": 150, "welcomes": true },
-    { "id": "barracks", "name": "병영", "summary": "병사를 모읍니다. 이웃한 농장에서 병사가 농사를 돕습니다.", "land": ["field", "foothill"], "gold": 500, "work": 200 },
+    { "id": "barracks", "name": "병영", "summary": "병사를 모으고 훈련합니다. 이웃한 농장에서 병사가 농사를 돕습니다.", "land": ["field", "foothill"], "gold": 500, "work": 200 },
     { "id": "smithy", "name": "대장간", "summary": "창, 극, 노를 만듭니다.", "land": ["field", "foothill"], "gold": 500, "work": 200 },
     { "id": "mine", "name": "광산", "summary": "달마다 금이 조금 들어오고, 이웃한 대장간이 무기를 더 만듭니다.", "land": ["foothill"], "gold": 600, "work": 260, "monthlyGold": 60 },
     { "id": "stable", "name": "마구간", "summary": "군마를 기릅니다.", "land": ["field"], "gold": 600, "work": 200 },
@@ -28,6 +32,7 @@
   ],
   "jobs": [
     { "id": "recruit", "name": "병사 모으기", "facility": "barracks", "talent": "charm", "gold": 300, "turns": 1, "yield": "troops", "amount": 1600, "order": 6 },
+    { "id": "drill", "name": "훈련", "facility": "barracks", "talent": "lead", "gold": 100, "turns": 1, "yield": "morale", "amount": 10 },
     { "id": "spear", "name": "창 만들기", "facility": "smithy", "talent": "intel", "gold": 250, "turns": 2, "yield": "spear", "amount": 1600 },
     { "id": "halberd", "name": "극 만들기", "facility": "smithy", "talent": "intel", "gold": 250, "turns": 2, "yield": "halberd", "amount": 1600 },
     { "id": "bow", "name": "노 만들기", "facility": "smithy", "talent": "intel", "gold": 250, "turns": 2, "yield": "bow", "amount": 1600 },

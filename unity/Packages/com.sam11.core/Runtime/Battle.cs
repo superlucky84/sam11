@@ -42,6 +42,9 @@ namespace Sam11.Core
             _playerId = playerId;
         }
 
+        /// <summary>실제 상태. 나라와 싸움을 잇는 Campaign만 쓴다 (DC-54).</summary>
+        internal BattleState State => _state;
+
         public Responding Responding { get; set; }
         public string ActiveFactionId => _state.ActiveFactionId;
         public int Turn => _state.Turn;
@@ -72,6 +75,44 @@ namespace Sam11.Core
 
         /// <summary>부장을 보내 산길을 찾는다. 이동과 행동은 쓰지 않는다 (규칙서 RL-426).</summary>
         public Outcome SendScout(string unitId, string officerId) => Run(unitId, unit => Send(unit, officerId));
+
+        /// <summary>부대를 싸움터에서 물린다 (규칙서 RL-439).</summary>
+        public Outcome Withdraw(string unitId) => Run(unitId, unit =>
+        {
+            RetreatForecast retreat = Combat.Retreat(_state, unit, unit.Acted);
+            if (retreat.Error != null) return retreat.Error;
+            unit.Troops -= retreat.Loss;
+            _state.Units.Remove(unit);
+            _state.Gone.Add(new Departed { Unit = unit, How = Departure.Left });
+            Emit(new UnitLeft { UnitId = unit.Id, Loss = retreat.Loss },
+                $"{Korean.Subject(unit.Name)} 싸움터에서 물러났습니다." + (retreat.Loss > 0 ? $" 쫓기며 {retreat.Loss:N0}명을 잃었습니다." : ""));
+            if (!Attacking()) End(_state.Castle(_state.Scenario.Objective.CastleId).FactionId, $"{Korean.Subject(_state.FactionName(unit.FactionId))} 모두 물러났습니다.");
+            return null;
+        });
+
+        /// <summary>지원군이 들어온다 (규칙서 RL-437).</summary>
+        /// <param name="toward">거점에서 본, 지원군이 오는 쪽 (동쪽, 남쪽)</param>
+        internal void Join(UnitSetup setup, (double East, double South) toward)
+        {
+            setup.Coord = Muster.Entry(_state, _state.Castle(_state.Scenario.Objective.CastleId).Coord, new MoveProfile(setup.Branch), toward);
+            var unit = new UnitState(setup, _state.Tactics);
+            _state.Units.Add(unit);
+            Emit(new UnitArrived { Unit = ViewFor(_playerId ?? unit.FactionId).Unit(unit.Id) }, $"지원군 {Korean.Subject(unit.Name)} 도착했습니다! 병사 {unit.Troops:N0}명");
+        }
+
+        /// <summary>싸움이 열릴 때 지키는 부대를 성 밖에 세운다.</summary>
+        /// <param name="toward">거점에서 본, 적이 오는 쪽 (동쪽, 남쪽)</param>
+        internal void Deploy(UnitSetup setup, (double East, double South) toward)
+        {
+            setup.Coord = Muster.Guard(_state, _state.Castle(_state.Scenario.Objective.CastleId), new MoveProfile(setup.Branch), toward);
+            _state.Units.Add(new UnitState(setup, _state.Tactics));
+        }
+
+        /// <summary>나라에서 일어난 일을 그 세력의 눈으로 재생할 수 있게 내준다.</summary>
+        internal IReadOnlyList<BattleEvent> Tidings(string viewerId) => Take(viewerId, null).Events;
+
+        /// <summary>치는 쪽의 부대가 남아 있는지. 정해진 목표가 없으면 늘 참이다.</summary>
+        private bool Attacking() => _state.Scenario.Objective == null || _state.Units.Any(u => u.FactionId == _state.Scenario.Objective.AttackerId);
 
         /// <param name="order">null이면 목표를 지운다.</param>
         public Outcome SetOrder(string unitId, Order order) => Run(unitId, unit =>
@@ -529,6 +570,7 @@ namespace Sam11.Core
             if (Battlefields.Distance(unit.Coord, castle) > 1) return "거점 바로 옆에서만 들어갈 수 있습니다.";
             castle.Troops += unit.Troops;
             _state.Units.Remove(unit);
+            _state.Gone.Add(new Departed { Unit = unit, How = Departure.Entered, CastleId = castle.Id });
             Emit(new UnitEntered { UnitId = unit.Id, CastleId = castle.Id },
                 $"{Korean.Subject(unit.Name)} 병사 {unit.Troops:N0}명과 함께 {castle.Name}에 들어갔습니다.");
             return null;
@@ -538,6 +580,7 @@ namespace Sam11.Core
         private void Rout(UnitState unit, UnitState victor)
         {
             _state.Units.Remove(unit);
+            _state.Gone.Add(new Departed { Unit = unit, How = Departure.Routed });
             Emit(new UnitRouted { UnitId = unit.Id }, $"{Korean.Subject(unit.Name)} 무너졌습니다!");
             if (victor != null && victor.Troops > 0) Stir(victor, MoraleEvent.DefeatEnemy, "적을 무너뜨려");
             foreach (UnitState ally in _state.Units.Where(u => u.FactionId == unit.FactionId
@@ -545,7 +588,7 @@ namespace Sam11.Core
                 Stir(ally, MoraleEvent.AllyFallen, "가까운 아군이 무너져");
 
             Objective goal = _state.Scenario.Objective;
-            if (goal != null && _state.Units.All(u => u.FactionId != goal.AttackerId))
+            if (!Attacking())
                 End(_state.Castle(goal.CastleId).FactionId, $"{Korean.Subject(_state.FactionName(goal.AttackerId))} 부대를 모두 잃었습니다.");
         }
 
@@ -615,7 +658,7 @@ namespace Sam11.Core
             {
                 _state.Turn++;
                 Objective goal = _state.Scenario.Objective;
-                if (goal != null && _state.Turn > goal.LastTurn)
+                if (goal != null && !goal.Allows(_state.Turn))
                 {
                     CastleState castle = _state.Castle(goal.CastleId);
                     End(castle.FactionId, $"{goal.LastTurn}턴 동안 {Korean.Object(castle.Name)} 지켰습니다.");
@@ -699,15 +742,14 @@ namespace Sam11.Core
                 unit.Spirit = Math.Min(unit.Profile.Stats.Charm, unit.Spirit + (int)_state.Rules.Focus.Regen);
                 unit.MovedFrom = null;
                 unit.RemainingMove = unit.Profile.MoveBudget;
-                int need = Math.Max((int)rules.MinFood,
-                    Rules.Round(unit.Troops / rules.TroopsPerFood * TraitRules.FoodNeed(unit.Profile)));
+                int need = Combat.Upkeep(_state.Rules, unit.Troops, unit.Profile);
                 if (unit.Food >= need)
                 {
                     unit.Food -= need;
                     continue;
                 }
                 unit.Food = 0;
-                int loss = Math.Min(unit.Troops, Math.Max((int)rules.MinStarveLoss, Rules.Round(unit.Troops * rules.StarveLoss)));
+                int loss = Combat.Starved(_state.Rules, unit.Troops);
                 unit.Troops -= loss;
                 ShiftMorale(unit, -(int)rules.StarveMorale);
                 Emit(new UnitStarved { UnitId = unit.Id, Loss = loss, Troops = unit.Troops },

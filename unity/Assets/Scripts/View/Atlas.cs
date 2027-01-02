@@ -44,23 +44,34 @@ namespace Sam11.View
         /// <summary>왼쪽 목록. 정보창이 그 아래에 뜬다.</summary>
         internal VisualElement List => _list;
 
-        /// <summary>목록에 내 도시 대신 세력을 보여 주는 중인지</summary>
-        private bool _factions;
+        /// <summary>목록에서 보고 있는 것: 내 도시, 내 부대, 세력</summary>
+        private int _tab;
 
         public bool Wide { get; private set; }
 
         /// <summary>땅 위의 이름표를 놓는 층</summary>
         internal VisualElement Layer => _layer;
 
-        /// <summary>목록의 [내 도시]에 놓을 것을 만든다.</summary>
-        internal Func<IEnumerable<Entry>> Own = Enumerable.Empty<Entry>;
+        /// <summary>목록의 [도시]와 [부대]에 놓을 것을 만든다.</summary>
+        internal Func<IEnumerable<Entry>> Own = Enumerable.Empty<Entry>, Armies = Enumerable.Empty<Entry>;
 
-        /// <summary>고른 전장을 그 세력으로 시작한다 (규칙서 RL-118).</summary>
+        /// <summary>남의 도시 카드에 부대를 보내는 단추를 놓는다.</summary>
+        internal Action<Card, WorldCity> Offer = (card, city) => { };
+
+        internal Roads Roads => _roads;
+
+        /// <summary>전장이 펼쳐져 있는지</summary>
+        internal bool Fighting => _battleId != null;
+
+        /// <summary>전투를 재생하는 중이라 명령을 받지 않는지</summary>
+        internal bool Busy;
+
+        /// <summary>고른 전장을 그 세력으로 연습한다 (규칙서 RL-118).</summary>
         internal Action<BattleSite, string> Begin = (site, side) => { };
 
         /// <param name="home">전장의 성. 멀어지면 다른 성과 함께 커진다. 관문에서 싸우면 null</param>
         /// <param name="gate">전장의 관문. 성에서 싸우면 null</param>
-        /// <param name="battleId">싸우고 있는 도시나 길목</param>
+        /// <param name="battleId">싸우고 있는 도시나 길목. 싸움이 없으면 null</param>
         /// <param name="lots">시설을 짓는 땅이 있는 도시면 그 땅, 아니면 null</param>
         public Atlas(WorldMap map, Passage ways, Domain domain, Continent land, Realm realm, Hud hud, CameraRig rig, Art art, Transform parent, Castle home, Outpost gate, string battleId,
             Func<WorldCity, CityLand> lots)
@@ -93,29 +104,25 @@ namespace Sam11.View
             foreach (KeyValuePair<WorldFaction, (Vector3 At, float Lift)> spot in NameSpots(map, land, realm)) _signs.Add(FactionSign(spot.Key, spot.Value.At, spot.Value.Lift));
 
             _list = Hud.Box(hud.Root, 16, Hud.BarHeight + 10, null, null);
-            _list.style.width = 190;
+            _list.style.width = 212;
             _list.style.backgroundColor = Hud.Thick;
             Hud.Pad(_list, 6, 6);
             _rows = new VisualElement();
             _card = new Pane(hud, hud.CardSpot, _list);
             ShowList();
-            Show(false);
+            // 싸움이 없으면 처음부터 전국 지도다.
+            Show(battleId == null);
         }
 
-        /// <summary>전투가 끝나면 도시 이름 옆의 "전투 중"을 지운다.</summary>
-        public void Peace() => _fighting.style.display = DisplayStyle.None;
-
-        private Label _fighting;
         private readonly string _battleId;
 
         /// <summary>그곳에서 싸우는 중이거나 싸움을 고를 수 있으면 이름 옆에 적는다.</summary>
         private void Mark(VisualElement box, string placeId, bool fighting)
         {
             if (!fighting && Battles.At(placeId) == null) return;
-            Label mark = Hud.Text(box, fighting ? "전투 중" : "전장", 10, fighting ? Hud.Gold : new Color(1, .62f, .45f), true);
+            Label mark = Hud.Text(box, fighting ? "전투 중" : "연습", 10, fighting ? Hud.Gold : new Color(1, .62f, .45f), true);
             mark.style.marginLeft = 5;
             mark.style.textShadow = new TextShadow { color = new Color(0, 0, 0, .95f), offset = new Vector2(1, 1), blurRadius = 3 };
-            if (fighting) _fighting = mark;
         }
 
         /// <summary>그곳에 고를 수 있는 전장이 있으면 카드에 단추를 놓는다.</summary>
@@ -123,7 +130,7 @@ namespace Sam11.View
         {
             BattleSite site = Battles.At(placeId);
             if (site == null) return;
-            card.Rows.Add(($"{site.Name} (가상의 싸움) — {(placeId == _battleId ? "처음부터 다시 시작합니다." : "하던 전투는 그만두게 됩니다.")} 나라 살림은 이어집니다.",
+            card.Rows.Add(($"연습: {site.Name} — 나라와 따로 치르는 가상의 싸움입니다. 하던 판은 그대로 기다립니다.",
                 site.Sides.Select(side => new Choice { Text = side.Text, Do = () => Begin(site, side.FactionId) }).ToList()));
         }
 
@@ -165,7 +172,7 @@ namespace Sam11.View
             return new Sign { Box = box, At = _land.Place(post.At), Faction = faction, Post = post, Name = name, Mark = mark };
         }
 
-        private WorldFaction Owner(WorldPost post) => _map.Factions.First(f => f.Id == post.City.FactionId);
+        private WorldFaction Owner(WorldPost post) => _map.Factions.First(f => f.Id == post.FactionId);
 
         /// <summary>나라 이름의 글자 크기. 큰 나라일수록 크다.</summary>
         public static int NameSize(WorldMap map, WorldFaction faction)
@@ -217,7 +224,7 @@ namespace Sam11.View
 
             var spots = new Dictionary<WorldFaction, (Vector3, float)>();
             // 큰 나라부터, 크기가 같으면 놓을 곳이 적은 나라부터 정한다.
-            foreach ((WorldFaction faction, List<(Vector3, float)> choices) in map.Factions.Select(f => (f, Choices(f))).ToList()
+            foreach ((WorldFaction faction, List<(Vector3, float)> choices) in Standing(map).Select(f => (f, Choices(f))).ToList()
                          .OrderByDescending(x => map.Cities.Count(c => c.FactionId == x.f.Id)).ThenBy(x => x.Item2.Count(c => Crowd(x.f, c) == 0)).ToList())
             {
                 (Vector3 At, float Lift) best = choices.OrderBy(c => Crowd(faction, c)).First();
@@ -226,6 +233,9 @@ namespace Sam11.View
             }
             return spots;
         }
+
+        /// <summary>도시가 하나라도 남은 나라</summary>
+        public static IEnumerable<WorldFaction> Standing(WorldMap map) => map.Factions.Where(f => map.Cities.Any(c => c.FactionId == f.Id));
 
         private Sign FactionSign(WorldFaction faction, Vector3 at, float lift)
         {
@@ -257,10 +267,11 @@ namespace Sam11.View
 
         // ── 조작 ─────────────────────────────
 
-        /// <summary>전장과 전국 지도를 오간다.</summary>
+        /// <summary>전장과 전국 지도를 오간다. 싸움이 없으면 내 도시와 전국을 오간다.</summary>
         public void Toggle()
         {
-            if (Wide) ToField(_rig.Home);
+            if (_battleId == null && _rig.Goal.Distance > PostNames) _rig.Fly(_rig.Home, 0, CityDesk.Visit);
+            else if (_battleId != null && Wide) ToField(_rig.Home);
             else _rig.Fly(_rig.Whole, 0, CameraRig.Farthest);
         }
 
@@ -272,6 +283,15 @@ namespace Sam11.View
         /// <summary>그 자리에 이름이 보이는 도시. 없으면 null</summary>
         public WorldCity CityAt(Vector2 panel) =>
             _signs.FirstOrDefault(s => s.City != null && s.Box.resolvedStyle.display != DisplayStyle.None && s.Box.worldBound.Contains(panel))?.City;
+
+        /// <summary>그 자리에 이름이나 성이 보이는 도시. 없으면 null</summary>
+        public WorldCity CityAt(Vector2 panel, Vector3? ground)
+        {
+            WorldCity named = CityAt(panel);
+            if (named != null || !ground.HasValue) return named;
+            WorldPoint at = _land.ToMap(ground.Value);
+            return _map.Cities.FirstOrDefault(c => c.At.DistanceTo(at) < Castle.Radius * 1.2f * Castle.Scale(_rig.Distance));
+        }
 
         /// <summary>지도에서 누른 곳. 성의 이름을 누르면 그 성, 땅을 누르면 그 땅을 지배하는 나라를 고른다.</summary>
         public void Tap(Vector2 panel, Vector3? ground)
@@ -304,7 +324,7 @@ namespace Sam11.View
             if (post == null) return;
             _post = post;
             List<Road> roads = _ways.Roads.Where(r => r.Route.Posts.Contains(post)).OrderBy(r => r.Route.Length).ToList();
-            _roads.Choose(roads);
+            _roads.Choose(roads.Select(r => r.Route));
             Road main = roads[0];
             Route around = _ways.Between(main.From, main.To, post);
             string pair = $"{main.From.Name}에서 {Korean.Toward(main.To.Name)}";
@@ -340,11 +360,11 @@ namespace Sam11.View
             if (faction != _chosen) _realm.Choose(faction);
             _chosen = faction;
             _post = null;
-            _roads.Choose(_ways.Roads.Where(r => r.From == city || r.To == city));
+            _roads.Choose(_ways.Roads.Where(r => r.From == city || r.To == city).Select(r => r.Route));
             ShowList();
             if (faction == null)
             {
-                _card.Show(null, true);
+                _card.Close();
                 return;
             }
             List<string> cities = _map.Cities.Where(c => c.FactionId == faction.Id).Select(c => c.Name).ToList();
@@ -359,33 +379,36 @@ namespace Sam11.View
                 card.Lines.Insert(0, $"{city.Name}({city.Hanja})의 땅" + (city.Then == null ? "" : $". 이때의 이름은 {city.Then}입니다."));
                 card.Lines.Add("이웃: " + string.Join(", ", _ways.Roads.Where(r => r.From == city || r.To == city).OrderBy(r => r.Route.Length)
                     .Select(r => r.Other(city).Name + (r.Route.Posts.Count == 0 ? "" : $"({string.Join("·", r.Route.Posts.Select(p => p.Name))})"))));
+                Offer(card, city);
                 OfferBattle(card, city.Id);
             }
             _card.Show(card, true);
         }
 
-        /// <summary>왼쪽 목록. [내 도시]와 [세력]을 오간다.</summary>
+        /// <summary>왼쪽 목록. [도시], [부대], [세력]을 오간다 (RQ-32).</summary>
         public void ShowList()
         {
             _list.Clear();
             VisualElement head = Hud.Row(_list);
             head.style.marginBottom = 5;
-            Choice Tab(string name, bool factions) => new Choice { Text = name, Chosen = _factions == factions, Do = () =>
+            void Tab(string name, int tab) => Hud.Press(head, new Choice { Text = name, Chosen = _tab == tab, Do = () =>
             {
-                _factions = factions;
+                _tab = tab;
                 ShowList();
-            } };
-            List<Entry> own = Own().ToList();
-            Hud.Press(head, Tab($"내 도시 {own.Count}", false));
-            Hud.Press(head, Tab($"세력 {_map.Factions.Count}", true));
+            } });
+            List<Entry> own = Own().ToList(), armies = Armies().ToList();
+            Tab($"도시 {own.Count}", 0);
+            Tab($"부대 {armies.Count}", 1);
+            Tab($"세력 {Standing(_map).Count()}", 2);
             _rows.Clear();
             _list.Add(_rows);
-            if (!_factions)
+            if (_tab < 2)
             {
-                foreach (Entry entry in own) _rows.Add(Hud.Item(entry));
+                foreach (Entry entry in _tab == 0 ? own : armies) _rows.Add(Hud.Item(entry));
+                if (_tab == 1 && armies.Count == 0) Hud.Text(_rows, "나가 있는 부대가 없습니다.", 11, Hud.Dim);
                 return;
             }
-            foreach ((WorldFaction faction, int cities) in _map.Factions.Select(f => (f, _map.Cities.Count(c => c.FactionId == f.Id))).OrderByDescending(x => x.Item2))
+            foreach ((WorldFaction faction, int cities) in Standing(_map).Select(f => (f, _map.Cities.Count(c => c.FactionId == f.Id))).OrderByDescending(x => x.Item2))
             {
                 var row = new Button(() =>
                 {
@@ -414,6 +437,7 @@ namespace Sam11.View
         {
             Wide = wide;
             _hud.ShowBattle(!wide);
+            _roads.Show(wide);
             _list.style.display = _card.Box.style.display = _layer.style.display = wide ? DisplayStyle.Flex : DisplayStyle.None;
         }
 

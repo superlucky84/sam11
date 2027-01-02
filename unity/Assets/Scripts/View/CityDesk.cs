@@ -16,7 +16,7 @@ namespace Sam11.View
         /// <summary>이보다 멀면 땅을 고르지 않고 도시만 고른다.</summary>
         private const float Near = 1500;
         /// <summary>도시를 다스릴 때 보는 거리</summary>
-        private const float Visit = 540;
+        internal const float Visit = 540;
         /// <summary>땅의 이름표가 보이는 거리</summary>
         private const float TagsUntil = 1000;
 
@@ -29,12 +29,17 @@ namespace Sam11.View
             public int Plot;
         }
 
+        private readonly Campaign _war;
         private readonly Nation _nation;
         private readonly Hud _hud;
         private readonly Atlas _atlas;
         private readonly CameraRig _rig;
         private readonly Continent _land;
+        /// <summary>벌어진 전투. 없으면 null</summary>
         private readonly CommandDesk _battle;
+        /// <summary>나라와 따로 연습하는 중인지 (규칙서 RL-118)</summary>
+        private readonly bool _practice;
+        private readonly Action _leave, _again;
         private readonly Dictionary<string, Estate> _estates;
         private readonly Pane _card;
         private readonly VisualElement _turn, _rows, _modes;
@@ -51,6 +56,8 @@ namespace Sam11.View
         private bool _auto = true;
         /// <summary>자동으로 고른 까닭</summary>
         private string _why;
+        /// <summary>맡길 장수를 모두 펼쳐 보이는지. 접으면 이 도시의 알맞은 장수 몇 명만 보인다.</summary>
+        private bool _everyone;
         /// <summary>카드가 놓인 뒤 고른 땅이 가렸는지 살필 때까지 남은 화면 수</summary>
         private int _look;
         /// <summary>새로 누른 것이라 접힌 창을 편다.</summary>
@@ -58,17 +65,41 @@ namespace Sam11.View
         /// <summary>허물거나 그만두기를 한 번 눌러 다시 묻는 중인지</summary>
         private bool _sure;
 
+        /// <summary>그 도시에서 부대를 꾸리는 창을 연다.</summary>
+        internal Action<string> Muster = city => { };
+        /// <summary>새 싸움이 벌어졌을 때 부른다.</summary>
+        internal Action<Front> Opened = front => { };
+        /// <summary>열흘이 갔을 때 부른다.</summary>
+        internal Action Passed = () => { };
+        /// <summary>다른 창을 닫아야 할 때 부른다.</summary>
+        internal Action Opening = () => { };
+        /// <summary>길 위의 부대를 보여 준다.</summary>
+        internal Action<string> Follow = army => { };
+        /// <summary>처음부터 다시 하기를 한 번 눌러 다시 묻는 중인지</summary>
+        private bool _restart;
+
+        private bool Busy => _battle != null && _battle.Busy;
+        /// <summary>[진행]이 있는 칸</summary>
+        internal VisualElement Turn => _turn;
+
         public Nation Nation => _nation;
 
-        public CityDesk(Nation nation, Hud hud, Atlas atlas, CameraRig rig, Continent land, CommandDesk battle, Art art, Transform parent)
+        /// <param name="battle">벌어진 전투나 연습 전투. 없으면 null</param>
+        /// <param name="leave">연습을 그만두고 하던 판으로 돌아간다.</param>
+        /// <param name="again">천하를 처음부터 다시 시작한다.</param>
+        public CityDesk(Campaign war, Hud hud, Atlas atlas, CameraRig rig, Continent land, CommandDesk battle, bool practice, Art art, Transform parent, Action leave, Action again)
         {
-            _nation = nation;
+            _war = war;
+            _nation = war.Mine;
+            _practice = practice;
+            _leave = leave;
+            _again = again;
             _hud = hud;
             _atlas = atlas;
             _rig = rig;
             _land = land;
             _battle = battle;
-            _estates = nation.Cities.ToDictionary(c => c.Id, c => new Estate(c, land, art, parent));
+            _estates = _nation.Cities.ToDictionary(c => c.Id, c => new Estate(c, land, art, parent));
             _card = new Pane(hud, hud.CardSpot, atlas.List);
             _turn = Hud.Box(hud.Root, null, null, 16, 16);
             _turn.style.width = 300;
@@ -82,16 +113,23 @@ namespace Sam11.View
             _turn.Add(_modes);
             VisualElement buttons = Hud.Row(_turn);
             buttons.style.marginTop = 8;
-            _go = Hud.Press(buttons, new Choice { Text = "진행", Strong = true, Do = battle.EndTurn });
+            _go = Hud.Press(buttons, new Choice { Text = "진행", Strong = true, Do = Go });
             _go.style.flexGrow = 1;
             _go.style.fontSize = 17;
             _go.style.height = 38;
-            Button back = Hud.Press(buttons, new Choice { Text = "전장으로 (M)", Do = atlas.Toggle });
-            back.style.height = 38;
-            back.style.marginRight = 0;
+            if (battle != null)
+            {
+                Button back = Hud.Press(buttons, new Choice { Text = "전장으로 (M)", Do = atlas.Toggle });
+                back.style.height = 38;
+                back.style.marginRight = 0;
+            }
+            else _go.style.marginRight = 0;
             atlas.Own = Cities;
             Refresh();
         }
+
+        /// <summary>시설이 땅에 서 있는 내 도시. 막 빼앗은 도시는 장면을 다시 열 때 선다.</summary>
+        private IEnumerable<NationCity> Built => _nation.Cities.Where(c => _estates.ContainsKey(c.Id));
 
         private NationCity City => _city == null ? null : _nation.City(_city);
 
@@ -108,7 +146,9 @@ namespace Sam11.View
             WorldCity named = _atlas.CityAt(panel);
             if (named != null) return _nation.City(named.Id) != null && Pick(named.Id, null, true);
             (NationCity city, int? plot) = Under(ground);
-            return city != null && Pick(city.Id, plot);
+            if (city != null) return Pick(city.Id, plot);
+            WorldCity far = _atlas.CityAt(panel, ground);
+            return far != null && _nation.City(far.Id) != null && Pick(far.Id, null, true);
         }
 
         /// <summary>그 땅이 내 도시의 것이면 도시와 땅의 번호</summary>
@@ -116,7 +156,7 @@ namespace Sam11.View
         {
             if (!ground.HasValue || _rig.Distance > Near) return default;
             WorldPoint p = _land.ToMap(ground.Value);
-            foreach (NationCity city in _nation.Cities)
+            foreach (NationCity city in Built)
             {
                 Plot plot = city.Land.At(p);
                 if (plot != null) return (city, plot.Index);
@@ -128,11 +168,11 @@ namespace Sam11.View
         private bool Pick(string city, int? plot, bool fly = false)
         {
             bool again = !fly && _city == city && _plot == plot;
+            Opening();
             Forget();
             _city = again ? null : city;
             _plot = again ? null : plot;
-            // 아래쪽 땅이 카드에 덜 가리게 성을 조금 위에 둔다.
-            if (fly && (_rig.Distance > 900 || !Seen(city))) _rig.Fly(_land.Place(_nation.City(city).Place.At) + Vector3.back * 26, 0, Visit);
+            if (fly && (_rig.Distance > 900 || !Seen(city))) _rig.Fly(ViewOf(city), 0, Visit);
             Start();
             _fresh = true;
             Refresh();
@@ -146,6 +186,7 @@ namespace Sam11.View
             _facility = _job = null;
             _sure = false;
             _auto = true;
+            _everyone = false;
             _why = null;
             _hands.Clear();
         }
@@ -198,15 +239,32 @@ namespace Sam11.View
             Refresh();
         }
 
-        /// <summary>전투를 마치고 나라 살림으로 돌아온다.</summary>
-        public void GoHome() => Pick(_nation.Cities[0].Id, null, true);
+        /// <summary>그 도시로 가서 카드를 연다.</summary>
+        /// <param name="now">날아가지 않고 바로 그곳을 본다.</param>
+        public void GoTo(string city, bool now = false)
+        {
+            Pick(city, null, true);
+            if (now) _rig.Look(ViewOf(city), 0, Visit, true);
+        }
+
+        /// <summary>도시를 다스릴 때 보는 자리. 아래쪽 땅이 카드에 덜 가리게 성을 조금 위에 둔다.</summary>
+        private Vector3 ViewOf(string city) => _land.Place(_nation.City(city).Place.At) + Vector3.back * 26;
 
         // ── 열흘 ─────────────────────────────
 
-        /// <summary>전투가 한 턴 지날 때 함께 부른다.</summary>
-        public void Pass()
+        /// <summary>[진행]. 싸우는 중이면 전투의 차례를 넘기고, 아니면 열흘을 보낸다.</summary>
+        public void Go()
         {
-            IReadOnlyList<CivicEvent> events = _nation.Pass();
+            if (Busy) return;
+            if (_battle != null) _battle.EndTurn();
+            else if (Pass().Opened is Front front) Opened(front);
+        }
+
+        /// <summary>열흘이 간다. 전투가 한 턴 지날 때도 함께 부른다.</summary>
+        public Tidings Pass()
+        {
+            Tidings news = _war.Pass();
+            IReadOnlyList<CivicEvent> events = news.Civics;
             void Together(CivicEventKind kind, string what)
             {
                 List<CivicEvent> all = events.Where(e => e.Kind == kind).ToList();
@@ -220,10 +278,25 @@ namespace Sam11.View
                 _hud.Log(e.Text, bad ? Hud.Red : Hud.Green);
                 if (_atlas.Wide) _hud.Notice(e.Text);
             }
-            _sure = false;
-            _hands.RemoveAll(id => _nation.Stewards.First(s => s.Officer.Id == id).Task != null);
+            foreach (string text in news.Marches)
+            {
+                _hud.Log(text, Hud.Blue);
+                if (_atlas.Wide) _hud.Notice(text);
+            }
+            _sure = _restart = false;
+            _hands.RemoveAll(id => _nation.Stewards.FirstOrDefault(s => s.Officer.Id == id)?.Task != null || _nation.Stewards.All(s => s.Officer.Id != id));
             if (_hands.Count == 0) _auto = true;
             if (City != null) Suggest();
+            Refresh();
+            Passed();
+            return news;
+        }
+
+        /// <summary>부대가 드나들어 도시의 장수와 병사가 바뀌었다.</summary>
+        internal void Renew()
+        {
+            Forget();
+            Start();
             Refresh();
         }
 
@@ -278,16 +351,25 @@ namespace Sam11.View
                 $"{_nation.City(t.CityId).Name} {What(t)} · {t.TurnsLeft}턴", Hud.Green, (Action)(() => Pick(t.CityId, t.Plot, true)))).ToList();
             foreach (NationCity city in _nation.Cities)
                 rows.AddRange(city.Sites.Where(s => s.Halt != null).Select(s => ("멈춘 공사", $"{city.Name} {What(s)}", Hud.Red, (Action)(() => Pick(city.Id, s.Plot.Index, true)))));
+            rows.AddRange(_war.Armies.Select(a => (a.Officers[0].Name, $"{Korean.Toward(_war.Map.Cities.First(c => c.Id == a.GoalId).Name)} {(a.Returning ? "돌아옴" : "행군")} · {a.TurnsLeft}턴", Hud.Blue, (Action)(() => Follow(a.Id)))));
             List<Steward> idle = _nation.Stewards.Where(s => s.Task == null).ToList();
             if (idle.Count > 0) rows.Add(("쉬는 중", Names(idle), Hud.Gold, () => Pick(idle[0].CityId, null, true)));
             Hud.Rows(_rows, $"나라 살림 · {Words.Of(_nation.Date)}", rows);
-            if (!_battle.Over) Hud.AddRow(_modes, "진행하면 전투도 열흘이 갑니다. 공격받으면 대응은", ModesHere());
-            else
+            if (_practice) Hud.AddRow(_modes, "연습 전투 중입니다. 나라의 시간은 멈춰 있고, 진행하면 연습만 한 턴 갑니다.", new List<Choice> { new Choice { Text = "하던 판으로 돌아가기", Do = _leave } });
+            if (_battle != null) Hud.AddRow(_modes, _practice ? "공격받으면 대응은" : "진행하면 전투도 열흘이 갑니다. 공격받으면 대응은", ModesHere());
+            else _hud.ShowDate(Words.Of(_nation.Date), "");
+            if (_practice) return;
+            void Ask(bool sure)
             {
-                Hud.AddRow(_modes, "전투가 끝났습니다. 나라 살림은 이어집니다.", new List<Choice> { new Choice { Text = "처음부터 다시", Do = _battle.Again } });
-                _hud.ShowDate(Words.Of(_nation.Date), "");
-                _atlas.Peace();
+                _restart = sure;
+                ShowTurn();
             }
+            if (!_restart) Hud.AddRow(_modes, null, new List<Choice> { new Choice { Text = "처음부터 다시", Do = () => Ask(true) } });
+            else
+                Hud.AddRow(_modes, "지금까지 한 것이 모두 사라집니다.", new List<Choice>
+                {
+                    new Choice { Text = "정말 처음부터", Strong = true, Do = _again }, new Choice { Text = "그대로 하기", Do = () => Ask(false) },
+                });
         }
 
         private List<Choice> ModesHere()
@@ -333,7 +415,18 @@ namespace Sam11.View
                     Refresh();
                 },
             };
-            return (many ? $"{who} ({_nation.Rules.MostHands}명까지)" : who, idle.Select(s => Hand(s, talent, many)).Prepend(auto).ToList());
+            // 장수가 많으면 알맞은 몇 명만 먼저 보인다. 고른 장수는 늘 보인다.
+            const int Few = 6;
+            int near = Mathf.Min(Few, Mathf.Max(idle.Count(s => s.CityId == _city), 3));
+            List<Steward> shown = _everyone || idle.Count <= Few ? idle : idle.Where((s, i) => i < near || _hands.Contains(s.Officer.Id)).ToList();
+            List<Entry> entries = shown.Select(s => Hand(s, talent, many)).Prepend(auto).ToList();
+            if (shown.Count < idle.Count)
+                entries.Add(new Entry { Name = "더 보기", Text = $"다른 장수 {idle.Count - shown.Count}명", Accent = Hud.Dim, Do = () =>
+                {
+                    _everyone = true;
+                    Refresh();
+                } });
+            return (many ? $"{who} ({_nation.Rules.MostHands}명까지)" : who, entries);
         }
 
         private Card CityCard(NationCity city)
@@ -341,6 +434,11 @@ namespace Sam11.View
             Ledger ledger = _nation.LedgerOf(city);
             CivicPlan plan = _nation.PlanJob(city.Id, null, _job, _hands.FirstOrDefault());
             Undertaking patrol = _nation.TaskAt(city.Id, null);
+            bool anyone = _nation.Stewards.Any(s => s.CityId == city.Id && s.Task == null);
+            (string, List<Choice>) muster = ("싸우러 가거나 다른 도시로 옮기려면", new List<Choice>
+            {
+                new Choice { Text = "부대 꾸리기", Strong = true, Blocked = anyone ? null : "쉬는 장수가 없습니다.", Do = () => Muster(city.Id) },
+            });
             var card = new Card
             {
                 Title = city.Name, Accent = Hud.Gold,
@@ -349,10 +447,18 @@ namespace Sam11.View
                 {
                     $"금은 달마다 +{ledger.MonthlyGold:N0} ({ledger.TurnsToPay}턴 뒤),  병량은 석 달마다 +{ledger.Harvest:N0} ({ledger.TurnsToHarvest}턴 뒤)",
                     $"병사가 열흘마다 병량 {Korean.Object(ledger.Eaten.ToString("N0"))} 먹습니다." + (ledger.Lasts ? "" : " 추수 전에 병량이 떨어집니다!"),
-                    string.Join("   ", new[] { Branch.Spear, Branch.Halberd, Branch.Bow, Branch.Cavalry }.Select((b, i) => $"{new[] { "창", "극", "노", "군마" }[i]} {city.Weapons[b]:N0}")),
+                    string.Join("   ", new[] { Branch.Spear, Branch.Halberd, Branch.Bow, Branch.Cavalry }.Select(b => $"{Words.Arms(b)} {city.Weapons[b]:N0}")),
+                    $"병사의 기력 {city.Morale}   성벽 {city.Defense:N0}" + (city.Defense < city.MaxDefense ? $" / {city.MaxDefense:N0} (조금씩 고쳐집니다)" : ""),
                 },
             };
-            foreach (Steward s in _nation.Stewards.Where(s => s.CityId == city.Id || s.Task?.CityId == city.Id))
+            List<Steward> here = _nation.Stewards.Where(s => s.CityId == city.Id || s.Task?.CityId == city.Id).ToList();
+            // 많으면 이름만 적어 카드가 화면을 넘지 않게 한다.
+            if (here.Count > 4)
+            {
+                if (here.Any(s => s.Task == null)) card.Lines.Add("쉬는 장수: " + Names(here.Where(s => s.Task == null)));
+                if (here.Any(s => s.Task != null)) card.Lines.Add("일하는 장수: " + string.Join(", ", here.Where(s => s.Task != null).Select(s => $"{s.Officer.Name}({What(s.Task)} {s.Task.TurnsLeft}턴)")));
+            }
+            else foreach (Steward s in here)
             {
                 OfficerStats o = s.Officer.Stats;
                 card.Officers.Add((Art.Portrait(s.Officer.PortraitKey), s.Officer.Name,
@@ -362,6 +468,7 @@ namespace Sam11.View
             {
                 card.Forecast.Add($"{Korean.Subject(patrol.Hands[0].Officer.Name)} 순찰하고 있습니다. 치안 +{patrol.Amount}");
                 card.Rows.Add(Quit(patrol, "순찰 그만두기"));
+                card.Rows.Add(muster);
                 _atlas.OfferBattle(card, city.Id);
                 return card;
             }
@@ -370,6 +477,7 @@ namespace Sam11.View
             if (_hands.Count > 0) card.Forecast.Add($"순찰하면 치안 {city.Order} → {city.Order + plan.Amount}. 치안이 높을수록 수입이 늘고, {_nation.Rules.BanditsBelow} 아래면 도적이 듭니다.");
             card.Forecast.AddRange(Gone(plan));
             card.Rows.Add((null, new List<Choice> { Start("순찰 보내기", plan, () => _nation.Begin(city.Id, null, _job, _hands[0])) }));
+            card.Rows.Add(muster);
             _atlas.OfferBattle(card, city.Id);
             return card;
         }
@@ -499,7 +607,8 @@ namespace Sam11.View
                 card.Lists.Add(Hands(job.Talent, false));
                 card.Forecast.AddRange(Why);
                 if (_hands.Count > 0)
-                    card.Forecast.Add($"{Words.Of(job.Yield)} {Held(city, job.Yield):N0} → {Held(city, job.Yield) + plan.Amount:N0} (+{plan.Amount:N0})" + (plan.OrderLoss > 0 ? $",  치안 {city.Order} → {Mathf.Max(0, city.Order - plan.OrderLoss)}" : ""));
+                    card.Forecast.Add($"{Words.Of(job.Yield)} {Held(city, job.Yield):N0} → {Held(city, job.Yield) + plan.Amount:N0} (+{plan.Amount:N0})" + (plan.OrderLoss > 0 ? $",  치안 {city.Order} → {Mathf.Max(0, city.Order - plan.OrderLoss)}" : "")
+                        + (job.Yield == Yield.Troops && _nation.MoraleWith(city, plan.Amount) < city.Morale ? $",  병사의 기력 {city.Morale} → {_nation.MoraleWith(city, plan.Amount)}" : ""));
                 card.Forecast.AddRange(Gone(plan));
                 card.Rows.Add((null, new List<Choice> { Start(job.Name, plan, () => _nation.Begin(city.Id, at, _job, _hands[0])) }));
             }
@@ -566,7 +675,7 @@ namespace Sam11.View
         }
 
         private static int Held(NationCity city, Yield yield) =>
-            yield == Yield.Troops ? city.Troops : yield == Yield.Order ? city.Order : city.Weapons[(Branch)Enum.Parse(typeof(Branch), yield.ToString())];
+            yield == Yield.Troops ? city.Troops : yield == Yield.Order ? city.Order : yield == Yield.Morale ? city.Morale : city.Weapons[(Branch)Enum.Parse(typeof(Branch), yield.ToString())];
 
         /// <summary>되돌릴 수 없는 일은 한 번 더 묻는다.</summary>
         private (string, List<Choice>) Undo(string what, string about, Action act)
@@ -606,7 +715,7 @@ namespace Sam11.View
                 _tags.Add(tag);
                 return tag;
             }
-            foreach (NationCity city in _nation.Cities)
+            foreach (NationCity city in Built)
             foreach (Site site in city.Sites.Where(s => s.Facility != null))
             {
                 Vector3 at = _estates[city.Id].At(site.Plot.Index) + Vector3.back * 17;
@@ -631,7 +740,7 @@ namespace Sam11.View
                     linked.Add(link.Partner);
                 }
             }
-            foreach (NationCity city in _nation.Cities)
+            foreach (NationCity city in Built)
                 for (int i = 0; i < city.Sites.Count; i++)
                     _estates[city.Id].Light(i, city.Id == _city && i == _plot ? Glow.Chosen : city.Id == _hoverCity && i == _hover ? Glow.Hover
                         : city.Id == _city && linked.Contains(i) ? Glow.Linked : Glow.None);
@@ -667,9 +776,9 @@ namespace Sam11.View
             DisplayStyle shown = _atlas.Wide ? DisplayStyle.Flex : DisplayStyle.None;
             _card.Box.style.display = _turn.style.display = shown;
             if (!_atlas.Wide) return;
-            _go.SetEnabled(!_battle.Busy);
-            _go.text = _battle.Busy ? "진행 중" : "진행";
-            _card.Enable(!_battle.Busy);
+            _go.SetEnabled(!Busy);
+            _go.text = Busy ? "진행 중" : "진행";
+            _card.Enable(!Busy);
             if (_look > 0 && --_look == 0 && City != null && _plot.HasValue) Uncover(camera);
             foreach (Tag tag in _tags)
             {

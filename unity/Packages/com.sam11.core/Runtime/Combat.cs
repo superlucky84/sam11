@@ -84,6 +84,16 @@ namespace Sam11.Core
         public double Chance;
     }
 
+    /// <summary>싸움터에서 물러나면 일어날 일</summary>
+    public sealed class RetreatForecast
+    {
+        /// <summary>물러날 수 없으면 그 이유</summary>
+        public string Error;
+        /// <summary>맞닿은 적에게 쫓기는지</summary>
+        public bool Chased;
+        public int Loss;
+    }
+
     /// <summary>
     /// 전투 공식 (규칙서 17장). 난수를 쓰지 않는다.
     /// 상대의 대응은 부르는 쪽이 준다. 실제 판정은 정해진 대응을, 미리보기는 나올 수 있는 대응을 모두 넣는다.
@@ -267,6 +277,24 @@ namespace Sam11.Core
             if (to.Opened) chance += rules.Tactic.OpenHit;
             return Math.Max(rules.Focus.Min, Math.Min(1, chance));
         }
+
+        /// <summary>싸움터에서 물러나면 잃는 것 (규칙서 RL-439)</summary>
+        public static RetreatForecast Retreat(IBattlefield field, ICombatant unit, bool acted)
+        {
+            bool chased = field.Units.Any(u => u.FactionId != unit.FactionId && u.Troops > 0 && Hex.Distance(u.Coord, unit.Coord) == 1);
+            return new RetreatForecast
+            {
+                Error = unit.Composure == Composure.Confused ? "혼란에 빠져 물러나지 못합니다." : unit.Bound ? "발이 묶여 물러나지 못합니다." : acted ? "이번 턴에 이미 행동했습니다." : null,
+                Chased = chased, Loss = chased ? Rules.Round(unit.Troops * field.Rules.Turn.RetreatLoss) : 0,
+            };
+        }
+
+        /// <summary>부대가 열흘에 먹는 병량. 싸울 때나 길을 갈 때나 같다 (규칙서 RL-433).</summary>
+        public static int Upkeep(Rules rules, int troops, UnitProfile unit) =>
+            Math.Max((int)rules.Turn.MinFood, Rules.Round(troops / rules.Turn.TroopsPerFood * TraitRules.FoodNeed(unit)));
+
+        /// <summary>병량이 떨어져 열흘에 달아나는 병사</summary>
+        public static int Starved(Rules rules, int troops) => Math.Min(troops, Math.Max((int)rules.Turn.MinStarveLoss, Rules.Round(troops * rules.Turn.StarveLoss)));
 
         /// <summary>집중할 수 없으면 이유, 할 수 있으면 null (규칙서 RL-219)</summary>
         public static string FocusError(Rules rules, ICombatant unit, int spirit) =>

@@ -128,6 +128,8 @@ namespace Sam11.Core
         public int Towers, Chains;
         /// <summary>차지한 칸 (규칙서 RL-406, RL-407). 가운데 칸이 맨 앞이다.</summary>
         public IReadOnlyList<HexCoord> Footprint;
+
+        internal Stronghold Copy() => (Stronghold)MemberwiseClone();
     }
 
     public sealed class City : Stronghold
@@ -165,12 +167,16 @@ namespace Sam11.Core
         public int? Facing;
     }
 
-    /// <summary>전장의 목표와 기한 (규칙서 RL-114). 공격하는 쪽이 기한 안에 거점을 차지해야 이긴다.</summary>
+    /// <summary>전장의 목표와 기한 (규칙서 RL-114). 공격하는 쪽이 거점을 차지해야 이긴다.</summary>
     public sealed class Objective
     {
         public string AttackerId;
         public string CastleId;
+        /// <summary>마지막 턴. 나라의 싸움에는 기한이 없어 0이다 (규칙서 RL-438).</summary>
         public int LastTurn;
+
+        /// <summary>그 턴까지 시간이 있는지. 기한이 없으면 늘 참이다.</summary>
+        public bool Allows(int turn) => LastTurn == 0 || turn <= LastTurn;
     }
 
     public sealed class Scenario
@@ -200,6 +206,8 @@ namespace Sam11.Core
 
         /// <summary>빼앗고 지킬 수 있는 곳. 주인이 없는 관문은 지형일 뿐이다.</summary>
         public IEnumerable<Stronghold> Strongholds => Cities.Concat<Stronghold>(Gates.Where(g => g.FactionId != null));
+
+        internal Scenario Copy() => (Scenario)MemberwiseClone();
     }
 
     /// <summary>데이터 파일을 읽고 서로 맞는지 검사한다. 잘못된 곳이 있으면 모두 모아 한 번에 알린다.</summary>
@@ -212,6 +220,14 @@ namespace Sam11.Core
         /// <summary>자료에 있는 모든 장수. 시나리오에 나오지 않는 장수도 있다.</summary>
         public IReadOnlyList<Officer> Officers { get; private set; }
         public Scenario Scenario { get; private set; }
+
+        /// <summary>다른 것은 그대로 두고 전장만 바꾼 자료</summary>
+        internal GameData With(Scenario scenario)
+        {
+            var copy = (GameData)MemberwiseClone();
+            copy.Scenario = scenario;
+            return copy;
+        }
 
         /// <param name="readFile">파일 이름을 받아 내용을 돌려준다. 엔진은 파일이 어디 있는지 모른다.</param>
         public static GameData Load(Func<string, string> readFile, string scenarioFile = "scenario-zhongyuan.json")

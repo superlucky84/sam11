@@ -39,8 +39,16 @@ namespace Sam11.Core
             int Turns(KnownUnit u) => Trails.ScoutTurns(view.Rules, Quickest(u).Stats);
             int Hills(KnownUnit u) => view.Map.Coords.Count(c => view.Map[c] == Terrain.Mountain && Trails.InReach(view.Rules, u.Coord, c));
             KnownUnit best = view.Units.Where(u => view.IsOwn(u) && u.Officers.Count > 1 && u.Composure != Composure.Confused && Hills(u) > 0
-                && view.Turn + Turns(u) + RaidTurns <= goal.LastTurn).OrderBy(Turns).ThenByDescending(Hills).FirstOrDefault();
+                && goal.Allows(view.Turn + Turns(u) + RaidTurns)).OrderBy(Turns).ThenByDescending(Hills).FirstOrDefault();
             return best?.Id == unit.Id ? Quickest(unit).Id : null;
+        }
+
+        /// <summary>거점을 얼마나 서둘러 쳐야 하는지 (0~1). 기한이 없는 싸움에서는 남은 병량이 기한이다 (규칙서 RL-438).</summary>
+        private static double Urgency(FactionView view, KnownUnit unit)
+        {
+            const double Ample = 15;
+            if (view.Objective.LastTurn > 0) return (double)view.Turn / view.Objective.LastTurn;
+            return Math.Max(0, 1 - unit.Own.Food / (double)Combat.Upkeep(view.Rules, unit.Troops, unit.Profile) / Ample);
         }
 
         private static bool OnTrail(FactionView view, KnownUnit unit) => view.Map[unit.Coord] == Terrain.Trail;
@@ -75,7 +83,7 @@ namespace Sam11.Core
                 if (wanted <= 0 || !Free(unit)) return null;
                 List<(KnownUnit Unit, int Cost)> line = army.Where(Free).Select(u => (u, Way(u)?.Cost ?? int.MaxValue)).OrderBy(u => u.Item2).Take(wanted).ToList();
                 int cost = line.Where(u => u.Unit.Id == unit.Id).Select(u => u.Cost).DefaultIfEmpty(int.MaxValue).First();
-                if (cost == int.MaxValue || view.Turn + cost / unit.Profile.MoveBudget + 2 > view.Objective.LastTurn) return null;
+                if (cost == int.MaxValue || !view.Objective.Allows(view.Turn + cost / unit.Profile.MoveBudget + 2)) return null;
             }
             return view.SpotAgainst(unit, post) is HexCoord spot && post.Behind(spot) ? Order.Capture(post.Id)
                 : Way(unit) is (HexCoord, int) way ? Order.March(way.Cell) : null;
@@ -229,9 +237,9 @@ namespace Sam11.Core
                 SiegeForecast siege = view.PreviewSiege(unit, castle);
                 double progress = Math.Max((double)siege.WallDamage / castle.Defense, (double)siege.TroopsDamage / castle.Troops);
                 double value = Math.Min(1, 2 * progress) - .2 * Turns(castle.Cells.SelectMany(c => Hex.Spiral(c, unit.Profile.Range)));
-                // 기한이 다가올수록 들판의 적보다 거점을 먼저 친다.
+                // 남은 시간이 줄수록 들판의 적보다 거점을 먼저 친다.
                 if (goal != null && goal.AttackerId == view.FactionId && goal.CastleId == castle.Id)
-                    value += .1 + .5 * view.Turn / goal.LastTurn;
+                    value += .1 + .5 * Urgency(view, unit);
                 Consider(Order.Capture(castle.Id), value);
             }
             return best;

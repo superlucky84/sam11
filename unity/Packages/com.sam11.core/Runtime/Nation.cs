@@ -33,6 +33,13 @@ namespace Sam11.Core
         public int Troops { get; internal set; }
         /// <summary>치안 (0~100)</summary>
         public int Order { get; internal set; }
+        /// <summary>병사의 기력. 여기서 꾸린 부대는 이 기력으로 나간다 (규칙서 RL-434).</summary>
+        public int Morale { get; internal set; }
+        public int Defense { get; internal set; }
+        public int MaxDefense { get; internal set; }
+        public bool Thick { get; internal set; }
+        /// <summary>성에서 싸움이 벌어졌는지. 그동안 성벽이 저절로 고쳐지지 않는다.</summary>
+        public bool Besieged { get; internal set; }
         public IReadOnlyDictionary<Branch, int> Weapons => Stock;
         public IReadOnlyList<Site> Sites { get; internal set; }
 
@@ -42,7 +49,7 @@ namespace Sam11.Core
         public string Name => Place.Name;
     }
 
-    /// <summary>나라 살림을 맡을 수 있는 장수. 전장에 나간 장수는 들어 있지 않다.</summary>
+    /// <summary>나라 살림을 맡을 수 있는 장수. 부대를 이끌고 나간 장수는 들어 있지 않다.</summary>
     public sealed class Steward
     {
         public Officer Officer { get; internal set; }
@@ -140,33 +147,32 @@ namespace Sam11.Core
     }
 
     /// <summary>
-    /// 한 나라의 살림 (규칙서 5장, DC-44). 전투와 서로를 모르며, 화면이 한 턴에 한 번 Pass를 부른다.
-    /// 다른 나라의 살림은 들어 있지 않다.
+    /// 한 나라의 살림 (규칙서 5장, DC-44). 전투와 서로를 모르며, Campaign이 한 턴에 한 번 Pass를 부르고 부대를 드나들게 한다 (DC-54).
     /// </summary>
     public sealed class Nation
     {
         private readonly List<Undertaking> _tasks = new List<Undertaking>();
         private readonly Rng _rng;
+        private readonly List<NationCity> _cities = new List<NationCity>();
+        private readonly List<Steward> _stewards = new List<Steward>();
 
         public Civics Rules { get; }
         public string FactionId { get; }
         public GameDate Date { get; private set; }
-        public IReadOnlyList<NationCity> Cities { get; }
-        public IReadOnlyList<Steward> Stewards { get; }
+        public IReadOnlyList<NationCity> Cities => _cities;
+        public IReadOnlyList<Steward> Stewards => _stewards;
         public IReadOnlyList<Undertaking> Tasks => _tasks;
 
         /// <param name="readFile">파일 이름을 받아 내용을 돌려준다.</param>
         /// <param name="officers">장수 전체</param>
-        public Nation(Func<string, string> readFile, WorldMap map, IReadOnlyList<Officer> officers, uint seed, string file = "nation-196.json")
+        public Nation(Func<string, string> readFile, WorldMap map, IReadOnlyList<Officer> officers, uint seed, string factionId = "wei", string file = "nation-196.json")
         {
-            JsonValue json = JsonValue.Parse(readFile(file));
+            JsonValue json = JsonValue.Parse(readFile(file)), mine = json["nations"].Items.First(n => n["factionId"].AsString == factionId);
             Rules = Civics.Read(JsonValue.Parse(readFile("civics.json")));
             _rng = Rng.FromSeed(seed);
-            FactionId = json["factionId"].AsString;
+            FactionId = factionId;
             Date = new GameDate(json["year"].AsInt, json["month"].AsInt, json["decade"].AsInt);
-            var cities = new List<NationCity>();
-            var stewards = new List<Steward>();
-            foreach (JsonValue c in json["cities"].Items)
+            foreach (JsonValue c in mine["cities"].Items)
             {
                 string id = c["id"].AsString;
                 WorldCity place = map.Cities.FirstOrDefault(x => x.Id == id) ?? throw new FormatException($"나라 살림: 모르는 도시 {id}");
@@ -175,20 +181,62 @@ namespace Sam11.Core
                 var city = new NationCity
                 {
                     Place = place, Land = land, Gold = c["gold"].AsInt, Food = c["food"].AsInt, Troops = c["troops"].AsInt, Order = c["order"].AsInt,
+                    Morale = c["morale"].AsInt, Defense = c["defense"].AsInt, MaxDefense = c["defense"].AsInt, Thick = c.Find("thick")?.AsBool ?? false,
                     Sites = land.Plots.Select(p => new Site { Plot = p }).ToList(),
                 };
                 foreach (Branch branch in new[] { Branch.Spear, Branch.Halberd, Branch.Bow, Branch.Cavalry })
                     city.Stock[branch] = c["weapons"][branch.ToString().ToLowerInvariant()].AsInt;
                 foreach (JsonValue f in c["facilities"].Items) Settle(city, Find(f.AsString));
-                cities.Add(city);
-                stewards.AddRange(c["officerIds"].Items.Select(o => new Steward
+                _cities.Add(city);
+                _stewards.AddRange(c["officerIds"].Items.Select(o => new Steward
                 {
                     Officer = officers.FirstOrDefault(x => x.Id == o.AsString) ?? throw new FormatException($"나라 살림: 모르는 장수 {o.AsString}"), CityId = id,
                 }));
             }
-            Cities = cities;
-            Stewards = stewards;
         }
+
+        // ── 부대의 드나듦. Campaign만 부른다 (DC-54) ─────────────────────────────
+
+        /// <summary>꾸린 부대를 도시에서 떼어 낸다.</summary>
+        internal void Depart(NationCity city, Army army)
+        {
+            city.Troops -= army.Troops;
+            city.Food -= army.Food;
+            if (city.Stock.ContainsKey(army.Branch)) city.Stock[army.Branch] -= army.Troops;
+            _stewards.RemoveAll(s => army.Officers.Contains(s.Officer));
+        }
+
+        /// <summary>부대가 도시에 들어온다. 살아남은 병사의 무기와 남은 병량도 함께 온다 (규칙서 RL-431, RL-436).</summary>
+        /// <param name="counted">병사가 도시의 병사에 이미 들어 있는지. 싸우는 중에 성으로 들어간 부대가 그렇다.</param>
+        internal void Admit(NationCity city, Army army, bool counted = false)
+        {
+            if (!counted) city.Troops += army.Troops;
+            if (army.Troops > 0) city.Morale = Round(((double)city.Morale * (city.Troops - army.Troops) + army.Morale * army.Troops) / city.Troops);
+            city.Food += army.Food;
+            if (city.Stock.ContainsKey(army.Branch)) city.Stock[army.Branch] += army.Troops;
+            _stewards.AddRange(army.Officers.Select(o => new Steward { Officer = o, CityId = city.Id }));
+        }
+
+        /// <summary>도시를 잃는다. 짓던 것은 멈춘 공사로 남는다 (규칙서 RL-440).</summary>
+        /// <returns>그 도시에 있다가 쫓겨난 장수</returns>
+        internal List<Officer> Lose(NationCity city)
+        {
+            foreach (Undertaking task in _tasks.Where(t => t.CityId == city.Id).ToList())
+                if (task.Into != null) Withdraw(task);
+                else Stop(task);
+            // 다른 도시의 일을 맡아 막 떠난 장수는 그 도시의 사람이 된다.
+            foreach (Steward s in _stewards.Where(s => s.CityId == city.Id && s.Task != null)) s.CityId = s.Task.CityId;
+            List<Officer> away = _stewards.Where(s => s.CityId == city.Id).Select(s => s.Officer).ToList();
+            _stewards.RemoveAll(s => s.CityId == city.Id);
+            _cities.Remove(city);
+            return away;
+        }
+
+        internal void Take(NationCity city) => _cities.Add(city);
+
+        /// <summary>그 장수들이 도시를 떠나면 줄어드는 달마다의 금과 추수</summary>
+        internal (int MonthlyGold, int Harvest) LossWithout(NationCity city, IReadOnlyCollection<Steward> hands) =>
+            (GoldOf(city, Standing) - GoldOf(city, Standing, hands), HarvestOf(city, Standing) - HarvestOf(city, Standing, hands));
 
         /// <summary>처음부터 있던 시설을 지을 수 있는 땅에 놓는다. 들판에 지을 수 있으면 강가와 산기슭은 비워 둔다.</summary>
         private static void Settle(NationCity city, Facility facility)
@@ -419,13 +467,14 @@ namespace Sam11.Core
             double amount = job.Amount * (hands.Count == 0 ? 1 : .5 + Civics.Of(job.Talent, hands[0].Officer.Stats) / 100.0);
             if (site != null && ready) amount *= Bonus(site, job.Facility, city, Standing);
             if (job.Yield == Yield.Troops) amount *= OrderShare(city) * TraitFactor(city, "recruitMultiplier", hands, cityId);
-            else if (job.Yield != Yield.Order) amount *= TraitFactor(city, "weaponYieldMultiplier", hands, cityId);
+            else if (job.Yield != Yield.Order && job.Yield != Yield.Morale) amount *= TraitFactor(city, "weaponYieldMultiplier", hands, cityId);
             return new CivicPlan
             {
                 Error = !ready ? $"{Korean.Subject(job.Facility?.Name ?? "도시")} 있어야 합니다." : TaskAt(cityId, plot) != null ? "이미 일을 하고 있습니다."
-                    : job.Yield == Yield.Order && city.Order >= 100 ? "치안이 더 오르지 않습니다." : Trouble(city, job.Gold, hands),
+                    : job.Yield == Yield.Order && city.Order >= 100 ? "치안이 더 오르지 않습니다."
+                    : job.Yield == Yield.Morale && city.Troops == 0 ? "훈련할 병사가 없습니다." : job.Yield == Yield.Morale && city.Morale >= 100 ? "기력이 더 오르지 않습니다." : Trouble(city, job.Gold, hands),
                 Gold = job.Gold, Travels = travels, Turns = job.Turns + (travels ? 1 : 0), OrderLoss = job.Order, Left = Leaving(hands, cityId),
-                Amount = job.Yield == Yield.Order ? Math.Min(100 - city.Order, Round(amount)) : Round(amount / 10) * 10,
+                Amount = job.Yield == Yield.Order ? Math.Min(100 - city.Order, Round(amount)) : job.Yield == Yield.Morale ? Math.Min(100 - city.Morale, Round(amount)) : Round(amount / 10) * 10,
             };
         }
 
@@ -636,6 +685,7 @@ namespace Sam11.Core
                     events.Add(new CivicEvent { Kind = CivicEventKind.Harvest, CityId = city.Id, Amount = food, Text = $"{city.Name}에서 병량 {Korean.Object(food.ToString("N0"))} 거두었습니다." });
                 }
                 city.Order = Clamp(city.Order + regen - (Date.IsPayday ? Rules.OrderDrift : 0));
+                if (!city.Besieged) city.Defense = Math.Min(city.MaxDefense, city.Defense + Round(city.MaxDefense * Rules.War.WallRepair));
                 if (Date.IsPayday && city.Order < Rules.BanditsBelow && _rng.Chance((Rules.BanditsBelow - city.Order) * Rules.BanditsPerPoint)) Raid(city, events);
             }
             return events;
@@ -674,9 +724,17 @@ namespace Sam11.Core
             string got;
             if (task.Job.Yield == Yield.Troops)
             {
+                int morale = MoraleWith(city, task.Amount);
                 city.Troops += task.Amount;
                 city.Order = Clamp(city.Order - task.Job.Order);
-                got = $"병사 {task.Amount:N0}명을 모았습니다.";
+                got = $"병사 {task.Amount:N0}명을 모았습니다." + (morale < city.Morale ? $" 병사의 기력이 {city.Morale}에서 {Korean.Toward(morale.ToString())} 내려갔습니다." : "");
+                city.Morale = morale;
+            }
+            else if (task.Job.Yield == Yield.Morale)
+            {
+                int before = city.Morale;
+                city.Morale = Clamp(city.Morale + task.Amount);
+                got = $"병사를 훈련해 기력이 {city.Morale - before} 올랐습니다.";
             }
             else if (task.Job.Yield == Yield.Order)
             {
@@ -715,6 +773,10 @@ namespace Sam11.Core
             city.Food -= food;
             events.Add(new CivicEvent { Kind = CivicEventKind.Bandits, CityId = city.Id, Amount = gold, Text = $"{city.Name}에 도적이 들어 금 {gold:N0}, 병량 {Korean.Object(food.ToString("N0"))} 빼앗겼습니다." });
         }
+
+        /// <summary>새 병사가 섞인 뒤의 기력 (규칙서 RL-434)</summary>
+        public int MoraleWith(NationCity city, int recruits) =>
+            city.Troops + recruits == 0 ? city.Morale : Round((city.Morale * (double)city.Troops + Rules.War.RecruitMorale * recruits) / (city.Troops + recruits));
 
         private static int Clamp(int order) => Math.Max(0, Math.Min(100, order));
     }

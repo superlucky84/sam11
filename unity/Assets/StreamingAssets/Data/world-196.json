@@ -99,7 +99,7 @@
     { "id": "mengjin", "name": "맹진", "hanja": "孟津", "cityId": "luoyang", "at": [112.85, 34.8] },
     { "id": "heyang", "name": "하양", "hanja": "河陽", "cityId": "henei", "at": [112.95, 35.3] },
     { "id": "yanjin", "name": "연진", "hanja": "延津", "cityId": "chenliu", "at": [114.05, 34.8] },
-    { "id": "liyang", "name": "여양", "hanja": "黎陽", "cityId": "puyang", "at": [114.2, 35.3] },
+    { "id": "liyang", "name": "여양", "hanja": "黎陽", "cityId": "puyang", "factionId": "wei", "at": [114.2, 35.3] },
     { "id": "baima", "name": "백마", "hanja": "白馬", "cityId": "chenliu", "at": [115.75, 35.1] },
     { "id": "cangting", "name": "창정", "hanja": "倉亭", "cityId": "puyang", "at": [115.35, 36.5] },
     { "id": "gaotang", "name": "고당", "hanja": "高唐", "cityId": "beihai", "at": [116.75, 36.8] },

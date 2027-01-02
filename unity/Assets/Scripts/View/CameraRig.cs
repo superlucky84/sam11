@@ -17,8 +17,8 @@ namespace Sam11.View
         private const float Nearest = 16;
 
         public Continent Ground;
-        /// <summary>전장</summary>
-        public Rect Limit;
+        /// <summary>전장. 싸움이 없으면 null이고, 늘 전국을 본다.</summary>
+        public Rect? Limit;
         /// <summary>전국 지도</summary>
         public Rect World;
         /// <summary>끝까지 물러났을 때 보는 자리</summary>
@@ -34,8 +34,8 @@ namespace Sam11.View
         /// <summary>전투가 아니라 전국을 보고 있는지. 멀리 물러났거나, 전장이 아닌 곳을 본다.</summary>
         public bool Away => _distance > Wide || !InField(_focus, 60 + _distance * .25f);
 
-        private bool InField(Vector3 p, float margin) =>
-            new Rect(Limit.x - margin, Limit.y - margin, Limit.width + margin * 2, Limit.height + margin * 2).Contains(new Vector2(p.x, p.z));
+        private bool InField(Vector3 p, float margin) => Limit is Rect field
+            && new Rect(field.x - margin, field.y - margin, field.width + margin * 2, field.height + margin * 2).Contains(new Vector2(p.x, p.z));
 
         private Camera _eye;
         /// <summary>다른 부품이 Awake에서 먼저 부를 수 있어 처음 쓸 때 찾는다.</summary>
@@ -219,8 +219,9 @@ namespace Sam11.View
         private Vector3 Inside(Vector3 p, float distance)
         {
             float extra = Mathf.Max(0, distance - 120) * 2;
-            Rect r = new Rect(Limit.x - extra, Limit.y - extra, Limit.width + extra * 2, Limit.height + extra * 2);
-            if (distance >= Outside * .98f)
+            Rect r;
+            if (Limit is Rect field && distance < Outside * .98f) r = new Rect(field.x - extra, field.y - extra, field.width + extra * 2, field.height + extra * 2);
+            else
             {
                 float t = distance / Farthest;
                 r = Rect.MinMaxRect(Mathf.Lerp(World.xMin, Whole.x, t), Mathf.Lerp(World.yMin, Whole.z, t), Mathf.Lerp(World.xMax, Whole.x, t), Mathf.Lerp(World.yMax, Whole.z, t));

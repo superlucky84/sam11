@@ -20,6 +20,8 @@ namespace Sam11.View
             public int Facing, MaxTroops;
             /// <summary>이름 옆의 글자와 부대 위의 표식으로 보이는 상태</summary>
             public readonly List<string> States = new List<string>();
+            /// <summary>이 부대에서 본 장수의 이름. 나간 부장도 들어 있다.</summary>
+            public Dictionary<string, string> Officers;
         }
 
         private readonly Scenario _scenario;
@@ -36,10 +38,15 @@ namespace Sam11.View
         private readonly Dictionary<string, Plate> _castlePlates = new Dictionary<string, Plate>();
         private readonly Dictionary<string, KnownWork> _works = new Dictionary<string, KnownWork>();
         private readonly Dictionary<string, string> _owners;     // 거점마다 지금의 주인
+        private readonly Art _art;
+        private readonly float _density;
+        private readonly SoldierMotion _motion = new SoldierMotion();
+        private readonly Material _soldier = Art.Load("Soldier"), _cloth = Art.Load("Banner");
 
         public int Soldiers => _actors.Values.Sum(a => a.Squad.Count);
 
-        public Director(Scenario scenario, Ground ground, TrailPaths trails, Art art, Hud hud, CameraRig rig, Camera camera, float density)
+        /// <param name="view">지금의 전장. 싸움의 한가운데에서 세울 수도 있다 (DC-54).</param>
+        public Director(Scenario scenario, FactionView view, Ground ground, TrailPaths trails, Art art, Hud hud, CameraRig rig, Camera camera, float density)
         {
             _scenario = scenario;
             _ground = ground;
@@ -50,27 +57,10 @@ namespace Sam11.View
             _marks = new Marks(ground);
             _barriers = new Barriers(scenario, ground, art, hud);
             _owners = scenario.Strongholds.ToDictionary(s => s.Id, s => s.FactionId);
-            var motion = new SoldierMotion();
-            Material soldier = Art.Load("Soldier"), cloth = Art.Load("Banner");
-            soldier.SetTexture("_Bones", motion.Texture);
-            foreach (UnitSetup unit in scenario.Units)
-            {
-                Faction faction = scenario.Factions.First(f => f.Id == unit.FactionId);
-                var squad = new Squad(unit, faction, ground, motion, art, soldier, cloth, density);
-                squad.Move(Field.Center(unit.Coord), Field.Yaw(unit.Facing), true);
-                Actor actor = null;
-                _actors[unit.Id] = actor = new Actor
-                {
-                    Squad = squad, Name = unit.Commander.Name, FactionId = unit.FactionId, Branch = unit.Branch, Cell = unit.Coord,
-                    Facing = unit.Facing, MaxTroops = unit.Troops,
-                    Plate = hud.AddPlate(unit.Id, unit.Commander.Name, Field.Parse(faction.AccentColor), Art.Portrait(unit.Commander.PortraitKey),
-                        () =>
-                        {
-                            Vector3 foot = squad.Foot;
-                            return foot + Vector3.up * Marks.Clear(actor.States, foot, camera.transform.position);
-                        }),
-                };
-            }
+            _art = art;
+            _density = density;
+            _soldier.SetTexture("_Bones", _motion.Texture);
+            foreach (KnownUnit unit in view.Units) Add(unit);
             foreach (Stronghold place in scenario.Strongholds)
             {
                 Vector3 top = Field.Center(place.Coord) + Vector3.up * 19;
@@ -80,13 +70,36 @@ namespace Sam11.View
             Settle();
         }
 
+        /// <summary>부대를 전장에 세운다. 바라보는 쪽은 시나리오에 적힌 대로이고, 적히지 않았으면 적의 거점이거나 제 거점의 바깥이다.</summary>
+        private Actor Add(KnownUnit unit)
+        {
+            Faction faction = _scenario.Factions.First(f => f.Id == unit.FactionId);
+            Stronghold goal = _scenario.Strongholds.First();
+            int facing = _scenario.Units.FirstOrDefault(u => u.Id == unit.Id)?.Facing
+                ?? Enumerable.Range(0, 6).OrderBy(i => Hex.Distance(Hex.Neighbor(unit.Coord, i), goal.Coord) * (_owners[goal.Id] == unit.FactionId ? -1 : 1)).First();
+            var squad = new Squad(unit.Id, unit.Profile.Branch, unit.Troops, faction, _ground, _motion, _art, _soldier, _cloth, _density);
+            squad.Move(Field.Center(unit.Coord), Field.Yaw(facing), true);
+            Actor actor = null;
+            return _actors[unit.Id] = actor = new Actor
+            {
+                Squad = squad, Name = unit.Commander.Name, FactionId = unit.FactionId, Branch = unit.Profile.Branch, Cell = unit.Coord, Facing = facing, MaxTroops = unit.MaxTroops,
+                Officers = unit.Officers.Concat(unit.Away == null ? new KnownOfficer[0] : new[] { unit.Away }).ToDictionary(o => o.Id, o => o.Name),
+                Plate = _hud.AddPlate(unit.Id, unit.Commander.Name, Field.Parse(faction.AccentColor), Art.Portrait(unit.Commander.PortraitKey),
+                    () =>
+                    {
+                        Vector3 foot = squad.Foot;
+                        return foot + Vector3.up * Marks.Clear(actor.States, foot, _camera.transform.position);
+                    }),
+            };
+        }
+
         /// <summary>이름표를 지금 아는 정보로 맞춘다.</summary>
         public void Refresh(FactionView view)
         {
             foreach (Trail trail in view.Trails) _trails.Show(trail);
             foreach (KnownUnit unit in view.Units)
             {
-                Actor actor = _actors[unit.Id];
+                if (!_actors.TryGetValue(unit.Id, out Actor actor)) actor = Add(unit);
                 actor.States.Clear();
                 if (unit.Composure == Composure.Confused) actor.States.Add(Marks.Confused);
                 if (unit.Focused) actor.States.Add(Marks.Focused);
@@ -212,9 +225,11 @@ namespace Sam11.View
                         yield return new WaitForSeconds(.9f);
                         break;
                     case UnitEntered entered: yield return Enter(entered); break;
+                    case UnitArrived arrived: yield return Arrive(arrived); break;
+                    case UnitLeft left: yield return Leave(left); break;
                     case ScoutMoved scout:
                         Actor sender = _actors[scout.UnitId];
-                        string officer = _scenario.Units.First(u => u.Id == scout.UnitId).Deputies.First(o => o.Id == scout.OfficerId).Name;
+                        string officer = sender.Officers[scout.OfficerId];
                         _rig.Reveal(sender.Squad.Centre, _camera);
                         _hud.Rise(Above(sender), $"{officer} {(scout.Left ? "떠남" : "돌아옴")}", Hud.Gold, 24);
                         yield return new WaitForSeconds(.8f);
@@ -537,6 +552,47 @@ namespace Sam11.View
             {
                 at = Vector3.MoveTowards(at, gate, actor.Squad.Speed * Time.deltaTime);
                 actor.Squad.Move(at, yaw);
+                yield return null;
+            }
+            _hud.RemovePlate(e.UnitId);
+            _actors.Remove(e.UnitId);
+            actor.Squad.Dispose();
+        }
+
+        /// <summary>지원군이 전장 밖에서 걸어 들어온다 (규칙서 RL-437).</summary>
+        private IEnumerator Arrive(UnitArrived e)
+        {
+            Actor actor = Add(e.Unit);
+            Vector3 to = Field.Center(actor.Cell), middle = Field.Center(_scenario.Strongholds.First().Coord), at = to + (to - middle).normalized * 34;
+            // 전국을 보고 있으면 시점을 빼앗지 않는다.
+            if (!_rig.Away) _rig.Look(to, _rig.Goal.Yaw, Mathf.Clamp(_rig.Goal.Distance, 90, 170));
+            float yaw = YawTo(at, to);
+            actor.Squad.Move(at, yaw, true);
+            _hud.Rise(to + Vector3.up * 9, "지원군!", Hud.Gold, 34);
+            while (at != to)
+            {
+                at = Vector3.MoveTowards(at, to, actor.Squad.Speed * .7f * Time.deltaTime);
+                actor.Squad.Move(at, yaw);
+                yield return null;
+            }
+            yield return new WaitForSeconds(.5f);
+        }
+
+        /// <summary>부대가 적을 등지고 싸움터를 떠난다 (규칙서 RL-439).</summary>
+        private IEnumerator Leave(UnitLeft e)
+        {
+            Actor actor = _actors[e.UnitId];
+            _rig.Reveal(actor.Squad.Centre, _camera);
+            Vector3 at = actor.Squad.Centre, foe = _actors.Values.Where(a => a.FactionId != actor.FactionId).Select(a => a.Squad.Centre).Append(Field.Center(_scenario.Strongholds.First().Coord))
+                .OrderBy(p => (p - at).sqrMagnitude).First();
+            _hud.Rise(Above(actor), e.Loss > 0 ? $"물러남 −{e.Loss:N0}" : "물러남", e.Loss > 0 ? Hud.Red : Hud.Gold, 24);
+            actor.Squad.Pose(Act.Idle, Act.Idle, 0, 0);
+            Vector3 away = (at - foe).normalized;
+            float until = Time.time + 1.3f;
+            while (Time.time < until)
+            {
+                at += away * (actor.Squad.Speed * Time.deltaTime);
+                actor.Squad.Move(at, YawTo(foe, at));
                 yield return null;
             }
             _hud.RemovePlate(e.UnitId);

@@ -124,6 +124,8 @@ namespace Sam11.Core
     public sealed class TurnRules
     {
         public double TroopsPerFood, MinFood, StarveLoss, MinStarveLoss, StarveMorale, CastleRepair;
+        /// <summary>적과 맞닿은 채 싸움터에서 물러나면 쫓기며 잃는 병사의 몫 (규칙서 RL-439)</summary>
+        public double RetreatLoss;
     }
 
     public sealed class JudgeRules
@@ -183,7 +185,7 @@ namespace Sam11.Core
         };
 
         /// <summary>이름이 같은 값을 모두 채운다. 빠진 값이 있으면 오류가 난다.</summary>
-        private static T Numbers<T>(JsonValue json) where T : new()
+        internal static T Numbers<T>(JsonValue json) where T : new()
         {
             object target = new T();
             foreach (FieldInfo field in typeof(T).GetFields())

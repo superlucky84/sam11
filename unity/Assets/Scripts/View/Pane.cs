@@ -8,7 +8,7 @@ namespace Sam11.View
     /// <summary>창을 옮겨 둔 자리. 가까운 모서리에서 잰 거리라서, 카드의 길이가 바뀌어도 그 모서리에 붙어 있다.</summary>
     public sealed class Spot
     {
-        private const string Key = "sam11.card";
+        private readonly string _key;
 
         /// <summary>사용자가 옮겼는지. 아니면 정해진 자리에 뜬다.</summary>
         public bool Moved;
@@ -18,16 +18,19 @@ namespace Sam11.View
         /// <summary>가리면 안 되는 칸 ([진행]이 있는 곳). 창이 겹치면 비켜난다.</summary>
         public VisualElement Keep;
 
-        public static Spot Load()
+        /// <param name="key">옮긴 자리를 적어 둘 이름. 창의 종류마다 따로 기억한다.</param>
+        public Spot(string key = "sam11.card") => _key = key;
+
+        public static Spot Load(string key = "sam11.card")
         {
-            string[] v = (CommandDesk.Remember ? PlayerPrefs.GetString(Key, "") : "").Split(' ');
+            string[] v = (CommandDesk.Remember ? PlayerPrefs.GetString(key, "") : "").Split(' ');
             return v.Length == 4 && float.TryParse(v[2], NumberStyles.Float, CultureInfo.InvariantCulture, out float x) && float.TryParse(v[3], NumberStyles.Float, CultureInfo.InvariantCulture, out float y)
-                ? new Spot { Moved = true, Right = v[0] == "right", Bottom = v[1] == "bottom", X = x, Y = y } : new Spot();
+                ? new Spot(key) { Moved = true, Right = v[0] == "right", Bottom = v[1] == "bottom", X = x, Y = y } : new Spot(key);
         }
 
         public void Save()
         {
-            if (CommandDesk.Remember) PlayerPrefs.SetString(Key, FormattableString.Invariant($"{(Right ? "right" : "left")} {(Bottom ? "bottom" : "top")} {X:0} {Y:0}"));
+            if (CommandDesk.Remember) PlayerPrefs.SetString(_key, FormattableString.Invariant($"{(Right ? "right" : "left")} {(Bottom ? "bottom" : "top")} {X:0} {Y:0}"));
         }
     }
 
@@ -38,7 +41,8 @@ namespace Sam11.View
 
         private readonly VisualElement _root, _list;
         private readonly Spot _spot;
-        private Card _card;
+        /// <summary>창의 내용을 만든다. 접었으면 참을 받는다. 닫혀 있으면 null</summary>
+        private Func<bool, VisualElement> _draw;
         private VisualElement _body;
         private bool _folded, _dragging;
         private Vector2 _held, _pressed;
@@ -64,12 +68,20 @@ namespace Sam11.View
 
         /// <param name="card">없으면 창을 닫는다.</param>
         /// <param name="open">새로 고른 것이라 접혀 있어도 편다.</param>
-        public void Show(Card card, bool open)
+        public void Show(Card card, bool open) => Show(card == null ? null : folded => Hud.Build(card, folded), open);
+
+        /// <param name="draw">내용을 만드는 일. 접었으면 참을 받는다. 없으면 창을 닫는다.</param>
+        public void Show(Func<bool, VisualElement> draw, bool open)
         {
-            _card = card;
+            _draw = draw;
             if (open) _folded = false;
             Draw();
         }
+
+        public void Close() => Show((Card)null, true);
+
+        /// <summary>창이 그 칸을 가리지 않게 한다.</summary>
+        internal void KeepOff(VisualElement keep) => _spot.Keep = keep;
 
         public void Enable(bool enabled) => _body?.SetEnabled(enabled);
 
@@ -77,8 +89,8 @@ namespace Sam11.View
         {
             Box.Clear();
             _body = null;
-            if (_card == null) return;
-            _body = Hud.Build(_card, _folded);
+            if (_draw == null) return;
+            _body = _draw(_folded);
             _body.style.marginRight = 0;
             Box.Add(_body);
             VisualElement grip = Hud.Box(Box, null, 5, null, null);

@@ -94,7 +94,7 @@ internal static class Balance
             if (raided) raids++;
             if (pierced) behind++;
             wins[battle.WinnerId] = (wins.TryGetValue(battle.WinnerId, out int n) ? n : 0) + 1;
-            turns.Add(Math.Min(battle.Turn, data.Scenario.Objective.LastTurn));
+            turns.Add(data.Scenario.Objective.LastTurn == 0 ? battle.Turn : Math.Min(battle.Turn, data.Scenario.Objective.LastTurn));
         }
         turns.Sort();
         string rates = string.Join(", ", data.Scenario.Factions.Select(f => $"{f.Name} {100.0 * (wins.TryGetValue(f.Id, out int n) ? n : 0) / battles:0}%"));

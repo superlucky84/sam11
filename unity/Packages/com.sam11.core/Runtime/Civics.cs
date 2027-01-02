@@ -34,7 +34,7 @@ namespace Sam11.Core
     public enum Talent { Lead, Might, Intel, Politics, Charm }
 
     /// <summary>맡긴 일로 얻는 것</summary>
-    public enum Yield { Troops, Spear, Halberd, Bow, Cavalry, Order }
+    public enum Yield { Troops, Spear, Halberd, Bow, Cavalry, Order, Morale }
 
     /// <summary>성 밖의 땅에 짓는 시설 (규칙서 RL-503)</summary>
     public sealed class Facility
@@ -84,6 +84,25 @@ namespace Sam11.Core
         public int Order;
     }
 
+    /// <summary>부대를 내보내고 거점을 빼앗는 수치 (규칙서 RL-430~443). 이름은 civics.json의 war와 같다.</summary>
+    public sealed class WarRules
+    {
+        /// <summary>부대 하나의 병사: 가장 적은 수, 누구나 이끄는 수, 통솔 1마다 더 이끄는 수</summary>
+        public double LeastTroops, BaseTroops, TroopsPerLead;
+        /// <summary>이동력 1로 열흘에 가는 거리 (들판을 곧게 간 m)</summary>
+        public double Pace;
+        /// <summary>병사 없이 돌아오는 장수의 이동력</summary>
+        public double RiderMove;
+        /// <summary>싸움에 권하는 병량 (턴)</summary>
+        public double SiegeTurns;
+        /// <summary>새로 모은 병사의 기력</summary>
+        public double RecruitMorale;
+        /// <summary>싸움이 없을 때 열흘마다 고쳐지는 성벽의 몫</summary>
+        public double WallRepair;
+        /// <summary>점령하면 내려가는 치안, 새 주인을 따르는 수비병의 몫</summary>
+        public double ConquestOrder, Surrender;
+    }
+
     /// <summary>내정의 수치 (규칙서 5장)</summary>
     public sealed class Civics
     {
@@ -104,6 +123,7 @@ namespace Sam11.Core
         /// <summary>장수를 자동으로 고를 때, 치안이 이보다 낮으면 순찰할 장수를 남긴다.</summary>
         public int PatrolBelow;
         public double BanditsPerPoint, BanditsTake;
+        public WarRules War;
         public IReadOnlyList<Facility> Facilities;
         public IReadOnlyList<Link> Links;
         public IReadOnlyList<Job> Jobs;
@@ -133,6 +153,7 @@ namespace Sam11.Core
                 TroopsPerFood = army["troopsPerFood"].AsDouble, Desertion = army["desertion"].AsDouble, HungerOrder = army["hungerOrder"].AsInt,
                 OrderFloor = order["floor"].AsDouble, OrderDrift = order["drift"].AsInt, BanditsBelow = order["banditsBelow"].AsInt, PatrolBelow = order["patrolBelow"].AsInt,
                 BanditsPerPoint = order["banditsPerPoint"].AsDouble, BanditsTake = order["banditsTake"].AsDouble,
+                War = Rules.Numbers<WarRules>(json["war"]),
                 Facilities = facilities,
                 Links = json["links"].Items.Select(l => new Link
                 {

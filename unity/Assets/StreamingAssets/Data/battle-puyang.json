@@ -5,7 +5,7 @@
  "month": 4,
  "decade": 2,
  "description": "여포가 차지한 복양성을 조조군이 친다. 성 앞 들판에서 두 군대가 맞붙었다.",
- "objective": { "attackerId": "wei", "castleId": "puyang", "lastTurn": 15 },
+ "objective": { "attackerId": "wei", "castleId": "puyang", "lastTurn": 0 },
  "focus": { "q": 6, "r": 8 },
  "mapWidth": 24,
  "mapHeight": 18,

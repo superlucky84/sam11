@@ -13,6 +13,22 @@ namespace Sam11.Core
         public IReadOnlyList<WorldPoint> Line;
         /// <summary>지나는 관문과 항구. 차례대로다.</summary>
         public IReadOnlyList<WorldPost> Posts;
+
+        /// <summary>길의 그만큼(0~1)을 간 곳</summary>
+        public WorldPoint At(double share)
+        {
+            double left = Math.Max(0, Math.Min(1, share)) * Line.Zip(Line.Skip(1), (a, b) => a.DistanceTo(b)).Sum();
+            for (int i = 1; i < Line.Count; i++)
+            {
+                double step = Line[i - 1].DistanceTo(Line[i]);
+                if (left <= step && step > 0) return WorldPoint.Mix(Line[i - 1], Line[i], left / step);
+                left -= step;
+            }
+            return Line[Line.Count - 1];
+        }
+
+        /// <summary>온 길을 되짚어 가는 길</summary>
+        internal Route Back() => new Route { Length = Length, Line = Line.Reverse().ToList(), Posts = Posts.Reverse().ToList() };
     }
 
     /// <summary>이웃한 두 도시를 잇는 길</summary>
@@ -120,27 +136,52 @@ namespace Sam11.Core
 
         /// <summary>두 도시를 잇는 길. 길이 없으면 null</summary>
         /// <param name="shut">막힌 길목. 그곳은 지나지 못한다. 없으면 null</param>
-        public Route Between(WorldCity from, WorldCity to, WorldPost shut = null) => Trace(from, to, Spread(from, new[] { to }, int.MaxValue, shut));
+        public Route Between(WorldCity from, WorldCity to, WorldPost shut = null)
+        {
+            var closed = new bool[_map.Posts.Count + _map.Cities.Count + 1];
+            if (shut != null) closed[_map.Posts.ToList().IndexOf(shut) + 1] = true;
+            return Trace(from.At, to.At, 0, Spread(from.At, new[] { to.At }, int.MaxValue, closed));
+        }
+
+        /// <summary>
+        /// 그 나라의 부대가 갈 수 있는 길 (규칙서 RL-435). 남의 관문과 항구는 지나지 못하고, 항구 노릇을 하는 남의 성에서는 배를 타거나 내리지 못한다.
+        /// </summary>
+        /// <param name="goalId">칠 거점. 남의 것이어도 그곳까지는 간다.</param>
+        /// <returns>길이 없으면 null</returns>
+        public Route March(string factionId, WorldPoint from, WorldPoint to, string goalId = null) => Trace(from, to, 0, Spread(from, new[] { to }, int.MaxValue, Closed(factionId, goalId)));
+
+        /// <summary>그 나라의 부대가 여러 곳 가운데 가장 빨리 닿는 곳과 길. 갈 수 있는 곳이 없으면 null</summary>
+        public (WorldCity City, Route Route)? MarchNearest(string factionId, WorldPoint from, IReadOnlyList<WorldCity> to)
+        {
+            if (to.Count == 0) return null;
+            Reach reach = Spread(from, to.Select(c => c.At).ToList(), int.MaxValue, Closed(factionId, null));
+            int best = Enumerable.Range(0, to.Count).OrderBy(i => reach.Cost[i]).First();
+            return Trace(from, to[best].At, best, reach) is Route route ? (to[best], route) : ((WorldCity, Route)?)null;
+        }
+
+        /// <summary>그 나라의 부대가 지나지 못하는 길목</summary>
+        private bool[] Closed(string factionId, string goalId) => new[] { false }.Concat(_map.Posts.Select(p => p.FactionId != factionId && p.Id != goalId))
+            .Concat(_map.Cities.Select(c => c.FactionId != factionId && c.Id != goalId)).ToArray();
 
         /// <summary>한 도시에서 퍼져 나간 길</summary>
         private sealed class Reach
         {
             /// <summary>칸마다 그곳에 들어선 방향(Steps의 번호 + 1). 닿지 않았으면 0</summary>
             public byte[] Came;
-            /// <summary>가려는 도시마다 드는 힘. 닿지 않으면 int.MaxValue</summary>
+            /// <summary>가려는 곳마다 드는 힘. 닿지 않으면 int.MaxValue</summary>
             public int[] Cost;
-            public IReadOnlyList<WorldCity> To;
         }
 
-        /// <summary>한 도시에서 여러 도시로 가는 길. 한 번만 퍼뜨려서 모두 찾는다.</summary>
+        /// <summary>한 곳에서 여러 곳으로 가는 길. 한 번만 퍼뜨려서 모두 찾는다.</summary>
         /// <param name="most">드는 힘이 이보다 크면 찾지 않는다.</param>
-        private Reach Spread(WorldCity from, IReadOnlyList<WorldCity> to, int most, WorldPost shut)
+        /// <param name="closed">지나지 못하는 길목. 칸에 적힌 번호를 그대로 쓴다.</param>
+        private Reach Spread(WorldPoint from, IReadOnlyList<WorldPoint> to, int most, bool[] closed)
         {
-            int start = Index(from.At), closed = shut == null ? -1 : _map.Posts.ToList().IndexOf(shut) + 1;
+            int start = Index(from);
             var cost = new int[_footing.Length];
             var came = new byte[_footing.Length];
             for (int i = 0; i < cost.Length; i++) cost[i] = int.MaxValue;
-            var goals = new HashSet<int>(to.Select(c => Index(c.At)));
+            var goals = new HashSet<int>(to.Select(Index));
             // 드는 힘이 정수라 힘마다 줄을 세워 두면 차례로 꺼내는 것만으로 가까운 곳부터 나온다. 한 걸음의 힘은 정해진 크기를 넘지 않아 줄을 돌려 쓴다.
             var waiting = new List<int>[MostStep + 1];
             for (int i = 0; i < waiting.Length; i++) waiting[i] = new List<int>();
@@ -167,10 +208,10 @@ namespace Sam11.Core
                         if (_footing[next] != _footing[at])
                         {
                             int harbor = _harbor[_footing[next] == Footing.Land ? next : at];
-                            if (harbor == 0 || harbor == closed) continue;
+                            if (harbor == 0 || closed[harbor]) continue;
                             more += Boarding;
                         }
-                        if (closed > 0 && _gate[next] == closed) continue;
+                        if (closed[_gate[next]]) continue;
                         more = Math.Min(more, MostStep);
                         if (total + more >= cost[next]) continue;
                         cost[next] = total + more;
@@ -181,23 +222,24 @@ namespace Sam11.Core
                 }
                 now.Clear();
             }
-            return new Reach { Came = came, To = to, Cost = to.Select(c => goals.Contains(Index(c.At)) ? int.MaxValue : cost[Index(c.At)]).ToArray() };
+            return new Reach { Came = came, Cost = to.Select(p => goals.Contains(Index(p)) ? int.MaxValue : cost[Index(p)]).ToArray() };
         }
 
-        private Route Trace(WorldCity from, WorldCity to, Reach reach)
+        /// <param name="index">to가 가려는 곳 가운데 몇 번째인지</param>
+        private Route Trace(WorldPoint from, WorldPoint to, int index, Reach reach)
         {
-            int cost = reach.Cost[reach.To.ToList().IndexOf(to)];
+            int cost = reach.Cost[index];
             if (cost == int.MaxValue) return null;
             var cells = new List<int>();
-            for (int k = Index(to.At); ; k -= Steps[reach.Came[k] - 1].Z * _width + Steps[reach.Came[k] - 1].X)
+            for (int k = Index(to); ; k -= Steps[reach.Came[k] - 1].Z * _width + Steps[reach.Came[k] - 1].X)
             {
                 cells.Add(k);
-                if (k == Index(from.At)) break;
+                if (k == Index(from)) break;
             }
             cells.Reverse();
             var posts = new List<WorldPost>();
             // 길이 꼭 지나는 자리로 나눠, 그 사이만 곧게 편다: 양끝의 도시, 관문의 가운데, 배를 타고 내리는 곳.
-            var pins = new List<(int Cell, WorldPoint At)> { (0, from.At) };
+            var pins = new List<(int Cell, WorldPoint At)> { (0, from) };
             void Pin(int id, int cell, WorldPoint at)
             {
                 WorldPost post = id <= _map.Posts.Count ? _map.Posts[id - 1] : null;
@@ -217,8 +259,8 @@ namespace Sam11.Core
                 int harbor = _harbor[cells[shore]];
                 Pin(harbor, shore, harbor <= _map.Posts.Count ? _map.Posts[harbor - 1].At : Center(cells[shore]));
             }
-            pins.Add((cells.Count - 1, to.At));
-            var line = new List<WorldPoint> { from.At };
+            pins.Add((cells.Count - 1, to));
+            var line = new List<WorldPoint> { from };
             for (int i = 1; i < pins.Count; i++) line.AddRange(Straighten(cells, pins[i - 1], pins[i]).Skip(1));
             return new Route { Length = cost * Cell / 10, Line = Soften(line), Posts = posts };
         }
@@ -299,7 +341,7 @@ namespace Sam11.Core
         {
             int count = _map.Cities.Count;
             var reaches = new Reach[count];
-            Parallel.For(0, count, i => reaches[i] = Spread(_map.Cities[i], _map.Cities.Skip(i + 1).ToList(), (int)(Farthest * 10 / Cell), null));
+            Parallel.For(0, count, i => reaches[i] = Spread(_map.Cities[i].At, _map.Cities.Skip(i + 1).Select(c => c.At).ToList(), (int)(Farthest * 10 / Cell), new bool[_map.Posts.Count + count + 1]));
             double Far(int a, int b) => a == b ? 0 : a > b ? Far(b, a) : reaches[a].Cost[b - a - 1] is int cost && cost < int.MaxValue ? cost * Cell / 10 : double.MaxValue;
             double Ratio(int a, int b) => Far(a, b) is double far && far == double.MaxValue ? 0
                 : Enumerable.Range(0, count).Where(c => c != a && c != b).Min(c => Far(a, c) + Far(c, b)) / far;
@@ -309,7 +351,7 @@ namespace Sam11.Core
             Parallel.For(0, roads.Length, i =>
             {
                 WorldCity from = _map.Cities[pairs[i].A], to = _map.Cities[pairs[i].B];
-                roads[i] = new Road { From = from, To = to, Route = Trace(from, to, reaches[pairs[i].A]) };
+                roads[i] = new Road { From = from, To = to, Route = Trace(from.At, to.At, pairs[i].B - pairs[i].A - 1, reaches[pairs[i].A]) };
             });
             var served = new HashSet<WorldPost>();
             var kept = new List<Road>();

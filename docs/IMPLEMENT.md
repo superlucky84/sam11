@@ -22,21 +22,80 @@
 - 규칙서의 "대조 필요" 항목은 그 규칙을 만들기 전에 대조한다.
 - 검사는 `docatlas check docs/IMPLEMENT.md docs/history/*.md --strict`로 한다.
 
-## Phase 22 — 나라 살림과 전쟁 잇기 (예정)
+## Phase 22 — 나라 살림과 전쟁 잇기 (진행 중)
 
-Refs: RQ-21, RQ-25, RQ-36, RQ-38, RQ-40, RQ-41, RQ-42, RQ-46, DC-22, DC-24, DC-27, DC-44, M-21, M-36, M-49, M-50
+Refs: RQ-21, RQ-25, RQ-36, RQ-38, RQ-40, RQ-41, RQ-42, RQ-46, DC-22, DC-24, DC-27, DC-44, DC-54, M-21, M-36, M-49, M-50
 
-진입 조건은 Phase 21 완료와 규칙서 4~6장 대조 완료다. 지금은 모은 병사와 무기가 쌓이기만 하고, 이긴 뒤에도 도시를 얻지 못한다.
+진입 조건은 Phase 21 완료와 규칙서 4~6장 대조 완료다. 대조는 2027-01-02에 마쳤고, 자료가 없는 것은 이 게임의 규칙으로 정했다(규칙서의 "자료").
 
-- [ ] 성에서 병사와 무기로 부대를 꾸려 내보내고, 전국 지도에서 싸움으로 이어지게 한다. 꾸리는 화면에서 얼굴, 능력, 적성, 부대의 세기를 견준다. 병사 훈련을 둘지(RL-205)와 성이 커지는 모습을 둘지 여기서 정한다.
-- [ ] 빼앗은 도시의 땅과 시설, 살림을 이어받는다. 도시, 관문, 항구의 주인이 바뀐다.
-- [ ] 다른 나라도 살림을 하고 쳐들어온다. 본 정보만으로 거점을 지키고 공격한다.
-- [ ] 도시 사이의 수송과 먼 도시를 군단으로 묶어 맡기기(RL-605)의 범위를 정하고 만든다.
-- [ ] 저장하고 이어 하기. 저장과 복원, 같은 시드와 명령의 결과가 같은지 시험한다.
-- [ ] 규칙서를 세 파일로 나눈다.
-- [ ] 사용자가 전투를 해 본 뒤 웹판 코드와 웹판용 도구 설정을 저장소에서 지운다.
+- [x] Phase 22-1: 부대를 꾸려 보내고, 싸우고, 빼앗는다. 내 도시에서 부대를 꾸려 내보내면 길을 따라 행군해 복양의 싸움에 지원군으로 들어간다. 이기면 복양의 땅과 시설과 살림을 이어받고, 지거나 물러나면 돌아와 다시 칠 수 있다. 병사의 기력과 훈련을 더한다(RL-430~444).
+- [ ] Phase 22-2: 이웃한 거점이면 어디든 친다. 전장을 그리지 않은 도시와 길목은 전국 지도의 땅에서 전장을 만든다. 싸움이 여러 곳에서 벌어져도 오갈 수 있게 한다. 공성 병기를 만드는 시설을 더한다(RL-404).
+- [ ] Phase 22-3: 다른 나라도 살림을 하고 쳐들어온다. 본 정보만으로 거점을 지키고 공격한다.
+- [ ] Phase 22-4: 도시 사이의 수송과 먼 도시를 군단으로 묶어 맡기기(RL-605)의 범위를 정하고 만든다.
+- [ ] Phase 22-5: 저장하고 이어 하기. 저장과 복원, 같은 시드와 명령의 결과가 같은지 시험한다.
+- [ ] Phase 22-6: 규칙서를 세 파일로 나눈다. 사용자가 전투를 해 본 뒤 웹판 코드와 웹판용 도구 설정을 저장소에서 지운다.
 
 종료 조건은 도시 하나에서 시작해 병사를 모으고, 이웃 도시를 빼앗아 살림을 잇는 것이다.
+
+### Phase 22-1 결과 (2027-01-02)
+
+- **부대 꾸리기**: 전국 지도에서 내 도시나 칠 도시를 누르고 [부대 꾸리기]를 연다. 장수의 얼굴과 능력, 병과 적성을 보고 주장과 부장을 고르며, 병사와 무기와 병량을 정한다. 공격력과 방어력, 쓸 수 있는 전법, 닿는 턴, 도시에 남는 병사와 병량을 보내기 전에 보여 준다. 치러 갈 때는 처음부터 [장수에게 맡기기]로 꾸려 두고, 고치고 싶은 것만 고친다. 내 도시로 옮길 때는 병사 없이 장수만 말을 타고 갈 수도 있다.
+- **행군과 지원군**: 보낸 부대는 길과 길목을 따라 지도 위를 걷는다. 그 턴에는 취소하고, 가는 중에는 돌아오게 할 수 있다. 복양에 닿으면 온 길 쪽의 전장 가장자리에서 걸어 들어와 바로 명령을 받는다. 병량은 길에서도 줄고, 떨어지면 병사가 달아난다.
+- **물러나기와 다시 치기**: 부대마다 싸움터에서 물릴 수 있다. 잃을 병사와 돌아가는 턴을 보여 준 뒤 한 번 더 묻는다. 모두 물리면 싸움이 끝나고, 다시 꾸려 보내면 새 싸움이 벌어진다. 이때 여포군은 성 밖으로 나와 맞선다.
+- **점령**: 복양을 빼앗으면 얻은 것을 창으로 보여 주고, 시설과 금과 병량과 무기를 이어받아 바로 다스린다. 지도의 색이 바뀌고, 도시를 모두 잃은 여포군은 사라진다. 다른 도시와 길목은 다음 작은 단계에서 친다.
+- **기력과 훈련**: 도시의 병사에게 기력을 두었다. 새로 모은 병사는 기력이 낮고, 병영에서 훈련하면 오른다. 꾸린 부대는 그 기력으로 싸움을 시작한다.
+- **연습 전투**: 호로관, 연진, 낙양의 전장은 나라와 따로 치르는 연습으로 바꿨다. 하던 판은 그대로 기다린다.
+- **바꾼 시작**: 진류에서 복양으로 길이 이어지도록 여양 항구를 처음부터 조조군의 것으로 두었다.
+- **복양의 승률** (300판, AI끼리, 조조군이 복양을 얻은 판): 지원군이 없으면 37%, 진류에서만 보내면 71%, 허창에서도 보내면 93%, 낙양까지 보내면 95%다. 아직 아무도 쳐들어오지 않아 도시를 비우고 모두 보내는 것이 늘 이롭다. 다른 나라가 쳐들어오는 Phase 22-3에서 다시 맞춘다. 호로관 55/45, 연진 58/42, 낙양 54/46은 그대로다.
+- **고친 것**: 장수가 많으면 도시 카드가 화면을 넘던 것(알맞은 몇 명만 먼저 보이고 [더 보기]로 편다), 새 싸움에 들어갈 때 내 부대가 화면 밖에 있던 것을 고쳤다.
+- **속도** (M4, 2880×1790, 담채): 복양 평균 61.3, 느린 1%는 55.0 FPS. 전국 지도 53.6, 허창 둘레 73.9 FPS.
+- **확인**: 명령줄 시험 190개, Unity 시험 262개 통과. M4 앱에서 진류에서 부대를 보내 지원군이 닿고, 복양을 빼앗아 다스리는 데까지 갔다. 모두 물러난 뒤 다시 쳐 새 싸움이 열리는 것, 장수만 보내기, 돌아오게 하기, 훈련 창, 연습 전투에서 돌아오기, 처음부터 다시를 보았다. 꾸리는 재미와 번거로움은 사용자가 볼 것(M-50).
+
+Files:
+- `core-tests/Balance.cs` (modified)
+- `docs/DESIGN.md` (modified)
+- `docs/IMPLEMENT.md` (modified)
+- `docs/MANUAL_TEST_CHECKLIST.md` (modified)
+- `docs/REQUIREMENTS.md` (modified)
+- `docs/RULES.md` (modified)
+- `handsoff.md` (modified)
+- `unity/Assets/Scripts/Tests/AtlasTests.cs` (modified)
+- `unity/Assets/Scripts/View/ArmyDesk.cs` (added)
+- `unity/Assets/Scripts/View/Atlas.cs` (modified)
+- `unity/Assets/Scripts/View/Battlefield.cs` (modified)
+- `unity/Assets/Scripts/View/Battles.cs` (modified)
+- `unity/Assets/Scripts/View/CameraRig.cs` (modified)
+- `unity/Assets/Scripts/View/CityDesk.cs` (modified)
+- `unity/Assets/Scripts/View/CommandDesk.cs` (modified)
+- `unity/Assets/Scripts/View/Continent.cs` (modified)
+- `unity/Assets/Scripts/View/DevCapture.cs` (modified)
+- `unity/Assets/Scripts/View/Director.cs` (modified)
+- `unity/Assets/Scripts/View/Hud.cs` (modified)
+- `unity/Assets/Scripts/View/MusterDesk.cs` (added)
+- `unity/Assets/Scripts/View/Pane.cs` (modified)
+- `unity/Assets/Scripts/View/Roads.cs` (modified)
+- `unity/Assets/Scripts/View/Troops.cs` (modified)
+- `unity/Assets/Scripts/View/Words.cs` (modified)
+- `unity/Assets/StreamingAssets/Data/battle-puyang.json` (modified)
+- `unity/Assets/StreamingAssets/Data/civics.json` (modified)
+- `unity/Assets/StreamingAssets/Data/nation-196.json` (modified)
+- `unity/Assets/StreamingAssets/Data/rules.json` (modified)
+- `unity/Assets/StreamingAssets/Data/world-196.json` (modified)
+- `unity/Packages/com.sam11.core/Runtime/Army.cs` (added)
+- `unity/Packages/com.sam11.core/Runtime/Battle.cs` (modified)
+- `unity/Packages/com.sam11.core/Runtime/BattleState.cs` (modified)
+- `unity/Packages/com.sam11.core/Runtime/Campaign.cs` (added)
+- `unity/Packages/com.sam11.core/Runtime/Civics.cs` (modified)
+- `unity/Packages/com.sam11.core/Runtime/Combat.cs` (modified)
+- `unity/Packages/com.sam11.core/Runtime/Events.cs` (modified)
+- `unity/Packages/com.sam11.core/Runtime/FactionView.cs` (modified)
+- `unity/Packages/com.sam11.core/Runtime/GameData.cs` (modified)
+- `unity/Packages/com.sam11.core/Runtime/Nation.cs` (modified)
+- `unity/Packages/com.sam11.core/Runtime/Passage.cs` (modified)
+- `unity/Packages/com.sam11.core/Runtime/Rules.cs` (modified)
+- `unity/Packages/com.sam11.core/Runtime/Strategist.cs` (modified)
+- `unity/Packages/com.sam11.core/Runtime/WorldMap.cs` (modified)
+- `unity/Packages/com.sam11.core/Tests/CampaignTests.cs` (added)
 
 ## Phase 23 — 지형과 불, 계략 (예정)
 

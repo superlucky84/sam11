@@ -109,6 +109,10 @@ namespace Sam11.View
         internal const float BarHeight = 34;
         private const int LogLines = 9;
         private const string LogKey = "sam11.log";
+        /// <summary>장면을 다시 열어도 이어지는 기록</summary>
+        private static readonly List<(string Text, Color Color)> Told = new List<(string, Color)>();
+        /// <summary>기록을 다음 장면까지 남길지. 연습 전투의 기록은 남기지 않는다.</summary>
+        internal bool Lasting = true;
         /// <summary>카드 안 목록의 한 칸 너비</summary>
         private const float ItemWidth = 204;
         /// <summary>공격 결과 표의 칸 너비</summary>
@@ -197,6 +201,7 @@ namespace Sam11.View
                 ShowLog();
             });
             _foldLog.style.marginLeft = 5;
+            foreach ((string text, Color color) in Told) Write(text, color);
             ShowLog();
 
             _turn = Box(_root, null, null, 16, 16);
@@ -338,7 +343,7 @@ namespace Sam11.View
         private static readonly Rect FaceOnly = new Rect(.225f, .38f, .55f, .55f);
 
         /// <param name="whole">상반신을 모두 보이는지. 작은 자리에는 얼굴만 잘라 넣어야 알아볼 수 있다.</param>
-        private static Image Portrait(VisualElement parent, Texture2D picture, float size, bool whole = false)
+        internal static Image Portrait(VisualElement parent, Texture2D picture, float size, bool whole = false)
         {
             var image = new Image { image = picture, scaleMode = ScaleMode.ScaleAndCrop, pickingMode = PickingMode.Ignore };
             if (!whole) image.uv = FaceOnly;
@@ -669,7 +674,18 @@ namespace Sam11.View
 
         public void Log(string text, Color? color = null)
         {
-            Label line = Text(_lines, text, 12, color ?? Paper);
+            if (Lasting) Told.Add((text, color ?? Paper));
+            if (Told.Count > LogLines) Told.RemoveAt(0);
+            Write(text, color ?? Paper);
+            ShowLog();
+        }
+
+        /// <summary>처음부터 다시 할 때 지난 판의 기록을 지운다.</summary>
+        public static void Forget() => Told.Clear();
+
+        private void Write(string text, Color color)
+        {
+            Label line = Text(_lines, text, 12, color);
             line.style.backgroundColor = Ink;
             line.style.overflow = Overflow.Hidden;
             line.style.textOverflow = TextOverflow.Ellipsis;
@@ -677,7 +693,6 @@ namespace Sam11.View
             line.style.maxWidth = Length.Percent(100);
             Pad(line, 8, 3);
             while (_lines.childCount > LogLines) _lines.RemoveAt(0);
-            ShowLog();
         }
 
         /// <summary>접었으면 마지막 줄만, 폈으면 모두 보인다. 접어도 기록은 쌓인다.</summary>
@@ -727,7 +742,9 @@ namespace Sam11.View
             Pad(box, 46, 28);
             veil.Add(box);
             Text(box, title, 40, Gold, true).style.marginBottom = 10;
-            Text(box, text, 16, Paper).style.marginBottom = 20;
+            Label about = Text(box, text, 16, Paper);
+            about.style.marginBottom = 20;
+            about.style.unityTextAlign = TextAnchor.UpperCenter;
             VisualElement row = Row(box);
             foreach (Choice choice in choices)
             {

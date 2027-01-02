@@ -22,11 +22,10 @@ namespace Sam11.View
         private readonly CameraRig _rig;
         private readonly Director _director;
         private readonly Func<IEnumerator, Coroutine> _run;
-        private readonly Action _home;
-        /// <summary>이 전투만 다시 한다. 나라 살림은 이어진다.</summary>
-        private readonly Action _retry;
-        /// <summary>전투와 나라 살림을 처음부터 다시 한다.</summary>
-        public readonly Action Again;
+        /// <summary>이 싸움이 벌어진 천하. 연습 전투면 null (규칙서 RL-118)</summary>
+        private readonly Campaign _war;
+        /// <summary>연습 전투를 다시 하거나, 그만두고 하던 판으로 돌아간다.</summary>
+        private readonly Action _retry, _leave;
 
         private FactionView _view;
         private IReadOnlyList<AutoStep> _plan;
@@ -39,6 +38,8 @@ namespace Sam11.View
         private List<HexCoord> _sites = new List<HexCoord>();
         /// <summary>산길을 찾으러 보낼 부장을 고르는 중인지 (규칙서 RL-426)</summary>
         private bool _scout;
+        /// <summary>물러나기를 한 번 눌러 다시 묻는 중인지 (규칙서 RL-439)</summary>
+        private bool _leaving;
         /// <summary>자리를 비운 것을 이미 알린 적의 부장</summary>
         private readonly HashSet<string> _away = new HashSet<string>();
         /// <summary>왼쪽 목록에 거점을 보여 주는 중인지</summary>
@@ -60,15 +61,15 @@ namespace Sam11.View
         public bool Hurry { get; set; }
         /// <summary>전투가 끝났는지</summary>
         public bool Over => _view.WinnerId != null;
-        /// <summary>한 턴(열흘)이 지날 때마다 부른다. 나라 살림이 함께 나아간다 (규칙서 RL-514).</summary>
-        public Action Passed = () => { };
-        /// <summary>오늘의 날짜. 나라 살림의 날짜를 따른다.</summary>
-        private readonly Func<GameDate> _today;
+        /// <summary>한 턴(열흘)이 지날 때마다 부른다. 나라가 함께 나아가고, 싸움터에 일어난 일을 돌려준다 (규칙서 RL-437, RL-514). 연습이면 아무것도 하지 않는다.</summary>
+        internal Func<IReadOnlyList<BattleEvent>> Passed = () => new BattleEvent[0];
+        /// <summary>나라의 싸움이 끝났을 때 부른다.</summary>
+        internal Action<Aftermath> Ended = after => { };
         /// <summary>마지막으로 대응을 물은 싸움의 자리</summary>
         public Vector3 AskedAt { get; private set; }
 
         public CommandDesk(Battle battle, Scenario scenario, string player, Hud hud, HexPaint paint, CameraRig rig, Director director,
-            Func<IEnumerator, Coroutine> run, Func<GameDate> today, Action again, Action retry, Action home)
+            Func<IEnumerator, Coroutine> run, Campaign war, Action retry, Action leave)
         {
             _battle = battle;
             _scenario = scenario;
@@ -78,10 +79,9 @@ namespace Sam11.View
             _rig = rig;
             _director = director;
             _run = run;
-            Again = again;
+            _war = war;
             _retry = retry;
-            _today = today;
-            _home = home;
+            _leave = leave;
             if (Remember) _battle.Responding = PlayerPrefs.GetInt(ModeKey, 0) == 0 ? Responding.Ask : Responding.Officer;
             Refresh();
         }
@@ -94,6 +94,7 @@ namespace Sam11.View
         public void Tap(HexCoord? cell)
         {
             if (Busy || _view.WinnerId != null) return;
+            _leaving = false;
             KnownUnit unit = cell.HasValue ? _view.UnitOn(cell.Value) : null, mine = Selected;
             if (!cell.HasValue || unit != null && unit.Own != null)
             {
@@ -144,7 +145,8 @@ namespace Sam11.View
         public void Cancel()
         {
             if (Busy) return;
-            if (_target.HasValue) _target = null;
+            if (_leaving) _leaving = false;
+            else if (_target.HasValue) _target = null;
             else if (_build.HasValue) _build = null;
             else if (_scout) _scout = false;
             else _selected = null;
@@ -167,7 +169,7 @@ namespace Sam11.View
             _target = null;
             _way = null;
             _build = null;
-            _scout = false;
+            _scout = _leaving = false;
             _rig.Look(Field.Center(unit.Coord));
             Show();
         }
@@ -185,12 +187,7 @@ namespace Sam11.View
 
         public void EndTurn()
         {
-            if (Busy) return;
-            if (Over)
-            {
-                Passed();
-                return;
-            }
+            if (Busy || Over) return;
             _selected = null;
             _target = null;
             _build = null;
@@ -204,8 +201,10 @@ namespace Sam11.View
             Clear();
             yield return Follow(_battle.EndTurn());
             yield return Others();
-            Passed();
-            Finish();
+            Aftermath end = _war?.Settle();
+            IReadOnlyList<BattleEvent> news = Passed();
+            if (end == null) yield return _director.Play(news);
+            Finish(end);
         }
 
         /// <summary>싸움을 시작한다. 상대가 먼저인 싸움이면 상대의 차례부터 치른다.</summary>
@@ -330,11 +329,14 @@ namespace Sam11.View
             Finish();
         }
 
-        private void Finish()
+        /// <param name="end">이미 거둔 싸움의 결과. 없으면 여기서 거둔다.</param>
+        private void Finish(Aftermath end = null)
         {
             Busy = false;
             Hurry = false;
+            end ??= _war?.Settle();
             Refresh();
+            if (end != null) Ended(end);
         }
 
         private void Act(UnitAction action)
@@ -387,14 +389,14 @@ namespace Sam11.View
             foreach (HexCoord cell in trail.Cells) _paint.Open(cell);
             NoticeAway();
             Objective goal = _view.Objective;
-            _hud.ShowDate($"{_view.Turn}턴 · {Words.Of(_today())}", goal == null ? ""
-                : goal.AttackerId == _player ? $"{goal.LastTurn}턴 안에 {Korean.Object(_view.Castle(goal.CastleId).Name)} 차지하면 승리"
-                : $"{goal.LastTurn}턴 동안 {Korean.Object(_view.Castle(goal.CastleId).Name)} 지키면 승리");
+            string place = Korean.Object(_view.Castle(goal.CastleId).Name);
+            _hud.ShowDate($"{_view.Turn}턴" + (_war == null ? "" : " · " + Words.Of(_war.Mine.Date)), goal.LastTurn == 0
+                ? goal.AttackerId == _player ? $"{place} 차지하면 승리. 기한은 없지만 병량이 떨어지기 전에 끝내야 합니다." : $"{place} 지키고 적을 모두 물리치면 승리"
+                : goal.AttackerId == _player ? $"{goal.LastTurn}턴 안에 {place} 차지하면 승리" : $"{goal.LastTurn}턴 동안 {place} 지키면 승리");
             Show();
-            if (_view.WinnerId != null)
+            if (_war == null && _view.WinnerId != null)
                 _hud.ShowEnd(_view.WinnerId == _player ? "승리" : "패배", $"{_scenario.Factions.First(f => f.Id == _view.WinnerId).Name}이 이겼습니다.",
-                    new Choice { Text = "나라 살림 이어 가기", Strong = true, Do = _home }, new Choice { Text = "이 전투만 다시", Do = _retry },
-                    new Choice { Text = "처음부터 다시", Do = Again });
+                    new Choice { Text = "하던 판으로 돌아가기", Strong = true, Do = _leave }, new Choice { Text = "이 연습 다시", Do = _retry });
         }
 
         /// <summary>적의 부장이 자리를 비우면 알린다. 까닭은 알 수 없다 (규칙서 RL-426).</summary>
@@ -460,6 +462,7 @@ namespace Sam11.View
 
         private void Clear()
         {
+            _leaving = false;
             _paint.Clear();
             _hud.ShowCards();
             _hud.ShowTurn("진행 중", new (string, string, Color, Action)[0], new List<Choice>(), "빨리 넘기기", () => Hurry = true);
@@ -527,7 +530,7 @@ namespace Sam11.View
         {
             if (Over)
             {
-                _hud.ShowTurn("전투가 끝났습니다. 나라 살림은 이어집니다.", new List<(string, string, Color, Action)>(), new List<Choice>(), "진행", EndTurn);
+                _hud.ShowTurn("전투가 끝났습니다.", new List<(string, string, Color, Action)>(), new List<Choice>(), "나라로", _leave);
                 return;
             }
             List<KnownUnit> units = _view.Units.Where(u => u.Own != null).ToList();
@@ -539,6 +542,9 @@ namespace Sam11.View
                 : (u.Commander.Name, "혼란에 빠져 이번 턴을 쉽니다", Hud.Red, () => Pick(u))).ToList();
             List<string> idle = units.Where(u => u.Own.Duty == Duty.Idle).Select(u => u.Commander.Name).ToList();
             if (idle.Count > 0) rows.Add(("제자리", string.Join(", ", idle), Hud.Gold, Next));
+            if (_war != null)
+                rows.AddRange(_war.Armies.Where(a => a.GoalId == _war.Front?.PlaceId).Select(a =>
+                    (a.Officers[0].Name, $"지원군 {a.Troops:N0}명이 {a.TurnsLeft}턴 뒤 닿습니다", Hud.Blue, (Action)null)));
             foreach (ShotForecast shot in _view.ExpectShots(_plan))
             {
                 KnownUnit target = _view.Unit(shot.TargetId);
@@ -657,6 +663,7 @@ namespace Sam11.View
                     },
                 }).ToList();
             if (works.Count > 0) card.Rows.Add((_build == null ? "옆 칸에 짓기" : _sites.Count > 0 ? "초록색 자리 가운데 지을 곳을 누르세요" : "이번 턴에 지을 수 있는 자리가 없습니다", works));
+            if (!brief && _build == null && _war != null) AddRetreat(card, unit);
             if (!brief && _build == null && _view.TrailRumor && !confused && unit.Away == null && unit.Officers.Count > 1) AddScouts(card, unit);
             if (brief)
             {
@@ -700,6 +707,30 @@ namespace Sam11.View
                         },
                     },
                 }));
+        }
+
+        /// <summary>싸움터에서 물리는 단추. 잃을 병사와 돌아갈 곳을 보여 주고 한 번 더 묻는다 (규칙서 RL-439).</summary>
+        private void AddRetreat(Card card, KnownUnit unit)
+        {
+            RetreatForecast retreat = _view.PreviewRetreat(unit);
+            if (retreat.Error != null || !(_war.WayHome(unit) is (WorldCity home, int turns))) return;
+            void Ask(bool sure)
+            {
+                _leaving = sure;
+                Show();
+            }
+            if (!_leaving)
+            {
+                card.Rows.Add((null, new List<Choice> { new Choice { Text = "물러나기", Do = () => Ask(true) } }));
+                return;
+            }
+            bool last = _view.Units.Count(u => u.Own != null) == 1 && _view.Objective.AttackerId == _player;
+            card.Rows.Add(($"싸움터를 떠나 {Korean.Toward(home.Name)} 돌아갑니다 ({turns}턴). " + (retreat.Loss > 0 ? $"맞닿은 적이 뒤쫓아 병사 {Korean.Object(retreat.Loss.ToString("N0"))} 잃습니다." : "쫓는 적이 없어 잃는 병사가 없습니다.")
+                + (last ? " 마지막 부대라서 싸움을 그만두게 됩니다." : ""), new List<Choice>
+            {
+                new Choice { Text = "정말 물러나기", Strong = true, Do = () => Do(_battle.Withdraw(unit.Id)) },
+                new Choice { Text = "그대로 싸우기", Do = () => Ask(false) },
+            }));
         }
 
         private void Undo(KnownUnit unit)
@@ -876,5 +907,17 @@ namespace Sam11.View
 
         /// <summary>시험과 화면 찍기에서 장수 이름으로 부대를 찾는다.</summary>
         public KnownUnit Find(string officerId) => _view.Units.FirstOrDefault(u => u.Commander.Id == officerId);
+
+        /// <summary>밖에서 전장이 바뀐 것을 화면에 맞춘다.</summary>
+        internal void Renew() => Refresh();
+
+        /// <summary>화면 찍기에서 내 부대 모두에게 거점으로 진격하라고 맡긴다.</summary>
+        internal void Charge()
+        {
+            HexCoord goal = _view.Castle(_view.Objective.CastleId).Coord;
+            foreach (KnownUnit unit in _view.Units.Where(u => u.Own != null)) _battle.SetOrder(unit.Id, _view.OrderFor(goal));
+            _battle.Responding = Responding.Officer;
+            Refresh();
+        }
     }
 }

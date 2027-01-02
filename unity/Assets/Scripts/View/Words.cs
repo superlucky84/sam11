@@ -14,10 +14,12 @@ namespace Sam11.View
         private static readonly string[] Modes = { "내가 선택", "장수가 알아서" };
         private static readonly string[] Lands = { "들판", "강가", "산기슭" };
         private static readonly string[] Talents = { "통솔", "무력", "지력", "정치", "매력" };
-        private static readonly string[] Yields = { "병사", "창", "극", "노", "군마", "치안" };
+        private static readonly string[] Yields = { "병사", "창", "극", "노", "군마", "치안", "기력" };
         private static readonly string[] Decades = { "상순", "중순", "하순" };
 
         public static string Of(Branch branch) => Branches[(int)branch];
+        /// <summary>그 병과가 드는 무기의 이름. 검병은 들지 않으므로 null (규칙서 RL-431)</summary>
+        public static string Arms(Branch branch) => branch == Branch.Spear ? "창" : branch == Branch.Halberd ? "극" : branch == Branch.Bow ? "노" : branch == Branch.Cavalry ? "군마" : null;
         public static string Of(Terrain terrain) => Terrains[(int)terrain];
         public static string Of(Response response) => Responses[(int)response];
         /// <summary>대응을 고르는 방식 (규칙서 RL-224)</summary>

@@ -165,6 +165,20 @@ namespace Sam11.Core
         public int Troops { get; internal set; }
     }
 
+    /// <summary>지원군이 전장의 가장자리에 나타났다 (규칙서 RL-437).</summary>
+    public sealed class UnitArrived : BattleEvent
+    {
+        public KnownUnit Unit { get; internal set; }
+    }
+
+    /// <summary>부대가 싸움터에서 물러나 떠났다 (규칙서 RL-439).</summary>
+    public sealed class UnitLeft : BattleEvent
+    {
+        public string UnitId { get; internal set; }
+        /// <summary>쫓기며 잃은 병사</summary>
+        public int Loss { get; internal set; }
+    }
+
     public sealed class TurnBegan : BattleEvent
     {
         public string FactionId { get; internal set; }

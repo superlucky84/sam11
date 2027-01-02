@@ -1,23 +1,39 @@
 {
-  "factionId": "wei",
   "year": 196,
   "month": 4,
   "decade": 2,
-  "cities": [
+  "fields": [{ "cityId": "puyang", "battle": "battle-puyang.json" }],
+  "opening": "puyang",
+  "nations": [
     {
-      "id": "xuchang", "gold": 4200, "food": 16000, "troops": 9000, "order": 82,
-      "weapons": { "spear": 4000, "halberd": 3000, "bow": 3000, "cavalry": 2000 },
-      "facilities": ["market", "farm", "farm", "barracks"], "officerIds": ["xun_yu", "cao_hong"]
+      "factionId": "wei",
+      "cities": [
+        {
+          "id": "xuchang", "gold": 4200, "food": 16000, "troops": 9000, "morale": 80, "order": 82, "defense": 9000, "thick": true,
+          "weapons": { "spear": 4000, "halberd": 3000, "bow": 3000, "cavalry": 2000 },
+          "facilities": ["market", "farm", "farm", "barracks"], "officerIds": ["xun_yu", "cao_hong"]
+        },
+        {
+          "id": "chenliu", "gold": 2600, "food": 11000, "troops": 7000, "morale": 75, "order": 78, "defense": 6500,
+          "weapons": { "spear": 3000, "halberd": 2000, "bow": 2000, "cavalry": 1000 },
+          "facilities": ["market", "farm", "smithy"], "officerIds": ["xun_you", "cheng_yu"]
+        },
+        {
+          "id": "luoyang", "gold": 1400, "food": 5000, "troops": 3000, "morale": 65, "order": 52, "defense": 10000, "thick": true,
+          "weapons": { "spear": 1000, "halberd": 500, "bow": 500, "cavalry": 0 },
+          "facilities": ["farm"], "officerIds": ["dian_wei"]
+        }
+      ]
     },
     {
-      "id": "chenliu", "gold": 2600, "food": 11000, "troops": 7000, "order": 78,
-      "weapons": { "spear": 3000, "halberd": 2000, "bow": 2000, "cavalry": 1000 },
-      "facilities": ["market", "farm", "smithy"], "officerIds": ["xun_you", "cheng_yu"]
-    },
-    {
-      "id": "luoyang", "gold": 1400, "food": 5000, "troops": 3000, "order": 52,
-      "weapons": { "spear": 1000, "halberd": 500, "bow": 500, "cavalry": 0 },
-      "facilities": ["farm"], "officerIds": ["dian_wei"]
+      "factionId": "lu",
+      "cities": [
+        {
+          "id": "puyang", "gold": 3000, "food": 14000, "troops": 12000, "morale": 80, "order": 80, "defense": 6500,
+          "weapons": { "spear": 4000, "halberd": 4000, "bow": 4000, "cavalry": 3000 },
+          "facilities": ["market", "farm", "farm", "barracks", "smithy"], "officerIds": ["song_xian", "hou_cheng", "hao_meng", "chen_gui"]
+        }
+      ]
     }
   ]
 }

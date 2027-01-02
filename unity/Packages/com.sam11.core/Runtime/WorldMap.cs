@@ -60,7 +60,8 @@ namespace Sam11.Core
         public string Hanja;
         /// <summary>이 해에 쓰던 이름이 널리 알려진 이름과 다르면 그 이름과 한자. 같으면 null</summary>
         public string Then;
-        public string FactionId;
+        /// <summary>지금의 주인. Campaign만 바꾼다 (DC-54).</summary>
+        public string FactionId { get; internal set; }
         /// <summary>성의 모습. 앞부분은 지역 양식이고 뒷부분은 번호나 도시 이름이다 (예: plain_1, river_moling).</summary>
         public string Castle;
         public WorldPoint At;
@@ -79,8 +80,10 @@ namespace Sam11.Core
         public string Name;
         public string Hanja;
         public PostKind Kind;
-        /// <summary>딸린 도시. 처음에는 그 도시의 주인 것이다.</summary>
+        /// <summary>딸린 도시</summary>
         public WorldCity City;
+        /// <summary>지금의 주인. 따로 적지 않으면 처음에는 딸린 도시의 주인 것이다 (규칙서 RL-401). Campaign만 바꾼다.</summary>
+        public string FactionId { get; internal set; }
         public WorldPoint At;
         /// <summary>관문이면 산줄기를 가르는 골짜기. 항구면 null</summary>
         public IReadOnlyList<WorldPoint> Way;
@@ -219,11 +222,14 @@ namespace Sam11.Core
                 Name = l["name"].AsString, Radius = l["radius"].AsDouble, At = At(l["at"]),
             }).ToList();
             foreach (WorldCity city in map.Cities) map.Settle(city);
-            WorldPost Post(JsonValue p, PostKind kind) => new WorldPost
+            WorldPost Post(JsonValue p, PostKind kind)
             {
-                Id = p["id"].AsString, Name = p["name"].AsString, Hanja = p["hanja"].AsString, Kind = kind,
-                City = map.Cities.FirstOrDefault(c => c.Id == p["cityId"].AsString) ?? throw new FormatException($"{p["id"].AsString}: 모르는 도시 {p["cityId"].AsString}"),
-            };
+                WorldCity city = map.Cities.FirstOrDefault(c => c.Id == p["cityId"].AsString) ?? throw new FormatException($"{p["id"].AsString}: 모르는 도시 {p["cityId"].AsString}");
+                return new WorldPost
+                {
+                    Id = p["id"].AsString, Name = p["name"].AsString, Hanja = p["hanja"].AsString, Kind = kind, City = city, FactionId = p.Find("factionId")?.AsString ?? city.FactionId,
+                };
+            }
             WorldPost Pass(JsonValue p)
             {
                 WorldPost pass = Post(p, PostKind.Pass);
@@ -363,6 +369,7 @@ namespace Sam11.Core
             errors.AddRange(Cities.Where(c => !IsLand(c.At)).Select(c => $"도시 {c.Id}: 바다에 있다"));
             errors.AddRange(from city in Cities from river in Rivers where river.Gap(city.At) < 0 select $"도시 {city.Id}: {river.Name}에 잠긴다");
             Unique("길목", Posts.Select(p => p.Id));
+            errors.AddRange(Posts.Where(p => Factions.All(f => f.Id != p.FactionId)).Select(p => $"{p.Id}: 모르는 세력 {p.FactionId}"));
             errors.AddRange(Posts.Where(p => !IsLand(p.At)).Select(p => $"{p.Id}: 바다에 있다"));
             errors.AddRange(from post in Posts from river in Rivers where river.Gap(post.At) < 0 select $"{post.Id}: {river.Name}에 잠긴다");
             errors.AddRange(Posts.Where(p => p.Kind == PostKind.Port && (!(Nearest(p.At, out _, out _) is WorldBand river) || !river.Closed)).Select(p => $"항구 {p.Id}: 큰 강에 있지 않다"));

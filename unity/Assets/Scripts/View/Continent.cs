@@ -50,6 +50,7 @@ namespace Sam11.View
 
         public Rect Area { get; }
 
+        /// <param name="field">전장의 자세한 땅. 싸움이 없으면 null이고, 온 땅을 똑같이 그린다.</param>
         /// <param name="home">전장의 거점이 지도에서 있는 자리. 도시이거나 길목이다.</param>
         /// <param name="anchor">장면에서 그 거점이 선 자리. home과 겹친다.</param>
         /// <param name="ways">땅에 낼 길</param>
@@ -102,7 +103,7 @@ namespace Sam11.View
             using var all = new NativeArray<float2>(points.ToArray(), Allocator.TempJob);
             using var wide = new NativeArray<float>(halves.ToArray(), Allocator.TempJob);
             using var lakes = new NativeArray<float3>(map.Lakes.Select(l => new float3(Flat(l.At), (float)l.Radius)).ToArray(), Allocator.TempJob);
-            List<WorldCity> others = map.Cities.Where(c => c.At.DistanceTo(home) > 1).ToList();
+            List<WorldCity> others = map.Cities.Where(c => field == null || c.At.DistanceTo(home) > 1).ToList();
             using var cities = new NativeArray<float3>(others.Select(c => new float3(Flat(c.At), Yard(c))).ToArray(), Allocator.TempJob);
             using var coast = new NativeArray<float>(_shore, Allocator.TempJob);
             using var height = new NativeArray<float>(_height.Length, Allocator.TempJob, NativeArrayOptions.UninitializedMemory);
@@ -110,7 +111,7 @@ namespace Sam11.View
             using var extra = new NativeArray<Vector2>(_height.Length, Allocator.TempJob, NativeArrayOptions.UninitializedMemory);
             new ShapeJob
             {
-                Width = _nx, ShoreWidth = _sx, Corner = corner, Home = Flat(home), Points = all, Halves = wide, Rivers = rivers, Ridges = ridges, Valleys = valleys, Gates = gates, Ports = ports,
+                Width = _nx, ShoreWidth = _sx, Corner = corner, Home = field == null ? new float2(1e7f, 0) : Flat(home), Points = all, Halves = wide, Rivers = rivers, Ridges = ridges, Valleys = valleys, Gates = gates, Ports = ports,
                 Lakes = lakes, Cities = cities, Shore = coast,
                 Height = height, Mask = mask, Extra = extra,
             }.Schedule(_height.Length, 256).Complete();
@@ -118,7 +119,8 @@ namespace Sam11.View
             mask.CopyTo(_mask);
             extra.CopyTo(_extra);
             Pave(ways);
-            Join(others.Select(c => (new Vector2((float)c.At.X, (float)c.At.Z) + _shift, Yard(c))).ToList());
+            if (field == null) _sunk = _height;
+            else Join(others.Select(c => (new Vector2((float)c.At.X, (float)c.At.Z) + _shift, Yard(c))).ToList());
         }
 
         /// <summary>
@@ -214,7 +216,7 @@ namespace Sam11.View
             return Sample(_shore, _sx, at.x, at.y);
         }
 
-        public float Height(float x, float z) => _field.Area.Contains(new Vector2(x, z))
+        public float Height(float x, float z) => _field != null && _field.Area.Contains(new Vector2(x, z))
             ? _field.Height(x, z)
             : Sample(_height, _nx, (x - Area.xMin) / Cell, (z - Area.yMin) / Cell);
 
@@ -523,7 +525,8 @@ namespace Sam11.View
             var sea = new Material(water) { name = "바다와 강" };
             sea.SetTexture("_Bed", _heights);
             sea.SetVector("_BedRect", new Vector4(Area.xMin - Cell / 2, Area.yMin - Cell / 2, 1 / (_nx * Cell), 1 / (_nz * Cell)));
-            Rect f = _field.Area;
+            // 전장이 없으면 빼놓을 자리도 없다.
+            Rect f = _field?.Area ?? new Rect(Area.min, Vector2.zero);
             var surface = new GameObject("바다와 강");
             surface.transform.SetParent(parent, false);
             surface.AddComponent<MeshFilter>().sharedMesh = Sheets(
@@ -543,7 +546,7 @@ namespace Sam11.View
                 bool shown = distance >= LevelFrom[i] && (i == _levels.Length - 1 || distance < LevelFrom[i + 1]);
                 if (_levels[i].activeSelf != shown) _levels[i].SetActive(shown);
             }
-            _field.Show(distance < LevelFrom[1]);
+            _field?.Show(distance < LevelFrom[1]);
         }
 
         private static Mesh Sheets(params Rect[] sheets)

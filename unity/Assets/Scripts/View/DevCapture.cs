@@ -14,6 +14,7 @@ namespace Sam11.View
     /// -shot 저장경로 -size 가로x세로 -density 배율 -seed 시드
     /// -do "할 일; 할 일": look 열,행,회전,거리 | unit 장수 | cell 열,행 | press 단추 | key 글쇠 | idle (명령하거나 대응할 수 있을 때까지) | wait 초 | fps 초 | shot 이름
     /// city 도시나 길목,거리 | tap 도시나 길목 | plot 도시,땅 번호 (그 땅을 누른다) | pass 턴 (나라 살림만 보낸다)
+    /// charge: 내 부대 모두에게 거점으로 진격하라고 맡긴다 | army 장수: 길 위의 그 부대를 누른다
     /// turn 글쇠: 진행하고, 대응을 물을 때마다 그 글쇠로 답해 다음 내 차례까지 간다
     /// eye 가로,세로 (화면 비율): 그 자리에 보이는 땅과 거리를 적는다 | zoom 가로,세로,양: 그 자리를 붙잡고 확대한다
     /// drag 시작x,시작y,끝x,끝y (화면 비율): 끌면서 잡은 땅이 마우스에서 얼마나 벗어나는지 잰다
@@ -27,8 +28,8 @@ namespace Sam11.View
         {
             if (Value("-density") is string density) Battlefield.Density = float.Parse(density);
             if (Value("-seed") is string seed) Battlefield.Seed = uint.Parse(seed);
-            // -battle 전장의 자리,세력 (예: hulao,wei)
-            if (Value("-battle") is string battle) Battles.Choose(Battles.At(battle.Split(',')[0]), battle.Split(',')[1]);
+            // -battle 연습할 전장의 자리,세력 (예: hulao,wei). 없으면 하던 판이다.
+            if (Value("-battle") is string battle && Battles.At(battle.Split(',')[0]) is BattleSite site) Battles.Choose(site, battle.Split(',')[1]);
             if (Value("-size") is string size)
             {
                 int[] wh = size.Split('x').Select(int.Parse).ToArray();
@@ -90,7 +91,15 @@ namespace Sam11.View
                     break;
                 case "pass":        // 전투는 그대로 두고 나라 살림만 여러 턴 보낸다
                     for (int i = 0; i < int.Parse(with); i++) _field.Cities.Pass();
+                    _field.Desk?.Renew();
                     yield return null;
+                    break;
+                case "charge":
+                    _field.Desk.Charge();
+                    break;
+                case "army":
+                    Vector2 panel = _field.Armies.Find(with), whole = _field.Hud.Root.layout.size;
+                    yield return Click(new Vector2(panel.x / whole.x * Screen.width, (1 - panel.y / whole.y) * Screen.height));
                     break;
                 case "unit":
                     KnownUnit unit = _field.Desk.Find(with);
@@ -111,13 +120,13 @@ namespace Sam11.View
                     InputSystem.QueueStateEvent(Keyboard.current, new KeyboardState());
                     break;
                 case "idle":
-                    while (_field.Desk.Busy && !_field.Desk.Asking) yield return null;
+                    while (_field.Desk != null && _field.Desk.Busy && !_field.Desk.Asking) yield return null;
                     yield return new WaitForSecondsRealtime(.4f);
                     break;
                 case "turn":
                     yield return Do("key", "Enter");
                     yield return Do("idle", "");
-                    while (_field.Desk.Asking)
+                    while (_field.Desk != null && _field.Desk.Asking)
                     {
                         yield return Do("key", with);
                         yield return null;
@@ -208,7 +217,7 @@ namespace Sam11.View
                 frames.Add(Time.unscaledDeltaTime);
             }
             frames.Sort();
-            Debug.Log($"[측정] {_field.Look}, 병사 {_field.Director.Soldiers} {Screen.width}x{Screen.height} " +
+            Debug.Log($"[측정] {_field.Look}, 병사 {_field.Director?.Soldiers ?? 0} {Screen.width}x{Screen.height} " +
                       $"평균 {frames.Count / frames.Sum():0.0} FPS, 느린 1% {1 / frames[(int)(frames.Count * .99f)]:0.0} FPS");
         }
     }

@@ -46,7 +46,7 @@
     "min": 0.1, "max": 0.95, "autoMin": 0.6
   },
   "turn": {
-    "troopsPerFood": 25, "minFood": 10, "starveLoss": 0.12, "minStarveLoss": 150, "starveMorale": 10, "castleRepair": 40
+    "troopsPerFood": 25, "minFood": 10, "starveLoss": 0.12, "minStarveLoss": 150, "starveMorale": 10, "castleRepair": 40, "retreatLoss": 0.1
   },
   "judge": { "fallenRadius": 3, "threatRadius": 3, "watchRadius": 4 }
 }

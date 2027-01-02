@@ -35,6 +35,8 @@ namespace Sam11.Core
         public Scout Scout { get; private set; }
 
         private readonly IReadOnlyList<Officer> _all;
+        /// <summary>나가 있는 부장까지 이 부대의 모든 장수. 주장이 맨 앞이다.</summary>
+        public IReadOnlyList<Officer> Roster => _all;
         private readonly IReadOnlyList<Tactic> _tactics;
 
         public Officer Commander => Officers[0];
@@ -105,15 +107,29 @@ namespace Sam11.Core
         }
     }
 
+    /// <summary>싸움터를 떠난 부대와 그 까닭. Campaign이 나라에 돌려준다 (DC-54).</summary>
+    internal sealed class Departed
+    {
+        public UnitState Unit;
+        public Departure How;
+        /// <summary>들어간 거점. 들어간 것이 아니면 null</summary>
+        public string CastleId;
+    }
+
+    internal enum Departure { Routed, Entered, Left }
+
     internal sealed class BattleState : IBattlefield
     {
         public Rules Rules { get; }
         /// <summary>모든 산길이 든 실제 지도</summary>
         public HexMap Map { get; }
         public readonly Scenario Scenario;
+        public readonly IReadOnlyList<Tactic> Tactics;
         public readonly List<UnitState> Units;
         public readonly List<CastleState> Castles;
         public readonly List<WorkState> Works = new List<WorkState>();
+        /// <summary>아직 나라에 돌려주지 않은, 싸움터를 떠난 부대</summary>
+        public readonly List<Departed> Gone = new List<Departed>();
         /// <summary>지금까지 지은 시설의 수. 이름표를 겹치지 않게 짓는다.</summary>
         public int Built;
         /// <summary>세력마다 기질을 알아낸 적장</summary>
@@ -134,6 +150,7 @@ namespace Sam11.Core
         {
             Rules = data.Rules;
             Scenario = data.Scenario;
+            Tactics = data.Tactics;
             Map = MapWith(Scenario.Trails);
             _trails = Scenario.Factions.ToDictionary(f => f.Id, f => new HashSet<string>(Scenario.Trails.Where(t => t.KnownBy.Contains(f.Id)).Select(t => t.Id)));
             Units = Scenario.Units.Select(u => new UnitState(u, data.Tactics)).ToList();

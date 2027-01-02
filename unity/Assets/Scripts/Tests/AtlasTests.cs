@@ -262,17 +262,19 @@ namespace Sam11.View.Tests
         {
             var wet = new List<string>();
             var steep = new List<(string Name, float Rise)>();
-            // 복양은 전장의 자세한 땅 위에 서 있어, 시설을 지을 때가 되면 따로 고른다.
-            foreach (WorldCity city in _map.Cities.Where(c => c.Id != "puyang"))
+            // 싸우는 동안 복양은 전장의 자세한 땅 위에 선다. 시설을 지을 때는 싸움이 없는 땅이므로 그 땅으로 본다.
+            var peace = new Continent(_map, _ways, null, new WorldPoint(0, 0), Vector3.zero);
+            foreach (WorldCity city in _map.Cities)
                 foreach (Plot plot in new CityLand(_map, city).Plots)
                 {
-                    Vector3 at = _land.Place(plot.At);
+                    Continent land = city.Id == "puyang" ? peace : _land;
+                    Vector3 at = land.Place(plot.At);
                     float low = at.y, high = at.y;
                     for (int i = 0; i < 12; i++)
                     {
                         Vector3 p = at + Quaternion.Euler(0, i * 30, 0) * Vector3.forward * (float)CityLand.Inner * .9f;
-                        low = Mathf.Min(low, _land.Height(p.x, p.z));
-                        high = Mathf.Max(high, _land.Height(p.x, p.z));
+                        low = Mathf.Min(low, land.Height(p.x, p.z));
+                        high = Mathf.Max(high, land.Height(p.x, p.z));
                     }
                     if (low < View.Ground.WaterLevel) wet.Add($"{city.Name} {plot.Index}({plot.Land}) {low:0.0}m");
                     steep.Add(($"{city.Name} {plot.Index}({plot.Land})", high - low));
@@ -353,6 +355,24 @@ namespace Sam11.View.Tests
             {
                 Object.DestroyImmediate(root);
             }
+        }
+
+        [Test]
+        public void 도시를_모두_잃은_나라는_지도에서_사라지고_땅은_남은_나라의_것이다()
+        {
+            WorldMap map = WorldMap.Read(File.ReadAllText(Path.Combine(Application.streamingAssetsPath, "Data", "world-196.json")));
+            // 주인은 엔진의 점령만 바꾼다. 여기서는 그림만 보므로 바로 바꾼다.
+            foreach (object place in map.Cities.Where(c => c.FactionId == "lu").Cast<object>().Concat(map.Posts.Where(p => p.FactionId == "lu")).ToList())
+                place.GetType().GetProperty("FactionId").SetValue(place, "wei");
+            WorldFaction lost = map.Factions.First(f => f.Id == "lu");
+            Assert.AreEqual(0, map.Cities.Count(c => c.FactionId == "lu"));
+            var domain = new Domain(map);
+            var realm = new Realm(map, domain, _land);
+            Assert.AreEqual(0, realm.Share(lost));
+            Assert.That(map.Factions.Sum(realm.Share), Is.EqualTo(1).Within(.01));
+            Dictionary<WorldFaction, (Vector3 At, float Lift)> spots = Atlas.NameSpots(map, _land, realm);
+            Assert.IsFalse(spots.ContainsKey(lost));
+            Assert.AreEqual(map.Factions.Count - 1, spots.Count);
         }
 
         [Test]
