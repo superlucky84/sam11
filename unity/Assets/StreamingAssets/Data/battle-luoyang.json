@@ -1,0 +1,54 @@
+{
+ "id": "luoyang",
+ "name": "낙양 공방",
+ "year": 196,
+ "month": 7,
+ "decade": 2,
+ "description": "황제가 낙양으로 돌아왔다는 소식에 원술이 병기를 끌고 수도로 몰려왔다. 조조가 두꺼운 성벽에 기대어 막아선다. 우리 시나리오에 맞춘 가상의 싸움이다.",
+ "objective": {"attackerId": "yuan", "castleId": "luoyang", "lastTurn": 12},
+ "focus": {"q": 6, "r": 8},
+ "mapWidth": 24,
+ "mapHeight": 18,
+ "rows": [
+  "^^^^^^^^^^^^^^^^^^^^^^^^",
+  "^^^^^^^^^^^^^^^^^^^^^^^^",
+  "^^^^f^^^^^^f^^^^^^^^^f^^",
+  "^^ff.ff^^ff.fff^^^fff.ff",
+  "^f......ff....ff^f......",
+  "f........f......ff......",
+  ".................f......",
+  "......CC................",
+  "======CCC===============",
+  "......CC................",
+  "f......=.........f......",
+  "ff.....=...ff...ff......",
+  "^......=....f.........f^",
+  "^^~~~~~oo~~~~~~~~~~~~~^^",
+  "^^~~~~~oo~~~~~~~~~~~~~^^",
+  "^f.....=.....f.......ff^",
+  "f.....=....ff....ff....f",
+  "ff....=...fff...fff...ff"
+ ],
+ "gates": [],
+ "factions": [
+  {"id": "wei", "name": "조조군", "shortName": "조", "leaderId": "cao_cao", "color": "#2B5B84", "accentColor": "#7FB3D5", "isPlayerDefault": true},
+  {"id": "yuan", "name": "원술군", "shortName": "원", "leaderId": "yuan_shu", "color": "#9A6B1E", "accentColor": "#F4D078"}
+ ],
+ "cities": [
+  {"id": "luoyang", "name": "낙양", "hanja": "洛陽", "coord": {"q": 3, "r": 8}, "factionId": "wei", "gold": 4000, "food": 16000, "troops": 10500, "morale": 80, "order": 80, "defense": 10000, "maxDefense": 10000, "thick": true, "weapons": {"spear": 4000, "halberd": 4000, "bow": 4000, "cavalry": 3000}, "plotCoords": []}
+ ],
+ "officerIds": ["cao_cao", "xun_you", "xiahou_dun", "cao_ren", "yue_jin", "yuan_shu", "chen_ji", "ji_ling", "zhang_xun", "lei_bo", "chen_lan", "qiao_rui", "yan_xiang", "li_feng", "han_yun", "liu_xun", "yang_hong"],
+ "units": [
+  {"id": "wei-1", "factionId": "wei", "commanderId": "cao_cao", "deputyIds": ["xun_you"], "branch": "bow", "troops": 6000, "morale": 80, "food": 3000, "coord": {"q": 5, "r": 7}, "facing": 0},
+  {"id": "wei-2", "factionId": "wei", "commanderId": "xiahou_dun", "deputyIds": [], "branch": "cavalry", "troops": 6000, "morale": 80, "food": 3000, "coord": {"q": 6, "r": 5}, "facing": 0},
+  {"id": "wei-3", "factionId": "wei", "commanderId": "cao_ren", "deputyIds": [], "branch": "halberd", "troops": 6500, "morale": 80, "food": 3000, "coord": {"q": 5, "r": 8}, "facing": 0},
+  {"id": "wei-4", "factionId": "wei", "commanderId": "yue_jin", "deputyIds": [], "branch": "spear", "troops": 6500, "morale": 80, "food": 3000, "coord": {"q": 4, "r": 9}, "facing": 0},
+  {"id": "yuan-1", "factionId": "yuan", "commanderId": "yuan_shu", "deputyIds": ["chen_ji"], "branch": "bow", "troops": 7000, "morale": 80, "food": 3000, "coord": {"q": 13, "r": 8}, "facing": 3},
+  {"id": "yuan-2", "factionId": "yuan", "commanderId": "ji_ling", "deputyIds": [], "branch": "halberd", "troops": 9000, "morale": 80, "food": 3000, "coord": {"q": 11, "r": 8}, "facing": 3},
+  {"id": "yuan-3", "factionId": "yuan", "commanderId": "zhang_xun", "deputyIds": [], "branch": "sword", "troops": 8500, "morale": 80, "food": 3000, "coord": {"q": 11, "r": 9}, "facing": 3},
+  {"id": "yuan-4", "factionId": "yuan", "commanderId": "lei_bo", "deputyIds": ["chen_lan"], "branch": "cavalry", "troops": 6500, "morale": 80, "food": 3000, "coord": {"q": 13, "r": 6}, "facing": 3},
+  {"id": "yuan-5", "factionId": "yuan", "commanderId": "qiao_rui", "deputyIds": ["yan_xiang"], "branch": "ram", "troops": 6000, "morale": 80, "food": 3000, "coord": {"q": 12, "r": 8}, "facing": 3},
+  {"id": "yuan-6", "factionId": "yuan", "commanderId": "li_feng", "deputyIds": ["han_yun"], "branch": "ram", "troops": 6000, "morale": 80, "food": 3000, "coord": {"q": 12, "r": 9}, "facing": 3},
+  {"id": "yuan-7", "factionId": "yuan", "commanderId": "liu_xun", "deputyIds": ["yang_hong"], "branch": "belfry", "troops": 6000, "morale": 80, "food": 3000, "coord": {"q": 13, "r": 7}, "facing": 3}
+ ]
+}

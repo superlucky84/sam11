@@ -73,6 +73,8 @@ namespace Sam11.Core
             {
                 case Branch.Bow: return 14;
                 case Branch.Cavalry: return 24;
+                case Branch.Ram: return 12;
+                case Branch.Belfry: return 10;
                 default: return 16;
             }
         }
@@ -88,6 +90,9 @@ namespace Sam11.Core
         public static int TerrainCost(Terrain terrain, MoveProfile profile)
         {
             int cost;
+            // 바퀴가 구를 수 있는 땅으로만 간다 (규칙서 RL-422).
+            if (profile.Branch.IsEngine() && (terrain == Terrain.River || terrain == Terrain.Forest || terrain == Terrain.Ford || terrain == Terrain.Mountain))
+                return Impassable;
             switch (terrain)
             {
                 case Terrain.Road:

@@ -10,6 +10,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import castle
 import city
+import engine
 import facility
 import nature
 import post
@@ -104,6 +105,10 @@ for name, make in works.WORKS.items():
     if want(f'work_{name}'):
         m = make()
         export(f'work_{name}', m, MODELS, shade(m, 26, 3.0))
+for name, make in engine.ENGINES.items():
+    if want(f'engine_{name}'):
+        m = make()
+        export(f'engine_{name}', m, MODELS, shade(m, 26, 2.0, name.endswith(('ram', 'belfry'))))
 for kind, make in (('pine', nature.pine), ('broad', nature.broad)):
     for seed in range(3):
         for lod in range(3):

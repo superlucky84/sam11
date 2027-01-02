@@ -14,7 +14,8 @@ namespace Sam11.View
         {
             public Squad Squad;
             public Plate Plate;
-            public string Name, FactionId, Branch;
+            public string Name, FactionId;
+            public Branch Branch;
             public HexCoord Cell;
             public int Facing, MaxTroops;
             /// <summary>이름 옆의 글자와 부대 위의 표식으로 보이는 상태</summary>
@@ -33,6 +34,7 @@ namespace Sam11.View
         private readonly List<Squad> _leaving = new List<Squad>();
         private readonly Dictionary<string, Plate> _castlePlates = new Dictionary<string, Plate>();
         private readonly Dictionary<string, KnownWork> _works = new Dictionary<string, KnownWork>();
+        private readonly Dictionary<string, string> _owners;     // 거점마다 지금의 주인
 
         public int Soldiers => _actors.Values.Sum(a => a.Squad.Count);
 
@@ -45,6 +47,7 @@ namespace Sam11.View
             _camera = camera;
             _marks = new Marks(ground);
             _barriers = new Barriers(scenario, ground, art, hud);
+            _owners = scenario.Strongholds.ToDictionary(s => s.Id, s => s.FactionId);
             var motion = new SoldierMotion();
             Material soldier = Art.Load("Soldier"), cloth = Art.Load("Banner");
             soldier.SetTexture("_Bones", motion.Texture);
@@ -56,7 +59,7 @@ namespace Sam11.View
                 Actor actor = null;
                 _actors[unit.Id] = actor = new Actor
                 {
-                    Squad = squad, Name = unit.Commander.Name, FactionId = unit.FactionId, Branch = Words.Of(unit.Branch), Cell = unit.Coord,
+                    Squad = squad, Name = unit.Commander.Name, FactionId = unit.FactionId, Branch = unit.Branch, Cell = unit.Coord,
                     Facing = unit.Facing, MaxTroops = unit.Troops,
                     Plate = hud.AddPlate(unit.Id, unit.Commander.Name, Field.Parse(faction.AccentColor), Art.Portrait(unit.Commander.PortraitKey),
                         () =>
@@ -110,7 +113,7 @@ namespace Sam11.View
         private void ShowTroops(Actor actor, int troops)
         {
             (string tag, Color color) = Mark(actor);
-            actor.Plate.Show($"{actor.Branch} {troops:N0}", (float)troops / actor.MaxTroops, tag, color);
+            actor.Plate.Show($"{Words.Of(actor.Branch)} {troops:N0}", (float)troops / actor.MaxTroops, tag, color);
         }
 
         private void ShowCastle(string id, int troops, int defense, int most) =>
@@ -162,6 +165,7 @@ namespace Sam11.View
                     case WorkHit hit: yield return Raze(hit); break;
                     case CastleFell fall:
                         Faction owner = _scenario.Factions.First(f => f.Id == fall.FactionId);
+                        _owners[fall.CastleId] = fall.FactionId;
                         _castlePlates[fall.CastleId].Own(Field.Parse(owner.AccentColor));
                         _hud.Rise(CastleTop(fall.CastleId), "함락!", Hud.Gold, 34);
                         yield return new WaitForSeconds(1.2f);
@@ -229,10 +233,39 @@ namespace Sam11.View
 
         private static void Face(Actor actor, HexCoord cell)
         {
-            int direction = Hex.DirectionIndex(actor.Cell, cell);
-            if (direction >= 0) actor.Facing = direction;
             Vector3 centre = Field.Center(actor.Cell);
-            actor.Squad.Move(centre, YawTo(centre, Field.Center(cell)));
+            float yaw = YawTo(centre, Field.Center(cell));
+            // 멀리 쏜 부대도 쏜 쪽을 보고 서 있게 가장 가까운 방향을 고른다.
+            actor.Facing = Enumerable.Range(0, 6).OrderBy(i => Mathf.Abs(Mathf.DeltaAngle(Field.Yaw(i) * Mathf.Rad2Deg, yaw * Mathf.Rad2Deg))).First();
+            actor.Squad.Move(centre, yaw);
+        }
+
+        /// <summary>부대를 성벽과 마주 세우고, 맨 앞이 성벽에 닿을 때까지 나아갈 거리를 돌려준다.</summary>
+        private static float Lean(Actor actor, Stronghold place)
+        {
+            if (place is Gate { IsPort: true })
+            {
+                Face(actor, place.Footprint.OrderBy(c => Hex.Distance(actor.Cell, c)).First());
+                return 2;
+            }
+            Vector3 at = Field.Center(actor.Cell), wall = Wall(place, at);
+            actor.Squad.Move(at, YawTo(at, wall));
+            return Mathf.Max(0, Vector3.Distance(at, wall) - actor.Squad.Reach);
+        }
+
+        /// <summary>그 자리에서 가장 가까운 성벽의 겉. 성은 동서남북을 보는 네모꼴이고(art/city.py), 관문은 골짜기를 가로지르는 곧은 벽이다.</summary>
+        private static Vector3 Wall(Stronghold place, Vector3 from)
+        {
+            const float half = 17.8f, along = 13, thick = 2;
+            if (place is Gate gate)
+            {
+                var pass = new Ground.Pass(gate);
+                float away = Vector3.Dot(from - pass.Middle, pass.Across);
+                return from - pass.Across * (away - Mathf.Sign(away) * thick);
+            }
+            Vector3 middle = Field.Center(place.Coord), off = from - middle;
+            bool side = Mathf.Abs(off.x) > Mathf.Abs(off.z);
+            return middle + new Vector3(side ? Mathf.Sign(off.x) * half : Mathf.Clamp(off.x, -along, along), off.y, side ? Mathf.Clamp(off.z, -along, along) : Mathf.Sign(off.z) * half);
         }
 
         /// <summary>이동을 취소한 부대를 원래 자리로 돌려보낸다.</summary>
@@ -286,10 +319,10 @@ namespace Sam11.View
                 _hud.Rise(Above(a), e.Tactic.Name + "!", Hud.Gold, e.Tactic.OfficerId == null ? 28 : 38);
                 yield return new WaitForSeconds(.75f);
             }
-            bool near = Hex.Distance(a.Cell, d.Cell) == 1, shoot = a.Branch == Words.Of(Branch.Bow);
+            bool near = Hex.Distance(a.Cell, d.Cell) == 1, shoot = a.Branch.Shoots();
             _hud.Rise(Above(d), e.Response.HasValue ? Words.Of(e.Response.Value) : "대응 못 함", Hud.Blue, 18);
             Strike(a, near && !shoot);
-            if (e.Countered) Strike(d, near && d.Branch != Words.Of(Branch.Bow));
+            if (e.Countered) Strike(d, near && !d.Branch.Shoots());
             else d.Squad.Pose(Act.Guard, Act.Guard, 0, 0);
             yield return new WaitForSeconds(shoot ? .35f : .8f);
             List<Vector3> aim = d.Squad.Places();
@@ -298,7 +331,7 @@ namespace Sam11.View
                 d.Cell = e.YieldedTo.Value;
                 d.Squad.Move(Field.Center(d.Cell), YawTo(Field.Center(d.Cell), a.Squad.Centre));
             }
-            if (shoot) yield return new WaitForSeconds(_arrows.Volley(a.Squad.Places(), aim) - .2f);
+            if (shoot) yield return new WaitForSeconds(_arrows.Volley(a.Squad.Archers(), aim) - .2f);
 
             if (e.Hit)
             {
@@ -311,7 +344,7 @@ namespace Sam11.View
             yield return new WaitForSeconds(.45f);
             if (e.Countered)
             {
-                if (d.Branch == Words.Of(Branch.Bow)) yield return new WaitForSeconds(_arrows.Volley(d.Squad.Places(), a.Squad.Places()) - .2f);
+                if (d.Branch.Shoots()) yield return new WaitForSeconds(_arrows.Volley(d.Squad.Archers(), a.Squad.Places()) - .2f);
                 a.Squad.Shrink(e.AttackerTroops);
                 ShowTroops(a, e.AttackerTroops);
                 _hud.Rise(Above(a), e.CounterDamage > 0 ? $"반격 −{e.CounterDamage:N0}" : "반격 빗나감", e.CounterDamage > 0 ? Hud.Red : Hud.Paper, 20);
@@ -408,10 +441,10 @@ namespace Sam11.View
             _rig.Uncover(Field.Center(near), a.Squad.Centre, _hud.FreeArea());
             _rig.Reveal(a.Squad.Centre, _camera);
             Face(a, near);
-            bool shoot = a.Branch == Words.Of(Branch.Bow) && Hex.Distance(a.Cell, near) > 1;
+            bool shoot = a.Branch.Shoots() && Hex.Distance(a.Cell, near) > 1;
             a.Squad.Pose(Act.Guard, Act.Attack, 99, shoot ? 0 : 2);
             yield return new WaitForSeconds(.5f);
-            if (shoot) yield return new WaitForSeconds(_arrows.Volley(a.Squad.Places(), _barriers.Foot(e.Work)) - .2f);
+            if (shoot) yield return new WaitForSeconds(_arrows.Volley(a.Squad.Archers(), _barriers.Foot(e.Work)) - .2f);
             else yield return new WaitForSeconds(.5f);
             if (e.Work.Defense > 0)
             {
@@ -435,18 +468,19 @@ namespace Sam11.View
             Actor a = _actors[e.AttackerId];
             Stronghold place = Place(e.CastleId);
             HexCoord wall = place.Footprint.OrderBy(c => Hex.Distance(a.Cell, c)).First();
-            _rig.Reveal(a.Squad.Centre, _camera);
             Face(a, wall);
-            bool shoot = a.Branch == Words.Of(Branch.Bow);
-            a.Squad.Pose(Act.Guard, Act.Attack, 99, shoot ? 0 : 2);
+            bool shoot = a.Branch.Shoots();
+            _rig.Reveal(shoot ? (a.Squad.Centre + Field.Center(wall)) / 2 : a.Squad.Centre, _camera);
+            Vector3 struck = Field.Center(wall) + Vector3.up * 13;
+            a.Squad.Pose(Act.Guard, Act.Attack, 99, shoot ? 0 : Lean(a, place));
             List<Vector3> battlement = Battlement(wall, a.Cell);
             yield return new WaitForSeconds(.5f);
-            if (shoot) yield return new WaitForSeconds(_arrows.Volley(a.Squad.Places(), battlement) - .2f);
+            if (shoot) yield return new WaitForSeconds(_arrows.Volley(a.Squad.Archers(), battlement) - .2f);
             else yield return new WaitForSeconds(.5f);
             ShowCastle(e.CastleId, e.Garrison, e.Defense, place.MaxDefense);
-            _hud.Rise(CastleTop(e.CastleId), $"성벽 −{e.WallDamage:N0}", Hud.Gold, 24);
+            _hud.Rise(struck, $"성벽 −{e.WallDamage:N0}", Hud.Gold, 24);
             yield return new WaitForSeconds(.35f);
-            _hud.Rise(CastleTop(e.CastleId) + Vector3.down * 4, $"수비병 −{e.TroopsDamage:N0}", Hud.Red, 20);
+            _hud.Rise(struck + Vector3.down * 4, $"수비병 −{e.TroopsDamage:N0}", Hud.Red, 20);
             if (e.CounterDamage > 0)
             {
                 yield return new WaitForSeconds(_arrows.Volley(battlement, a.Squad.Places()) - .1f);
@@ -483,8 +517,11 @@ namespace Sam11.View
                     .Select(cell => _actors.Values.FirstOrDefault(a => a.Cell == cell && a.FactionId != actor.FactionId)).FirstOrDefault(a => a != null);
                 if (enemy != null) Face(actor, enemy.Cell);
                 else actor.Squad.Move(Field.Center(actor.Cell), Field.Yaw(actor.Facing));
-                bool near = enemy != null && actor.Branch != Words.Of(Branch.Bow);
-                actor.Squad.Pose(near ? Act.Guard : Act.Idle, near ? Act.Guard : Act.Idle, 0, near ? 1.2f : 0);
+                bool near = enemy != null && !actor.Branch.Shoots();
+                // 충차는 물러서지 않고 성벽에 붙어 있는다.
+                Stronghold wall = near || actor.Branch != Branch.Ram ? null
+                    : _scenario.Strongholds.FirstOrDefault(s => _owners[s.Id] != actor.FactionId && s.Footprint.Any(c => Hex.Distance(c, actor.Cell) == 1));
+                actor.Squad.Pose(near ? Act.Guard : Act.Idle, near ? Act.Guard : Act.Idle, 0, near ? 1.2f : wall != null ? Lean(actor, wall) : 0);
             }
             _leaving.RemoveAll(squad =>
             {

@@ -76,6 +76,17 @@ namespace Sam11.Core
         public double WallPower;
     }
 
+    /// <summary>공성 병기 (규칙서 RL-420, RL-421). 부대끼리의 피해는 상성표에 있다.</summary>
+    public sealed class EngineRules
+    {
+        /// <summary>성벽과 수비병에 주는 피해의 배율. 사람이 얇은 성벽을 칠 때가 1이다.</summary>
+        public double RamWall, RamGarrison, BelfryWall, BelfryGarrison;
+        /// <summary>충차의 지붕이 거점과 화살탑의 화살을 막고 남는 피해의 비율</summary>
+        public double Roof;
+        /// <summary>정란이 옆 칸의 부대에 주는 피해의 비율</summary>
+        public double BelfryAdjacent;
+    }
+
     /// <summary>방어 시설 (규칙서 RL-416~419)</summary>
     public sealed class WorkRules
     {
@@ -131,6 +142,7 @@ namespace Sam11.Core
         public TacticRules Tactic { get; private set; }
         public RestRules Rest { get; private set; }
         public SiegeRules Siege { get; private set; }
+        public EngineRules Engine { get; private set; }
         public WorkRules Works { get; private set; }
         public ConfuseRules Confuse { get; private set; }
         public TurnRules Turn { get; private set; }
@@ -150,6 +162,7 @@ namespace Sam11.Core
             Tactic = Numbers<TacticRules>(json["tactic"]),
             Rest = Numbers<RestRules>(json["rest"]),
             Siege = Numbers<SiegeRules>(json["siege"]),
+            Engine = Numbers<EngineRules>(json["engine"]),
             Works = Numbers<WorkRules>(json["works"]),
             Confuse = Numbers<ConfuseRules>(json["confuse"]),
             Turn = Numbers<TurnRules>(json["turn"]),

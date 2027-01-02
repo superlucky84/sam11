@@ -74,7 +74,10 @@ namespace Sam11.Core
             /// <summary>그 칸에서 공격이 닿는 거리</summary>
             private int Reach(HexCoord from) => Combat.Reach(_view, _unit, from);
 
-            private bool Shoots => _unit.Profile.Branch == Branch.Bow;
+            private bool Shoots => _unit.Profile.Branch.Shoots();
+
+            /// <summary>거점을 치러 가는 병기. 한눈팔지 않고 나아간다 (규칙서 RL-422).</summary>
+            private bool Hauling => _unit.Profile.Branch.IsEngine() && _order.Kind == OrderKind.Capture;
 
             /// <summary>
             /// 그 칸에서 거점을 칠 만한지. 노병이 아니면 배에서는 힘을 내지 못하고, 배에서는 누구도 함락하지 못하므로
@@ -192,7 +195,7 @@ namespace Sam11.Core
                     }
                 }
 
-                if (_order.Peaceful) return null;
+                if (_order.Peaceful || Hauling) return null;
                 if (_nature.Stand && inRange.Count > 0 && inRange.All(e => e.Id != _foe?.Id))
                     return Fight(inRange[0], null, $"자리를 지키며 {inRange[0].Name}와 맞서려 합니다");
 
@@ -324,13 +327,13 @@ namespace Sam11.Core
                     int reach = Reach(spot.Coord);
                     if (!_order.Peaceful && gap <= reach && (_castle == null || _order.Kind == OrderKind.Capture && CanStorm(spot.Coord)))
                     {
-                        // 노병은 되도록 두 칸 떨어져 쏜다.
-                        score += Shoots && gap > 1 ? 1020 : 1000;
+                        // 노병과 정란은 되도록 멀리 떨어져 쏜다.
+                        score += Shoots && gap > 1 ? 990 + 15 * gap : 1000;
                     }
                     else
                     {
                         // 견수는 길에서 만난 적과만 싸우고 일부러 찾아가지 않는다.
-                        if (cost <= hereCost && !_nature.Stand && blockers.Any(b => Hex.Distance(spot.Coord, b.Coord) <= reach))
+                        if (cost <= hereCost && !_nature.Stand && !Hauling && blockers.Any(b => Hex.Distance(spot.Coord, b.Coord) <= reach))
                             score += 450;
                         if (_nature.Trick && _view.Map[spot.Coord] == Terrain.Forest) score += 60;
                     }

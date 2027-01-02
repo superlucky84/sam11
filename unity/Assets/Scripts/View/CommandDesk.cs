@@ -253,7 +253,7 @@ namespace Sam11.View
                 AttackForecast f = forecasts.FirstOrDefault(x => x.Response == response);
                 if (f == null)
                 {
-                    reply.Blocked = response == Response.Counter ? "반격이 닿지 않습니다" : mine.Bound ? "발이 묶였습니다" : "물러날 칸이 없습니다";
+                    reply.Blocked = response == Response.Counter ? "반격이 닿지 않습니다" : mine.Bound ? "발이 묶였습니다" : mine.Profile.Branch.IsEngine() ? "무거워 못 물러납니다" : "물러날 칸이 없습니다";
                     return reply;
                 }
                 // 굳게 지키면 반드시 맞으므로 맞을 확률 대신 피해가 얼마나 줄어드는지 보여 준다 (규칙서 RL-225).
@@ -567,9 +567,11 @@ namespace Sam11.View
                     $"{Words.Of(unit.Profile.Branch)} {unit.Troops:N0} / {unit.MaxTroops:N0}   적성 {unit.Profile.Aptitude}",
                     $"{Stat("통솔", all.Lead, s => s.Lead)}  {Stat("무력", all.Might, s => s.Might)}  {Stat("지력", all.Intel, s => s.Intel)}",
                     $"기질 {Words.Of(leader.Disposition)}" + (leader.Disposition == null ? "" : $"   주로 {Words.Usual(leader.Disposition)}"),
-                    "전법 " + string.Join(", ", unit.Profile.Tactics.Select(t => t.MinMorale > t.MoraleCost ? $"{t.Name}(기력 {t.MinMorale}부터)" : t.Name)),
                 },
             };
+            if (unit.Profile.Tactics.Count > 0)
+                card.Lines.Add("전법 " + string.Join(", ", unit.Profile.Tactics.Select(t => t.MinMorale > t.MoraleCost ? $"{t.Name}(기력 {t.MinMorale}부터)" : t.Name)));
+            card.Lines.AddRange(Words.About(_view, unit.Profile.Branch));
             if (_view.Afloat(unit.Coord)) card.Lines.Insert(1, Words.Aboard(_view, unit));
             foreach (KnownOfficer officer in unit.Officers)
                 card.Officers.Add((Art.Portrait(officer.PortraitKey), (officer == leader ? "주장 " : "부장 ") + officer.Name,
@@ -717,7 +719,7 @@ namespace Sam11.View
             if (enemy != null)
             {
                 Tactic way = Way(mine, enemy);
-                if (busy == null)
+                if (busy == null && mine.Profile.Tactics.Count > 0)
                 {
                     Choice Method(Tactic t) => new Choice
                     {
@@ -759,7 +761,7 @@ namespace Sam11.View
                 {
                     FactionView there = _view.WithUnitAt(mine.Id, spot.Value);
                     card.Forecast.AddRange(Words.Of(there.PreviewSiege(there.Unit(mine.Id), castle)));
-                    card.Forecast.Add(Words.Covered(there, castle, there.Unit(mine.Id)));
+                    if (there.CoveredBy(spot.Value) is IShooter covering) card.Forecast.Add(Words.Covered(there, covering, there.Unit(mine.Id)));
                 }
                 acts.Add(new Choice
                 {

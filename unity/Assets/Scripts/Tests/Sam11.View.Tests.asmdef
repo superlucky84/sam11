@@ -1,7 +1,7 @@
 {
     "name": "Sam11.View.Tests",
     "rootNamespace": "Sam11.View.Tests",
-    "references": ["Sam11.Core", "Sam11.View", "UnityEngine.TestRunner", "UnityEditor.TestRunner"],
+    "references": ["Sam11.Core", "Sam11.View", "Unity.Mathematics", "UnityEngine.TestRunner", "UnityEditor.TestRunner"],
     "includePlatforms": ["Editor"],
     "excludePlatforms": [],
     "allowUnsafeCode": false,

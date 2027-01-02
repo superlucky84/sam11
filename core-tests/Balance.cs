@@ -13,7 +13,8 @@ internal static class Balance
     /// <param name="only">적으면 이름에 이 말이 든 전장만 본다.</param>
     public static void Report(int battles, string only = "")
     {
-        foreach ((string file, string player) in new[] { ("battle-puyang.json", "wei"), ("battle-hulao.json", "wei"), ("battle-hulao.json", "lu"), ("battle-yanjin.json", "wei"), ("battle-yanjin.json", "lu") })
+        foreach ((string file, string player) in new[] { ("battle-puyang.json", "wei"), ("battle-hulao.json", "wei"), ("battle-hulao.json", "lu"), ("battle-yanjin.json", "wei"), ("battle-yanjin.json", "lu"),
+            ("battle-luoyang.json", "wei"), ("battle-luoyang.json", "yuan") })
         {
             if (!file.Contains(only)) continue;
             Console.WriteLine($"{file}, 직접 지휘 {player}");
@@ -53,7 +54,7 @@ internal static class Balance
         GameData data = GameData.Load(TestFiles.ReadData, file);
         var wins = new Dictionary<string, int>();
         var turns = new List<int>();
-        int attacks = 0, tactics = 0, questions = 0;
+        int attacks = 0, tactics = 0, questions = 0, walls = 0, falls = 0;
         for (uint seed = 1; seed <= battles; seed++)
         {
             var battle = new Battle(data, seed, player) { Responding = way };
@@ -64,6 +65,9 @@ internal static class Balance
                     List<UnitAttacked> hits = o.Events.OfType<UnitAttacked>().ToList();
                     attacks += hits.Count;
                     tactics += hits.Count(h => h.Tactic != null);
+                    if (!o.Events.OfType<CastleFell>().Any()) return;
+                    falls++;
+                    if (o.Events.OfType<CastleAttacked>().Last().Defense <= 0) walls++;
                 }
                 if (battle.ActiveFactionId == player) CommandAll(battle, player, focus, Count);
                 Outcome outcome = battle.ActiveFactionId == player ? battle.EndTurn() : battle.RunAi(battle.ActiveFactionId);
@@ -84,6 +88,6 @@ internal static class Balance
         turns.Sort();
         string rates = string.Join(", ", data.Scenario.Factions.Select(f => $"{f.Name} {100.0 * (wins.TryGetValue(f.Id, out int n) ? n : 0) / battles:0}%"));
         Console.WriteLine($"{label,-10} {rates}  걸린 턴: 가운데 {turns[battles / 2]}, 열 판 중 여덟 판이 {turns[battles / 10]}~{turns[battles * 9 / 10]}"
-            + $"  전법 {100.0 * tactics / attacks:0}%" + (questions > 0 ? $"  한 턴에 묻는 횟수 {(double)questions / turns.Sum():0.0}" : ""));
+            + $"  전법 {100.0 * tactics / attacks:0}%" + (falls > 0 ? $"  함락 {falls}번 가운데 성벽이 무너져서 {walls}번" : "") + (questions > 0 ? $"  한 턴에 묻는 횟수 {(double)questions / turns.Sum():0.0}" : ""));
     }
 }

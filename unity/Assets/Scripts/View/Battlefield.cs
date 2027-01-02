@@ -70,10 +70,6 @@ namespace Sam11.View
                 _kept = (map, Task.Run(() => new Passage(map)), Task.Run(() => new Domain(map)), new Nation(Read, map, data.Officers, seed + 1));
             }
             (WorldMap world, Task<Passage> ways, Task<Domain> domain, Nation nation) = _kept.Value;
-            _ground = new Ground(_scenario);
-            _ground.Build(transform, art.Ground, art.Water);
-            _scatter = new Scatter(_ground, _scenario, art);
-            _paint = new HexPaint(_scenario.Map, art.Ground, _ground.River);
             Stronghold goal = _scenario.Strongholds.First(s => s.Id == _scenario.Objective.CastleId);
             WorldPost post = world.Posts.FirstOrDefault(p => p.Id == goal.Id);
             Vector3 anchor = Field.Center(goal.Coord);
@@ -84,14 +80,19 @@ namespace Sam11.View
                 float turn = (float)post.Turn * Mathf.Deg2Rad;
                 anchor = new Ground.Quay(goal, _scenario.Map).Bank - new Vector3(Mathf.Sin(turn), 0, Mathf.Cos(turn)) * (float)WorldMap.PortRoom;
             }
-            _land = new Continent(world, ways.Result, _ground, post?.At ?? world.Cities.First(c => c.Id == goal.Id).At, anchor);
+            WorldPoint home = post?.At ?? world.Cities.First(c => c.Id == goal.Id).At;
+            Vector3 a = Field.Center(Hex.FromOffset(0, _scenario.Map.Height - 1)), b = Field.Center(Hex.FromOffset(_scenario.Map.Width - 1, 0));
+            rig.Limit = Rect.MinMaxRect(a.x, a.z, b.x, b.z);
+            _ground = new Ground(_scenario, Continent.Passing(world, home, anchor, rig.Limit));
+            _ground.Build(transform, art.Ground, art.Water);
+            _scatter = new Scatter(_ground, _scenario, art);
+            _paint = new HexPaint(_scenario.Map, art.Ground, _ground.River);
+            _land = new Continent(world, ways.Result, _ground, home, anchor);
             _land.Build(transform, art.Ground, art.Water);
             rig.Ground = _land;
             rig.World = _land.Area;
             rig.Whole = Atlas.Middle(world, _land);
             rig.Home = Field.Center(_scenario.Focus);
-            Vector3 a = Field.Center(Hex.FromOffset(0, _scenario.Map.Height - 1)), b = Field.Center(Hex.FromOffset(_scenario.Map.Width - 1, 0));
-            rig.Limit = Rect.MinMaxRect(a.x, a.z, b.x, b.z);
             Castle castle = null;
             foreach (City city in _scenario.Cities)
             {

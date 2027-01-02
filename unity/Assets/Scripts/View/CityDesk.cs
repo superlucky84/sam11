@@ -362,6 +362,7 @@ namespace Sam11.View
             {
                 card.Forecast.Add($"{Korean.Subject(patrol.Hands[0].Officer.Name)} 순찰하고 있습니다. 치안 +{patrol.Amount}");
                 card.Rows.Add(Quit(patrol, "순찰 그만두기"));
+                _atlas.OfferBattle(card, city.Id);
                 return card;
             }
             card.Lists.Add(Hands(Talent.Might, false, "순찰 보낼 장수"));
@@ -369,6 +370,7 @@ namespace Sam11.View
             if (_hands.Count > 0) card.Forecast.Add($"순찰하면 치안 {city.Order} → {city.Order + plan.Amount}. 치안이 높을수록 수입이 늘고, {_nation.Rules.BanditsBelow} 아래면 도적이 듭니다.");
             card.Forecast.AddRange(Gone(plan));
             card.Rows.Add((null, new List<Choice> { Start("순찰 보내기", plan, () => _nation.Begin(city.Id, null, _job, _hands[0])) }));
+            _atlas.OfferBattle(card, city.Id);
             return card;
         }
 

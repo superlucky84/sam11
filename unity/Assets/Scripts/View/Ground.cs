@@ -87,6 +87,28 @@ namespace Sam11.View
             public float2 Off(float2 p) => new float2(math.abs(math.dot(p - At, new float2(Front.y, -Front.x))), math.dot(p - At, Front));
         }
 
+        /// <summary>전장의 바깥을 지나는 대륙의 강 한 토막. 자리는 장면의 것이다.</summary>
+        public readonly struct Stream
+        {
+            public readonly float2 A, B;
+            public readonly float HalfA, HalfB;
+
+            public Stream(float2 a, float2 b, float halfA, float halfB) => (A, B, HalfA, HalfB) = (a, b, halfA, halfB);
+
+            /// <summary>강둑까지의 거리. 물이면 음수다.</summary>
+            public float Bank(float2 p)
+            {
+                float2 ab = B - A;
+                float t = math.saturate(math.dot(p - A, ab) / math.max(math.dot(ab, ab), 1e-6f));
+                return math.distance(p, A + t * ab) - math.lerp(HalfA, HalfB, t);
+            }
+        }
+
+        private readonly IReadOnlyList<Stream> _streams;
+
+        /// <summary>그 자리에 전장의 바깥을 지나는 대륙의 강을 파 두었으면 참</summary>
+        public bool Passes(Vector2 p) => _streams.Any(s => s.Bank(p) < 16);
+
         /// <summary>셰이더 전역 값으로만 쓰므로 여기서 붙잡아 둔다.</summary>
         private Texture2D _heights;
 
@@ -103,9 +125,11 @@ namespace Sam11.View
             if (_land.activeSelf != shown) _land.SetActive(shown);
         }
 
-        public Ground(Scenario scenario)
+        /// <param name="streams">전장의 바깥을 지나는 대륙의 강. 산과 지도 바깥을 깎아 강을 이어 준다.</param>
+        public Ground(Scenario scenario, IReadOnlyList<Stream> streams = null)
         {
             _map = scenario.Map;
+            _streams = streams ?? new Stream[0];
             Vector3 first = Field.Center(Hex.FromOffset(0, 0));
             Vector3 last = Field.Center(Hex.FromOffset(_map.Width - 1, _map.Height - 1));
             _nx = Mathf.CeilToInt((last.x - first.x + 2 * Margin) / Cell / Chunk) * Chunk + 1;
@@ -475,6 +499,19 @@ namespace Sam11.View
             }
             road = Smooth(4.2f, .8f, road + made.Road);
             height -= .10f * road * (1 - bank);
+
+            float outside = Smooth(10, 26, open);
+            if (outside > 0 && _streams.Count > 0)
+            {
+                float far = 1e9f;
+                foreach (Stream stream in _streams) far = math.min(far, stream.Bank(p));
+                far += 9 * made.Bank + 2 * made.Road;
+                height = math.lerp(height, math.min(height, .8f + made.Field), outside * Smooth(46, 9, far));
+                height = math.lerp(height, -4.6f + made.Bed, outside * Smooth(7, -7, far));
+                beach = math.max(beach, outside * Smooth(16, 2, far));
+                rise *= 1 - outside * Smooth(40, 10, far);
+                forest *= 1 - outside * Smooth(20, 8, far);
+            }
 
             int k = iz * _nx + ix;
             _height[k] = height;

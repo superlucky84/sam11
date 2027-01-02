@@ -228,7 +228,7 @@ namespace Sam11.Core
             data.Officers = officers;
             Dictionary<string, Officer> byId = Index(officers, o => o.Id, "장수", errors);
             Index(data.Tactics, t => t.Id, "전법", errors);
-            foreach (Branch branch in Enum.GetValues(typeof(Branch)))
+            foreach (Branch branch in Engines.Soldiers)
                 if (data.Tactics.Count(t => t.Branch == branch && t.OfficerId == null) != 1)
                     errors.Add($"병과 {branch}: 기본 전법은 하나여야 한다");
             foreach (Tactic tactic in data.Tactics.Where(t => t.OfficerId != null && !byId.ContainsKey(t.OfficerId)))
@@ -318,7 +318,8 @@ namespace Sam11.Core
                     Politics = stats["politics"].AsInt,
                     Charm = stats["charm"].AsInt,
                 },
-                Aptitudes = ReadTable<Branch, Aptitude>(json["aptitudes"], ReadEnum<Aptitude>),
+                Aptitudes = Enum.GetValues(typeof(Branch)).Cast<Branch>().ToDictionary(b => b, b => b.IsEngine()
+                    ? Engines.Aptitude(stats["intel"].AsInt) : ReadEnum<Aptitude>(json["aptitudes"][b.ToString().ToLowerInvariant()])),
                 Loyalty = json["loyalty"].AsInt,
                 PortraitKey = json["portraitKey"].AsString,
             };

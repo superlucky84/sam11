@@ -21,6 +21,7 @@ namespace Sam11.View
             new BattleSite { File = "battle-puyang.json", Name = "복양 공방", PlaceId = "puyang", Sides = new[] { ("wei", "조조군으로 치기") } },
             new BattleSite { File = "battle-hulao.json", Name = "호로관 공방", PlaceId = "hulao", Sides = new[] { ("wei", "조조군으로 지키기"), ("lu", "여포군으로 치기") } },
             new BattleSite { File = "battle-yanjin.json", Name = "연진 공방", PlaceId = "yanjin", Sides = new[] { ("wei", "조조군으로 지키기"), ("lu", "여포군으로 건너가 치기") } },
+            new BattleSite { File = "battle-luoyang.json", Name = "낙양 공방", PlaceId = "luoyang", Sides = new[] { ("wei", "조조군으로 지키기"), ("yuan", "원술군으로 치기") } },
         };
 
         public static BattleSite Chosen = All[0];

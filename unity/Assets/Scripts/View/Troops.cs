@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using Sam11.Core;
 using UnityEngine;
 using UnityEngine.Rendering;
@@ -10,6 +11,7 @@ namespace Sam11.View
     /// <summary>
     /// 부대 하나를 이루는 병사들. 대열을 옮기면 병사마다 제 자리를 찾아 걷고, 병력이 줄면 쓰러지고 남은 병사가 빈자리를 메운다.
     /// 깊은 물에 들어서면 배 세 척에 나눠 탄다. 배를 탔는지는 서 있는 땅의 높이만 보고 정한다 (DC-50).
+    /// 충차와 정란 부대는 병기 두 대를 에워싸고 밀며, 병력이 반으로 줄면 한 대가 부서진다 (DC-52).
     /// </summary>
     public sealed class Squad : IDisposable
     {
@@ -25,6 +27,9 @@ namespace Sam11.View
             public Vector2 Slot, Jitter;    // 대열 안의 자리 (x는 오른쪽, y는 앞)
             public Vector2 At;              // 지금 서 있는 곳 (x, z)
             public int Rank, Ship;
+            /// <summary>딸린 병기. 그냥 걷는 병사는 null이다. Perch는 병기에서 본 자리</summary>
+            public SiegeEngine Engine;
+            public Vector3 Perch;
             public float Yaw, Random, Turn, Start, Size;
             public bool Walking;
         }
@@ -53,8 +58,10 @@ namespace Sam11.View
         private readonly Vector2[] _flags;
         private readonly List<Man> _men = new List<Man>();
         private readonly List<Fallen> _fallen = new List<Fallen>();
+        private readonly List<SiegeEngine> _engines = new List<SiegeEngine>();
         private readonly Random _random;
-        private readonly Branch _branch;
+        private readonly Branch _branch, _dress;     // 병과와, 병사의 차림과 동작을 빌려 올 병과
+        private readonly int _troops;
         private readonly float _density;
         private Bounds _bounds;
         private Act _act = Act.Idle, _front = Act.Idle;
@@ -67,8 +74,12 @@ namespace Sam11.View
         /// <summary>부대의 가운데가 딛고 선 땅이나 갑판</summary>
         public Vector3 Foot => Stand(new Vector2(Centre.x, Centre.z), 0);
         /// <summary>쓰러진 병사까지 모두 사라졌는지</summary>
-        public bool Gone => _men.Count == 0 && _fallen.Count == 0;
+        public bool Gone => _men.Count == 0 && _fallen.Count == 0 && _engines.Count == 0;
         public bool Horse => _branch == Branch.Cavalry;
+        private bool Towers => _branch == Branch.Belfry;
+        /// <summary>부대의 가운데에서 맨 앞의 병사나, 충차가 내지른 통나무의 끝까지</summary>
+        public float Reach => _branch == Branch.Ram && _engines.Count > 0 ? _engines[0].Slot.y + SiegeEngine.RamReach
+            : _men.Count == 0 ? 0 : _men.Max(m => m.Slot.y) + 1.2f;
         /// <summary>혼란에 빠져 병사들이 제각기 두리번거리는지</summary>
         public bool Dazed
         {
@@ -84,7 +95,7 @@ namespace Sam11.View
         public float Width { get; set; } = 1;
 
         /// <summary>초당 미터. 기다리지 않도록 실제 걸음보다 빠르다.</summary>
-        public float Speed => Horse ? 36 : 24;
+        public float Speed => Horse ? 36 : _branch.IsEngine() ? 15 : 24;
 
         /// <param name="density">병사 수의 배율. 성능을 잴 때 올린다.</param>
         public Squad(UnitSetup unit, Faction faction, Ground ground, SoldierMotion motion, Art art, Material soldier, Material cloth, float density)
@@ -94,14 +105,17 @@ namespace Sam11.View
             _soldier = soldier;
             _cloth = cloth;
             _branch = unit.Branch;
+            _dress = unit.Branch == Branch.Ram ? Branch.Sword : unit.Branch == Branch.Belfry ? Branch.Bow : unit.Branch;
+            _troops = unit.Troops;
             _density = density;
             _random = new Random(StableHash(unit.Id));
-            string model = unit.Branch.ToString().ToLowerInvariant();
+            string model = _dress.ToString().ToLowerInvariant();
             _meshes = new[] { art.Mesh(model + "_0"), art.Mesh(model + "_1"), art.Mesh(model + "_2") };
             _banner = art.Mesh("banner");
             _ship = art.Mesh("ship");
             _shipFar = art.Mesh("ship_far");
             _hull = art.Building;
+            if (_branch.IsEngine()) for (int i = 0; i < 2; i++) _engines.Add(new SiegeEngine(!Towers, ground, art));
             float jitter = Horse ? .26f : .11f;
             for (int i = CountFor(unit.Troops); i > 0; i--)
                 _men.Add(new Man
@@ -124,7 +138,7 @@ namespace Sam11.View
             _flagBlock.SetBuffer(ItemsId, _flagBuffer);
             _flagBlock.SetInteger(FirstId, 0);
             _flagBlock.SetVector(TeamId, team);
-            _shipBlock.SetVector(TeamId, team * .7f);
+            _shipBlock.SetVector(TeamId, team * (_engines.Count > 0 ? 1.3f : .7f));
             _glyph = Art.Glyph(faction.Id);
             _flagBlock.SetTexture(GlyphId, _glyph);
         }
@@ -144,6 +158,11 @@ namespace Sam11.View
         /// <summary>남은 병사 수에 맞춰 대열의 자리를 다시 나눈다. 앞줄부터 채운다.</summary>
         private void Form()
         {
+            if (_branch.IsEngine())
+            {
+                Surround();
+                return;
+            }
             // 배에는 한 척에 네 줄, 말은 세 줄로 탄다.
             int columns = !Horse ? 12 : _aboard ? 9 : 7;
             float dx = !Horse ? _aboard ? .92f : 1.02f : _aboard ? 1.22f : 1.72f, dz = Horse ? 2.75f : _branch == Branch.Bow ? 1.35f : 1.12f;
@@ -179,6 +198,36 @@ namespace Sam11.View
             _settled = false;
         }
 
+        /// <summary>
+        /// 병기를 나란히 세우고 병사들이 그 사이와 둘레를 메운다. 뒤쪽 번호의 병사가 병기에 붙고(앞 번호부터 쓰러진다), 나머지는 병기를 비켜 앞줄부터 선다.
+        /// </summary>
+        private void Surround()
+        {
+            List<SiegeEngine> standing = _engines.Where(e => !e.Broken).ToList();
+            float ahead = Towers ? .6f : 1.3f, half = Towers ? 2.9f : 2.2f, front = Towers ? 4.6f : 5.2f, back = Towers ? 4.2f : 3.8f;
+            for (int i = 0; i < standing.Count; i++) standing[i].Slot = new Vector2((i - (standing.Count - 1) / 2f) * (Towers ? 7.2f : 7), ahead);
+
+            const float dx = 1.02f, dz = 1.12f;
+            var free = new List<(Vector2 Slot, int Rank)>();
+            for (int row = 0; free.Count < _men.Count; row++)
+                for (int column = -7; column <= 7; column++)
+                {
+                    var slot = new Vector2(column * dx, 4.4f - row * dz);
+                    if (standing.All(e => Mathf.Abs(slot.x - e.Slot.x) > half || slot.y > e.Slot.y + front || slot.y < e.Slot.y - back)) free.Add((slot, row));
+                }
+            Vector3[] crew = SiegeEngine.Crew(!Towers);
+            int riding = Mathf.Min(_men.Count, crew.Length * standing.Count), walking = _men.Count - riding;
+            for (int i = 0; i < _men.Count; i++)
+            {
+                Man man = _men[i];
+                man.Engine = i < walking ? null : standing[(i - walking) % standing.Count];
+                if (man.Engine != null) man.Perch = crew[(i - walking) / standing.Count];
+                else (man.Slot, man.Rank) = (free[i].Slot + man.Jitter, free[i].Rank);
+                _men[i] = man;
+            }
+            _settled = false;
+        }
+
         /// <summary>대열을 옮긴다. 병사들은 걸어서 따라간다. now면 바로 그 자리에 선다.</summary>
         public void Move(Vector3 centre, float yaw, bool now = false)
         {
@@ -194,6 +243,7 @@ namespace Sam11.View
             if (_aboard != Deep(centre)) Board(!_aboard);
             _afloat = _aboard ? 1 : 0;
             for (int i = 0; i < Ships; i++) _berths[i] = World(new Vector2((i - 1) * Berth, 0));
+            foreach (SiegeEngine engine in _engines) engine.Put(World(engine.Slot), yaw);
             for (int i = 0; i < _men.Count; i++)
             {
                 Man man = _men[i];
@@ -212,20 +262,22 @@ namespace Sam11.View
             _front = front;
             _frontRanks = frontRanks;
             _push = push;
+            foreach (SiegeEngine engine in _engines) engine.Strike(front == Act.Attack);
             _settled = false;
         }
 
         /// <summary>남은 병력에 맞춰 병사를 쓰러뜨린다. 앞줄이 많이 다친다.</summary>
         public void Shrink(int troops)
         {
-            int left = CountFor(troops);
-            Clip clip = _motion[_branch, Act.Fall];
+            int left = CountFor(troops), engines = troops <= 0 ? 0 : troops * 2 > _troops ? 2 : 1;
+            foreach (SiegeEngine engine in _engines.Where(e => !e.Broken).Skip(engines)) engine.Break();
+            Clip clip = _motion[_dress, Act.Fall];
             while (_men.Count > left)
             {
                 int i = _random.Next(Mathf.Max(1, Mathf.Min(_men.Count, Mathf.CeilToInt(_men.Count * .45f))));
                 Man man = _men[i];
                 _men.RemoveAt(i);
-                Vector3 p = Stand(man.At, man.Ship);
+                Vector3 p = man.Engine != null && !Towers ? man.Engine.On(man.Perch) : Stand(man.At, man.Ship);
                 float when = Time.timeSinceLevelLoad + Next(0, .45f);
                 _fallen.Add(new Fallen
                 {
@@ -245,6 +297,10 @@ namespace Sam11.View
             foreach (Man man in _men) places.Add(Stand(man.At, man.Ship));
             return places;
         }
+
+        /// <summary>화살을 쏘는 자리. 정란 부대는 마루에 오른 병사만, 그 대신 세 대씩 쏜다.</summary>
+        public List<Vector3> Archers() => !Towers ? Places()
+            : Enumerable.Range(0, 3).SelectMany(_ => _men.Where(m => m.Engine != null).Select(m => m.Engine.On(m.Perch))).ToList();
 
         private Vector2 World(Vector2 slot)
         {
@@ -303,18 +359,26 @@ namespace Sam11.View
             _settled = true;
             Sail(dt, now);
 
+            _engines.RemoveAll(e => e.Gone);
+            foreach (SiegeEngine engine in _engines)
+            {
+                engine.Update(dt, World(engine.Slot), _yaw, Speed * 1.25f);
+                if (engine.Busy) _settled = false;
+            }
+
             _bounds = new Bounds(Foot, Vector3.zero);
+            if (_engines.Count > 0) _bounds.Encapsulate(new Bounds(Foot + Vector3.up * 5, new Vector3(20, 18, 20)));
             int k = 0;
             for (int i = 0; i < _men.Count; i++)
             {
                 Man man = _men[i];
                 Step(ref man, dt);
                 _men[i] = man;
-                Act act = man.Walking ? Act.March : man.Rank < _frontRanks ? _front : _act;
-                Clip clip = _motion[_branch, act];
+                Act act = Doing(man);
+                Clip clip = _motion[_dress, act];
                 float beat = act == Act.March ? .25f * man.Start : man.Start;
                 float rate = clip.Rate * (act == Act.March ? Horse ? 1.5f : 2.1f : .88f + .24f * man.Random);
-                Vector3 p = Stand(man.At, man.Ship);
+                Vector3 p = man.Engine != null ? man.Engine.On(man.Perch) : Stand(man.At, man.Ship);
                 _data[k++] = new Vector4(p.x, p.y, p.z, man.Yaw + man.Turn * (act == Act.Attack ? 1.6f : 1)
                     + (_dazed ? Mathf.Sin(now * (1.1f + man.Random) + man.Random * 40) * 1.5f : 0));
                 _data[k++] = new Vector4(man.Size, man.Random, clip.Start, clip.Frames);
@@ -352,8 +416,23 @@ namespace Sam11.View
             _bounds.Expand(_afloat > 0 ? new Vector3(16, 4, 16) : new Vector3(5, 4, 5));
         }
 
+        /// <summary>병기 부대에서는 병기가 싸운다. 정란에 오른 병사만 쏘고, 나머지는 밀거나 둘레를 지킨다.</summary>
+        private Act Doing(Man man)
+        {
+            bool riding = man.Engine != null;
+            if (riding ? man.Engine.Rolling && !Towers : man.Walking) return Act.March;
+            if (_engines.Count > 0 && _front == Act.Attack) return riding && Towers ? Act.Attack : Act.Guard;
+            return man.Rank < _frontRanks ? _front : _act;
+        }
+
         private void Step(ref Man man, float dt)
         {
+            if (man.Engine != null)
+            {
+                Vector3 p = man.Engine.On(man.Perch);
+                (man.At, man.Yaw, man.Walking) = (new Vector2(p.x, p.z), man.Engine.Yaw, false);
+                return;
+            }
             Vector2 way = World(man.Slot) - man.At;
             float gap = way.magnitude;
             man.Walking = !_aboard && gap > (man.Walking ? .06f : .30f);
@@ -377,6 +456,7 @@ namespace Sam11.View
             int lod = distance < 26 ? 0 : distance < 85 ? 1 : 2, count = _men.Count + _fallen.Count;
             if (count > 0) Graphics.RenderMeshPrimitives(Parameters(_soldier, _block), _meshes[lod], 0, count);
             if (_men.Count > 0) Graphics.RenderMeshPrimitives(Parameters(_cloth, _flagBlock), _banner, 0, _flags.Length);
+            foreach (SiegeEngine engine in _engines) engine.Draw(Parameters(_hull, _shipBlock));
             if (_afloat > 0) foreach (Matrix4x4 place in _places) Graphics.RenderMesh(Parameters(_hull, _shipBlock), distance < 70 ? _ship : _shipFar, 0, place);
         }
 

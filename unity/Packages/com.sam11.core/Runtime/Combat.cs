@@ -95,7 +95,7 @@ namespace Sam11.Core
             if (defender.Composure == Composure.Confused) return choices;
             if (InRange(field, defender, attacker.Coord)) choices.Add(Response.Counter);
             choices.Add(Response.Hold);
-            if (!defender.Bound && YieldTo(field, attacker, defender).HasValue) choices.Add(Response.Yield);
+            if (!defender.Bound && !defender.Profile.Branch.IsEngine() && YieldTo(field, attacker, defender).HasValue) choices.Add(Response.Yield);
             return choices;
         }
 
@@ -218,12 +218,12 @@ namespace Sam11.Core
             forecast.Sheltered = Sheltered(field, attacker, defender);
             forecast.OnWall = OnWall(field, attacker, attacker.Coord);
             forecast.Boat = Boat(field, attacker, defender.Coord);
-            double close = attacker.Profile.Branch == Branch.Bow && Hex.Distance(attacker.Coord, defender.Coord) == 1 ? field.Rules.Attack.BowAdjacent : 1;
+            double close = Close(field.Rules, attacker, defender);
             TraitRules.AttackEffect effect = TraitRules.Attack(attacker.Profile, defender.Profile, field.Map[defender.Coord]);
             forecast.Damage = Damage(field, attacker, defender, close * taken, effect.Power);
             forecast.CritDamage = Rules.Round(forecast.Damage * field.Rules.Attack.CritDamage);
             forecast.Kills = forecast.Damage >= defender.Troops;
-            int might = attacker.Profile.Stats.Might - defender.Profile.Stats.Might;
+            int might = attacker.Profile.Force - defender.Profile.Force;
             forecast.CritChance = Math.Max(.02, Math.Min(.95,
                 field.Rules.Attack.CritBase + Math.Max(0, might * field.Rules.Attack.CritPerMight) + effect.Crit + skill.Crit));
             if (defender.Composure == Composure.Steady && !TraitRules.ImmuneToConfusion(defender.Profile))
@@ -231,6 +231,8 @@ namespace Sam11.Core
             if (counter > 0 && InRange(field, defender, attacker.Coord))
             {
                 forecast.CounterChance = HitChance(field.Rules, defender, attacker, field.Rules.Hit.Counter);
+                // 바로 옆에서는 정란도 힘을 내지 못한다.
+                if (defender.Profile.Branch == Branch.Belfry) counter *= Close(field.Rules, defender, attacker);
                 forecast.CounterDamage = Damage(field, defender, attacker, counter,
                     TraitRules.Attack(defender.Profile, attacker.Profile, field.Map[attacker.Coord]).Power);
                 HexCoord back = forecast.PushTo ?? defender.Coord;
@@ -238,6 +240,10 @@ namespace Sam11.Core
             }
             return forecast;
         }
+
+        /// <summary>쏘는 부대가 옆 칸의 적을 칠 때 내는 힘의 비율</summary>
+        private static double Close(Rules rules, ICombatant from, ICombatant to) => Hex.Distance(from.Coord, to.Coord) > 1 ? 1
+            : from.Profile.Branch == Branch.Bow ? rules.Attack.BowAdjacent : from.Profile.Branch == Branch.Belfry ? rules.Engine.BelfryAdjacent : 1;
 
         /// <summary>굳게 지킬 때의 피해 감소율 (규칙서 RL-225)</summary>
         public static double HoldGuard(Rules rules, ICombatant defender)
@@ -266,10 +272,10 @@ namespace Sam11.Core
             : unit.Focused ? "이미 집중하고 있습니다."
             : spirit < rules.Focus.Cost ? $"정신력이 {rules.Focus.Cost} 있어야 합니다." : null;
 
-        private static double Power(AttackRules rules, OfficerStats stats) => stats.Lead * rules.LeadWeight + stats.Might * rules.MightWeight;
+        private static double Power(AttackRules rules, UnitProfile unit) => unit.Stats.Lead * rules.LeadWeight + unit.Force * rules.MightWeight;
 
-        private static double Guard(AttackRules rules, OfficerStats stats) =>
-            Math.Max(rules.MinGuard, stats.Lead * rules.GuardLeadWeight + stats.Might * rules.GuardMightWeight);
+        private static double Guard(AttackRules rules, UnitProfile unit) =>
+            Math.Max(rules.MinGuard, unit.Stats.Lead * rules.GuardLeadWeight + unit.Force * rules.GuardMightWeight);
 
         /// <summary>적성과 기력이 공격에 곱하는 값</summary>
         private static double Readiness(Rules rules, ICombatant unit) => rules.Aptitude[unit.Profile.Aptitude]
@@ -277,17 +283,17 @@ namespace Sam11.Core
 
         /// <summary>화면에 보여 주는 공격력 (규칙서 RL-216). 병력은 들어 있지 않다.</summary>
         public static int AttackPower(Rules rules, ICombatant unit) =>
-            Rules.Round(Power(rules.Attack, unit.Profile.Stats) * Readiness(rules, unit));
+            Rules.Round(Power(rules.Attack, unit.Profile) * Readiness(rules, unit));
 
         /// <summary>화면에 보여 주는 방어력 (규칙서 RL-216)</summary>
         public static int DefensePower(Rules rules, ICombatant unit) =>
-            Rules.Round(Guard(rules.Attack, unit.Profile.Stats) / TraitRules.DamageTaken(unit));
+            Rules.Round(Guard(rules.Attack, unit.Profile) / TraitRules.DamageTaken(unit));
 
         private static int Damage(IBattlefield field, ICombatant from, ICombatant to, double factor, double traits)
         {
             AttackRules rules = field.Rules.Attack;
             double damage = Math.Sqrt(Math.Max(rules.MinTroops, from.Troops)) * rules.Scale
-                * Math.Max(rules.MinRatio, Math.Min(rules.MaxRatio, Power(rules, from.Profile.Stats) / Guard(rules, to.Profile.Stats)))
+                * Math.Max(rules.MinRatio, Math.Min(rules.MaxRatio, Power(rules, from.Profile) / Guard(rules, to.Profile)))
                 * Readiness(field.Rules, from)
                 * field.Rules.Matchup[from.Profile.Branch][to.Profile.Branch]
                 * field.Rules.Terrain[field.Map[to.Coord]]
@@ -298,9 +304,12 @@ namespace Sam11.Core
             return Math.Max((int)rules.MinDamage, Rules.Round(damage * traits * TraitRules.DamageTaken(to)));
         }
 
-        /// <summary>맞는 부대가 제 편 거점의 성벽 너머에 있는지. 두 부대 사이의 칸이 모두 그 거점이어야 한다 (규칙서 RL-408).</summary>
+        /// <summary>
+        /// 맞는 부대가 제 편 거점의 성벽 너머에 있는지. 두 부대 사이의 칸이 모두 그 거점이어야 한다 (규칙서 RL-408).
+        /// 성벽만큼 높은 정란은 너머로 내려다보고 쏜다 (RL-421).
+        /// </summary>
         public static bool Sheltered(IBattlefield field, ICombatant from, ICombatant to) =>
-            Hex.Distance(from.Coord, to.Coord) == 2
+            from.Profile.Branch != Branch.Belfry && Hex.Distance(from.Coord, to.Coord) == 2
             && Hex.Directions.Select(d => to.Coord + d).Where(c => Hex.Distance(c, from.Coord) == 1)
                 .All(c => field.CastleAt(c)?.FactionId == to.FactionId);
 
@@ -318,11 +327,17 @@ namespace Sam11.Core
         }
 
         /// <summary>성벽이나 시설을 한 번 쳐서 깎는 내구</summary>
-        internal static int WallDamage(Rules all, ICombatant attacker, double factor)
+        internal static int WallDamage(Rules rules, ICombatant attacker, double factor) => OnWalls(rules, attacker, Blow(rules, attacker, factor));
+
+        private static int OnWalls(Rules rules, ICombatant attacker, int blow) => attacker.Profile.Branch == Branch.Ram ? Rules.Round(blow * rules.Engine.RamWall)
+            : attacker.Profile.Branch == Branch.Belfry ? Rules.Round(blow * rules.Engine.BelfryWall) : blow;
+
+        /// <summary>한 번 치는 힘. 사람이 치면 그대로 얇은 성벽이 깎이는 내구다.</summary>
+        private static int Blow(Rules all, ICombatant attacker, double factor)
         {
             SiegeRules rules = all.Siege;
-            OfficerStats stats = attacker.Profile.Stats;
-            double power = rules.StatBase + (stats.Lead * rules.LeadWeight + stats.Might * rules.MightWeight) / rules.StatScale;
+            UnitProfile unit = attacker.Profile;
+            double power = rules.StatBase + (unit.Stats.Lead * rules.LeadWeight + unit.Force * rules.MightWeight) / rules.StatScale;
             return Math.Max((int)rules.MinDamage, Rules.Round(Math.Sqrt(Math.Max(rules.MinTroops, attacker.Troops)) * rules.Scale * power
                 * all.Aptitude[attacker.Profile.Aptitude] * TraitRules.Attack(attacker.Profile, null, Terrain.City).Power * factor));
         }
@@ -330,12 +345,11 @@ namespace Sam11.Core
         public static SiegeForecast Siege(IBattlefield field, ICombatant attacker, ICastle castle)
         {
             SiegeRules rules = field.Rules.Siege;
-            var forecast = new SiegeForecast
-            {
-                Afloat = field.Afloat(attacker.Coord),
-                WallDamage = WallDamage(field.Rules, attacker, (castle.Thick ? rules.ThickWall : 1) * Boat(field, attacker, attacker.Coord)),
-            };
-            forecast.TroopsDamage = Math.Max((int)rules.MinTroopsDamage, Rules.Round(forecast.WallDamage * rules.TroopsDamage));
+            Branch branch = attacker.Profile.Branch;
+            int blow = Blow(field.Rules, attacker, (castle.Thick && !branch.IsEngine() ? rules.ThickWall : 1) * Boat(field, attacker, attacker.Coord));
+            double men = branch == Branch.Ram ? field.Rules.Engine.RamGarrison : branch == Branch.Belfry ? field.Rules.Engine.BelfryGarrison : 1;
+            var forecast = new SiegeForecast { Afloat = field.Afloat(attacker.Coord), WallDamage = OnWalls(field.Rules, attacker, blow) };
+            forecast.TroopsDamage = Math.Max((int)rules.MinTroopsDamage, Rules.Round(blow * rules.TroopsDamage * men));
             if (forecast.Afloat)
             {
                 // 뭍에 내린 부대만 함락할 수 있다.
@@ -343,7 +357,8 @@ namespace Sam11.Core
                 forecast.TroopsDamage = Math.Min(forecast.TroopsDamage, Math.Max(0, castle.Troops - 1));
             }
             else forecast.Falls = castle.Defense <= forecast.WallDamage || castle.Troops <= forecast.TroopsDamage;
-            if (!forecast.Falls)
+            // 성벽의 화살이 닿지 않는 곳에서 쏘면 반격을 받지 않는다 (규칙서 RL-421).
+            if (!forecast.Falls && Battlefields.Distance(attacker.Coord, castle) <= rules.ShotRange)
                 forecast.CounterDamage = Math.Max((int)rules.MinCounter,
                     Rules.Round(Math.Sqrt(Math.Min(castle.Troops, rules.CounterMaxTroops)) * rules.CounterScale
                         * (forecast.Afloat ? field.Rules.Terrain[Terrain.River] : 1)));
@@ -372,6 +387,7 @@ namespace Sam11.Core
             SiegeRules rules = field.Rules.Siege;
             return Math.Min(target.Troops, Math.Max((int)rules.MinShot, Rules.Round(
                 Math.Sqrt(Archers(field.Rules, from)) * rules.ShotScale * (from is IWork && field.Afloat(target.Coord) ? field.Rules.Works.TowerBoat : 1)
+                * (target.Profile.Branch == Branch.Ram ? field.Rules.Engine.Roof : 1)
                 * field.Rules.Terrain[field.Map[target.Coord]] * TraitRules.DamageTaken(target))));
         }
 

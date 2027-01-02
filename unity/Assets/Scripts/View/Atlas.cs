@@ -119,7 +119,7 @@ namespace Sam11.View
         }
 
         /// <summary>그곳에 고를 수 있는 전장이 있으면 카드에 단추를 놓는다.</summary>
-        private void OfferBattle(Card card, string placeId)
+        internal void OfferBattle(Card card, string placeId)
         {
             BattleSite site = Battles.At(placeId);
             if (site == null) return;

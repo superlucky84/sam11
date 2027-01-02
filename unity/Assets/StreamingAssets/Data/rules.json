@@ -1,17 +1,19 @@
 {
   "aptitude": { "c": 0.84, "b": 0.96, "a": 1.08, "s": 1.2 },
   "matchup": {
-    "sword": { "sword": 1.0, "spear": 0.92, "halberd": 0.92, "bow": 0.95, "cavalry": 0.9 },
-    "spear": { "sword": 1.08, "spear": 1.0, "halberd": 0.86, "bow": 1.04, "cavalry": 1.22 },
-    "halberd": { "sword": 1.08, "spear": 1.22, "halberd": 1.0, "bow": 1.02, "cavalry": 0.86 },
-    "bow": { "sword": 1.04, "spear": 1.0, "halberd": 1.0, "bow": 1.0, "cavalry": 0.95 },
-    "cavalry": { "sword": 1.12, "spear": 0.86, "halberd": 1.22, "bow": 1.12, "cavalry": 1.0 }
+    "sword": { "sword": 1.0, "spear": 0.92, "halberd": 0.92, "bow": 0.95, "cavalry": 0.9, "ram": 1.05, "belfry": 1.05 },
+    "spear": { "sword": 1.08, "spear": 1.0, "halberd": 0.86, "bow": 1.04, "cavalry": 1.22, "ram": 1.05, "belfry": 1.05 },
+    "halberd": { "sword": 1.08, "spear": 1.22, "halberd": 1.0, "bow": 1.02, "cavalry": 0.86, "ram": 1.05, "belfry": 1.05 },
+    "bow": { "sword": 1.04, "spear": 1.0, "halberd": 1.0, "bow": 1.0, "cavalry": 0.95, "ram": 0.5, "belfry": 1.0 },
+    "cavalry": { "sword": 1.12, "spear": 0.86, "halberd": 1.22, "bow": 1.12, "cavalry": 1.0, "ram": 1.25, "belfry": 1.25 },
+    "ram": { "sword": 0.5, "spear": 0.5, "halberd": 0.5, "bow": 0.5, "cavalry": 0.4, "ram": 0.5, "belfry": 0.5 },
+    "belfry": { "sword": 1.0, "spear": 1.0, "halberd": 1.0, "bow": 1.0, "cavalry": 0.95, "ram": 0.5, "belfry": 1.0 }
   },
   "terrain": {
     "plain": 1.0, "forest": 0.88, "mountain": 0.82, "river": 1.25, "ford": 1.16,
     "road": 1.04, "city": 0.75, "gate": 0.72, "plot": 1.0, "shore": 1.3, "port": 0.72
   },
-  "boat": { "sword": 0.85, "spear": 0.7, "halberd": 0.7, "bow": 1.0, "cavalry": 0.5 },
+  "boat": { "sword": 0.85, "spear": 0.7, "halberd": 0.7, "bow": 1.0, "cavalry": 0.5, "ram": 0.5, "belfry": 1.0 },
   "attack": {
     "scale": 11.5, "minTroops": 200, "leadWeight": 0.55, "mightWeight": 0.45,
     "guardLeadWeight": 0.75, "guardMightWeight": 0.25, "minGuard": 30, "minRatio": 0.55, "maxRatio": 1.85,
@@ -33,6 +35,7 @@
     "shotRange": 2, "shotScale": 4.0, "minShot": 60,
     "shelter": 0.5, "thickWall": 0.5, "wallReach": 1, "wallPower": 1.5
   },
+  "engine": { "ramWall": 3.6, "ramGarrison": 0.3, "belfryWall": 0.35, "belfryGarrison": 1.6, "roof": 0.5, "belfryAdjacent": 0.5 },
   "works": {
     "reach": 4, "towerDefense": 1200, "chainDefense": 2200, "unfinished": 0.5,
     "towerTroops": 2500, "towerBoat": 1.5, "chainBow": 0.5, "autoDelay": 0.5

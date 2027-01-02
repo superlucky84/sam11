@@ -121,6 +121,28 @@ namespace Sam11.View
             Join(others.Select(c => (new Vector2((float)c.At.X, (float)c.At.Z) + _shift, Yard(c))).ToList());
         }
 
+        /// <summary>
+        /// 전장의 바깥을 스쳐 가는 강. 전장의 산이 대륙의 강을 덮지 않게 전장의 땅에도 파 준다.
+        /// 전장의 칸 안으로 들어오는 강은 전장이 제 칸으로 그리므로 뺀다.
+        /// </summary>
+        /// <param name="cells">전장의 칸이 차지하는 네모</param>
+        public static List<Ground.Stream> Passing(WorldMap map, WorldPoint home, Vector3 anchor, Rect cells)
+        {
+            var shift = new float2(anchor.x - (float)home.X, anchor.z - (float)home.Z);
+            const float inner = 27, near = 260;
+            var found = new List<Ground.Stream>();
+            foreach (WorldBand river in map.Rivers)
+            {
+                float2[] line = river.Points.Select(p => Flat(p) + shift).ToArray();
+                float Out(float2 p, float grow) => math.cmax(math.max((float2)cells.min - p, p - (float2)cells.max)) - grow;
+                if (line.Any(p => Out(p, -inner) < 0)) continue;
+                for (int i = 1; i < line.Length; i++)
+                    if (math.min(Out(line[i - 1], near), Out(line[i], near)) < 0)
+                        found.Add(new Ground.Stream(line[i - 1], line[i], (float)river.Halves[i - 1], (float)river.Halves[i]));
+            }
+            return found;
+        }
+
         /// <summary>성을 짓느라 평평하게 고른 땅의 반지름. 산성 둘레에는 산을 가까이 남긴다.</summary>
         private static float Yard(WorldCity city) => city.Style == "mountain" ? 95 : 125;
 
@@ -417,7 +439,10 @@ namespace Sam11.View
                 float flow = wet[(z - z0) * (x1 - x0 + 1) + x - x0], open = flow;
                 foreach ((Vector2 city, float yard) in yards) open = Mathf.Max(open, Smooth(yard * 1.75f, yard, Vector2.Distance(at, city)));
                 near = Mathf.Min(near, Mathf.Max(1 - open, 1 - Smooth(0, Mathf.Lerp(70, 16, flow), away)));
-                _height[k] = Mathf.Lerp(_height[k], _field.Height(inside.x, inside.y), near);
+                float reflected = _field.Height(inside.x, inside.y), rim = _field.Height(edge.x, edge.y);
+                // 가장자리와 나란히 흐르는 강을 되비추면 강이 하나 더 생긴다. 가장자리를 넘어가는 강만 이어 준다.
+                if (_height[k] > 0 && (rim > 0 || _field.Passes(inside))) reflected = Mathf.Max(reflected, Mathf.Min(rim, 1));
+                _height[k] = Mathf.Lerp(_height[k], reflected, near);
                 _mask[k] = Color.Lerp(_mask[k], _field.Mask(inside.x, inside.y), near);
                 _extra[k] *= 1 - near;
                 // 가장자리에서는 조금만 내린다.

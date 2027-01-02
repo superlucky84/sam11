@@ -12,6 +12,12 @@ namespace Sam11.Core
     {
         private const double WeakTroops = .25;
 
+        /// <summary>적의 병기를 부수거나 아군 병기를 지키는 일에 더하는 값</summary>
+        private const double EngineValue = .35;
+
+        /// <summary>성을 지키던 부대가 병기를 치러 나가는 거리. 정란이 쏘기 시작하는 세 칸보다 하나 멀다.</summary>
+        private const int SortieRange = 4;
+
         /// <summary>여러 적에게 맞을 자리에 있으면 집중한다 (규칙서 RL-219).</summary>
         public static bool WantsFocus(FactionView view, KnownUnit unit)
         {
@@ -83,12 +89,19 @@ namespace Sam11.Core
                 .OrderBy(c => Battlefields.Distance(unit.Coord, c)).FirstOrDefault();
             if (home != null && unit.Troops < unit.MaxTroops * WeakTroops) return Order.Enter(home.Id);
 
-            // 병력이 모자라면 들로 나가지 않고 관문과 항구를 지킨다 (규칙서 RL-117).
+            // 병력이 모자라면 들로 나가지 않고 관문과 항구, 두꺼운 성을 지킨다 (규칙서 RL-117).
             Objective goal = view.Objective;
             KnownCastle post = goal == null || goal.AttackerId == view.FactionId ? null : view.Castle(goal.CastleId);
-            if (post != null && post.IsPost && post.FactionId == view.FactionId
+            if (post != null && (post.IsPost || post.Thick) && post.FactionId == view.FactionId
                 && view.Units.Where(view.IsOwn).Sum(u => u.Troops) < view.Units.Where(u => !view.IsOwn(u)).Sum(u => u.Troops))
-                return unit.Troops < unit.MaxTroops * AutoPilot.FrontTroops ? Order.Enter(post.Id) : Order.Guard(post.Id);
+            {
+                if (post.IsPost) return unit.Troops < unit.MaxTroops * AutoPilot.FrontTroops ? Order.Enter(post.Id) : Order.Guard(post.Id);
+                // 성에서는 병기가 다가오면 노병이 아닌 부대가 나가서 친다 (RL-422).
+                KnownUnit engine = unit.Profile.Branch.Shoots() ? null : view.Units
+                    .Where(u => !view.IsOwn(u) && u.Profile.Branch.IsEngine() && Battlefields.Distance(u.Coord, post) <= SortieRange)
+                    .OrderBy(u => view.SpotAgainst(unit, u).HasValue ? 0 : 1).ThenBy(u => Hex.Distance(unit.Coord, u.Coord)).ThenBy(u => u.Troops).FirstOrDefault();
+                return engine != null ? Order.Destroy(engine.Id) : Order.Guard(post.Id);
+            }
 
             Order best = null;
             double bestValue = double.NegativeInfinity;
@@ -99,7 +112,11 @@ namespace Sam11.Core
                 best = order;
             }
 
-            foreach (KnownUnit enemy in view.Units.Where(u => !view.IsOwn(u)))
+            // 병기는 거점만 노린다 (규칙서 RL-422).
+            List<KnownCastle> targets = view.Castles.Where(c => c.FactionId != view.FactionId).ToList();
+            bool hauling = unit.Profile.Branch.IsEngine() && targets.Count > 0;
+            List<KnownUnit> engines = view.Units.Where(u => view.IsOwn(u) && u.Id != unit.Id && u.Profile.Branch.IsEngine()).ToList();
+            foreach (KnownUnit enemy in view.Units.Where(u => !view.IsOwn(u) && !hauling))
             {
                 IReadOnlyList<AttackForecast> forecasts = view.PreviewAttack(unit, enemy);
                 double damage = Combat.Average(forecasts, f => f.ExpectedDamage), counter = Combat.Average(forecasts, f => f.ExpectedCounter);
@@ -109,10 +126,12 @@ namespace Sam11.Core
                     - .35 * Turns(Hex.Spiral(enemy.Coord, unit.Profile.Range));
                 // 지키는 쪽은 거점에 다가온 적부터 막는다.
                 if (home != null && Battlefields.Distance(enemy.Coord, home) <= 2) value += .35;
+                // 아군 병기에 다가온 적부터 막고, 적의 병기부터 노린다.
+                if (enemy.Profile.Branch.IsEngine() || engines.Any(e => Hex.Distance(e.Coord, enemy.Coord) <= 2)) value += EngineValue;
                 Consider(Order.Destroy(enemy.Id), value);
             }
 
-            foreach (KnownCastle castle in view.Castles.Where(c => c.FactionId != view.FactionId))
+            foreach (KnownCastle castle in targets)
             {
                 SiegeForecast siege = view.PreviewSiege(unit, castle);
                 double progress = Math.Max((double)siege.WallDamage / castle.Defense, (double)siege.TroopsDamage / castle.Troops);

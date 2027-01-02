@@ -13,7 +13,7 @@ namespace Sam11.Core.Tests
             "................", "................", "................", "................", "................",
         };
 
-        /// <param name="units">"부대 주장 병과 병력 열,행"</param>
+        /// <param name="units">"부대 주장 병과 병력 열,행". 부장은 주장 뒤에 +로 잇는다.</param>
         /// <param name="player">공격받으면 대응을 물어볼 세력</param>
         /// <param name="narrow">쇠사슬을 칠 수 있는 물목의 칸들</param>
         /// <param name="gate">적으면 성 대신 그 칸의 관문이나 항구를 여포군이 지킨다.</param>
@@ -30,13 +30,14 @@ namespace Sam11.Core.Tests
 
             List<string[]> specs = units.Select(u => u.Split(' ')).ToList();
             string Faction(string[] s) => s[0].Split('-')[0];
-            string Leader(string faction) => specs.First(s => Faction(s) == faction)[1];
+            string Leader(string faction) => specs.First(s => Faction(s) == faction)[1].Split('+')[0];
             string FactionJson(string id, string name) =>
                 $"{{\"id\":\"{id}\",\"name\":\"{name}\",\"shortName\":\"{name}\",\"leaderId\":\"{Leader(id)}\",\"color\":\"#000000\",\"accentColor\":\"#000000\"}}";
             string UnitJson(string[] s)
             {
                 int[] at = s[4].Split(',').Select(int.Parse).ToArray();
-                return $"{{\"id\":\"{s[0]}\",\"factionId\":\"{Faction(s)}\",\"commanderId\":\"{s[1]}\",\"deputyIds\":[],\"branch\":\"{s[2]}\","
+                string[] officers = s[1].Split('+');
+                return $"{{\"id\":\"{s[0]}\",\"factionId\":\"{Faction(s)}\",\"commanderId\":\"{officers[0]}\",\"deputyIds\":[{string.Join(",", officers.Skip(1).Select(Quote))}],\"branch\":\"{s[2]}\","
                     + $"\"troops\":{s[3]},\"morale\":80,\"food\":{food},\"coord\":{Coord(at[0], at[1])},\"facing\":0}}";
             }
 
@@ -50,7 +51,7 @@ namespace Sam11.Core.Tests
                 + $"\"mapWidth\":16,\"mapHeight\":10,\"rows\":[{string.Join(",", (rows ?? Rows).Select(Quote))}],\"gates\":[{gates}],\"narrows\":[{narrows}],"
                 + $"\"factions\":[{FactionJson("wei", "조조군")},{FactionJson("lu", "여포군")}],"
                 + $"\"cities\":[{cities}],"
-                + $"\"officerIds\":[{string.Join(",", specs.Select(s => Quote(s[1])))}],\"units\":[{string.Join(",", specs.Select(UnitJson))}]}}";
+                + $"\"officerIds\":[{string.Join(",", specs.SelectMany(s => s[1].Split('+')).Select(Quote))}],\"units\":[{string.Join(",", specs.Select(UnitJson))}]}}";
             return new Battle(GameData.Load(name => name == "test" ? scenario : TestFiles.ReadData(name), "test"), seed, player);
         }
 
@@ -62,6 +63,9 @@ namespace Sam11.Core.Tests
 
         public static Battle Yanjin(uint seed, string player = null) =>
             new Battle(GameData.Load(TestFiles.ReadData, "battle-yanjin.json"), seed, player);
+
+        public static Battle Luoyang(uint seed, string player = null) =>
+            new Battle(GameData.Load(TestFiles.ReadData, "battle-luoyang.json"), seed, player);
 
         public static HexCoord At(int col, int row) => Hex.FromOffset(col, row);
 

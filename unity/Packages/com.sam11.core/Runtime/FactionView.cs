@@ -247,9 +247,12 @@ namespace Sam11.Core
             });
         }
 
-        /// <summary>이번 턴에 그 거점을 칠 수 있는 자리 (규칙서 RL-115). 배에서는 함락하지 못하므로 내려서 칠 수 있으면 내린다 (RL-414).</summary>
+        /// <summary>
+        /// 이번 턴에 그 거점을 칠 수 있는 자리 (규칙서 RL-115). 배에서는 함락하지 못하므로 내려서 칠 수 있으면 내리고(RL-414),
+        /// 멀리 쏘는 정란은 성의 화살이 닿지 않는 자리를 먼저 고른다 (RL-421).
+        /// </summary>
         public HexCoord? SpotAgainst(KnownUnit unit, KnownCastle castle) => Combat.InRange(this, unit, castle) ? unit.Coord
-            : Spots(unit, c => Battlefields.Distance(c, castle) <= Combat.Reach(this, unit, c), c => this.Afloat(c) ? 0 : 1);
+            : Spots(unit, c => Battlefields.Distance(c, castle) <= Combat.Reach(this, unit, c), c => (this.Afloat(c) ? 0 : 2) + (Battlefields.Distance(c, castle) > Rules.Siege.ShotRange ? 1 : 0));
 
         /// <summary>이번 턴에 그 시설을 칠 수 있는 자리 (규칙서 RL-419)</summary>
         public HexCoord? SpotAgainst(KnownUnit unit, KnownWork work) => Core.Works.InReach(this, unit, unit.Coord, work) ? unit.Coord

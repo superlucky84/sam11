@@ -65,7 +65,9 @@ namespace Sam11.Core
         public MoveProfile Move { get; }
         public int MoveBudget { get; internal set; }
         public bool IgnoreZoc { get; internal set; }
-        public int Range => Branch == Branch.Bow ? 2 : 1;
+        public int Range => Branch == Branch.Belfry ? 3 : Branch == Branch.Bow ? 2 : 1;
+        /// <summary>싸움에 쓰는 힘. 병기는 무력 대신 지력으로 다룬다 (규칙서 RL-423).</summary>
+        public int Force => Branch.IsEngine() ? Stats.Intel : Stats.Might;
 
         public UnitProfile(IReadOnlyList<Officer> officers, Branch branch, IReadOnlyList<Tactic> tactics)
         {
