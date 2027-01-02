@@ -216,11 +216,12 @@ namespace Sam11.Core.Tests
             Campaign war = New();
             war.Send(FromChenliu(war, food: 1));
             Army army = war.Armies.Single();
+            war.Mine.City("chenliu").Food = 0; // 보급도 오지 않는다.
             Wait(war);
             Assert.AreEqual((3000, 0), (army.Troops, army.Food));
             Tidings news = Wait(war);
             Assert.IsTrue(army.Troops < 3000 && army.Morale < 75);
-            StringAssert.Contains("병량이 떨어져", news.Marches.Single());
+            Assert.AreEqual(1, news.Marches.Count(t => t.Contains("병량이 떨어져")));
         }
 
         [Test]

@@ -181,8 +181,12 @@ namespace Sam11.Core
         public static int RestGain(IBattlefield field, ICombatant unit)
         {
             bool near = field.Units.Any(u => u.FactionId != unit.FactionId && Hex.Distance(u.Coord, unit.Coord) == 1);
-            return Math.Min(100 - unit.Morale, (int)(near ? field.Rules.Rest.Near : field.Rules.Rest.Morale));
+            RestRules rules = field.Rules.Rest;
+            return Math.Min(100 - unit.Morale, (int)((near ? rules.Near : rules.Morale) * (unit.Supply == Supply.Linked ? rules.Supplied : 1)));
         }
+
+        /// <summary>차례가 돌아올 때마다 되찾는 정신력 (규칙서 RL-218, RL-462)</summary>
+        public static int SpiritRegen(Rules rules, ICombatant unit) => (int)(unit.Supply == Supply.Linked ? rules.Focus.SuppliedRegen : rules.Focus.Regen);
 
         /// <param name="response">혼란에 빠져 대응하지 못하면 null</param>
         /// <param name="tactic">일반 공격이면 null</param>

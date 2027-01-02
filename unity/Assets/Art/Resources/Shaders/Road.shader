@@ -8,6 +8,7 @@ Shader "Sam11/Road"
         _Wide ("굵기", Float) = 1
         _Shown ("짙기", Float) = 1
         _Dash ("토막의 길이", Float) = 100
+        _Flow ("빛이 길을 따라 흐르는 빠르기. 0이면 흐르지 않는다", Float) = 0
         _Own ("뱃길처럼 끊긴 선도 제 색으로 그릴지", Float) = 0
     }
     SubShader
@@ -26,7 +27,7 @@ Shader "Sam11/Road"
             #include "Common.hlsl"
 
             float4 _Tint;
-            float _Wide, _Shown, _Dash, _Own;
+            float _Wide, _Shown, _Dash, _Own, _Flow;
 
             struct Varyings { float4 positionCS : SV_POSITION; float3 positionWS : TEXCOORD0; float3 along : TEXCOORD1; };
 
@@ -50,6 +51,8 @@ Shader "Sam11/Road"
                 float3 ship = lerp(float3(.80, .90, .95), float3(.10, .18, .26), smoothstep(.5, .8, side) * .7);
                 float part = abs(frac(i.along.y / _Dash) - .5) * 2, pw = max(fwidth(i.along.y / _Dash) * 2, .02);
                 color = lerp(color, lerp(lerp(ship, _Tint.rgb, _Wide > 1.5 ? .6 : 0), color, _Own), i.along.z);
+                float run = frac(i.along.y / (_Dash * 2.5) - _Time.y * _Flow);
+                color = lerp(color, float3(1, 1, .92), smoothstep(.45, 1, run) * (1 - smoothstep(.5, .8, side)) * .85 * step(.001, _Flow));
                 alpha *= lerp(1, smoothstep(.62 + pw, .62 - pw, part), i.along.z);
                 return float4(Haze(color, i.positionWS), alpha * _Tint.a * _Shown);
             }

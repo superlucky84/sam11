@@ -20,6 +20,7 @@ namespace Sam11.Core.Tests
             public bool Focused => false;
             public bool Bound => false;
             public bool Opened => false;
+            public Supply Supply { get; set; }
         }
 
         private sealed class Wall : ICastle

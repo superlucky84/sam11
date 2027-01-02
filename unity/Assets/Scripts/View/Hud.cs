@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using Sam11.Core;
 using UnityEngine;
 using UnityEngine.TextCore.Text;
 using UnityEngine.UIElements;
@@ -65,6 +66,8 @@ namespace Sam11.View
         /// <summary>이번 턴에 할 일을 마쳐 흐리게 보인다.</summary>
         public bool Done;
         public bool Chosen;
+        /// <summary>이름 옆에 붙는 보급 표시</summary>
+        public Supply Supply;
         public Action Do;
     }
 
@@ -73,7 +76,7 @@ namespace Sam11.View
     {
         internal VisualElement Box, Bar;
         internal Image Face;
-        internal Label Name, Detail, Tag;
+        internal Label Name, Detail, Tag, Store;
         internal Func<Vector3> At;
 
         /// <summary>주인의 색. 나라의 색이 서로 비슷해도 헷갈리지 않게 적의 것은 바탕을 붉게 한다.</summary>
@@ -90,6 +93,9 @@ namespace Sam11.View
             Bar.style.width = Length.Percent(Mathf.Clamp01(ratio) * 100);
             Mark(tag, tagColor);
         }
+
+        /// <summary>보급이 이어졌으면 초록, 끊겼으면 붉게 보인다 (규칙서 RL-461).</summary>
+        public void Supplied(Supply supply) => Hud.Mark(Store, supply);
 
         /// <summary>이름 옆에 붙이는 짧은 표시. null이면 지운다.</summary>
         public void Mark(string tag, Color color)
@@ -287,6 +293,25 @@ namespace Sam11.View
             return label;
         }
 
+        /// <summary>보급 표시 (규칙서 RL-461). 색만으로 가리지 않게 글도 다르게 쓴다.</summary>
+        internal static Label SupplyMark(VisualElement parent, Supply supply)
+        {
+            Label mark = Text(parent, "", 9, Paper, true);
+            mark.style.marginLeft = 5;
+            mark.style.paddingLeft = mark.style.paddingRight = 4;
+            mark.style.borderTopLeftRadius = mark.style.borderTopRightRadius = mark.style.borderBottomLeftRadius = mark.style.borderBottomRightRadius = 3;
+            Mark(mark, supply);
+            return mark;
+        }
+
+        internal static void Mark(Label mark, Supply supply)
+        {
+            mark.style.display = supply == Supply.None ? DisplayStyle.None : DisplayStyle.Flex;
+            mark.text = supply == Supply.Cut ? "보급 끊김" : "보급";
+            mark.style.color = supply == Supply.Cut ? new Color(1, .88f, .84f) : new Color(.86f, 1, .90f);
+            mark.style.backgroundColor = supply == Supply.Cut ? new Color(.74f, .13f, .10f) : new Color(.10f, .46f, .24f);
+        }
+
         internal static VisualElement Row(VisualElement parent)
         {
             var row = new VisualElement();
@@ -378,7 +403,7 @@ namespace Sam11.View
             top.style.flexDirection = FlexDirection.Row;
             top.style.alignItems = Align.Center;
             words.Add(top);
-            var plate = new Plate { Box = box, At = at, Face = image, Name = Text(top, name, face == null ? 15 : 12, Paper, true), Tag = Text(top, "", 10, Gold, true) };
+            var plate = new Plate { Box = box, At = at, Face = image, Name = Text(top, name, face == null ? 15 : 12, Paper, true), Store = SupplyMark(top, Supply.None), Tag = Text(top, "", 10, Gold, true) };
             plate.Tag.style.marginLeft = 6;
             plate.Detail = Text(words, "", 11, Dim);
             plate.Bar = Box(box, 0, null, null, 0);
@@ -580,6 +605,7 @@ namespace Sam11.View
             VisualElement top = Row(words);
             top.pickingMode = PickingMode.Ignore;
             Text(top, entry.Name, 13, Paper, true);
+            SupplyMark(top, entry.Supply);
             if (entry.Tag != null) Text(top, entry.Tag, 10, entry.TagColor, true).style.marginLeft = 6;
             Text(words, entry.Text, 11, entry.Chosen ? Paper : Dim).style.marginTop = -5;
             return row;

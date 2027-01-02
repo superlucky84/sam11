@@ -414,6 +414,7 @@ namespace Sam11.View
                     Say($"{_plan.Turns}턴 뒤 {Goal.Place.Name}에 닿습니다." + (Pass.Length == 0 ? "" : $" {Korean.Object(Pass)} 지납니다.")
                         + (_plan.Afloat ? " 배를 탄 채 물 위에서 싸움을 시작합니다." : !Goal.Hostile && Fighting ? _troops > 0 ? " 지원군으로 전장 가장자리에 나타납니다." : " 장수만 성 안으로 숨어듭니다." : !Goal.Hostile && Goal.Place is WorldPost ? " 그곳에 머물며 명령을 기다립니다." : "")
                         + (_plan.Lasts < _plan.Turns ? " 가는 길에 병량이 떨어집니다!" : (Goal.Hostile || Fighting) && _plan.Lasts < _plan.Turns + 5 ? " 싸울 병량이 모자랍니다." : ""), _plan.Lasts < _plan.Turns ? Hud.Red : Hud.Paper);
+                if (_plan.Line != null && Goal != null && (Goal.Hostile || Fighting || Goal.Place is WorldPost)) Say(Words.Ahead(_plan.Line), _plan.Line.State == Supply.Cut ? Hud.Red : Hud.Green);
                 if (Goal?.Hostile == true) Say($"{Goal.Place.Name}: {Words.Guard(_war.HoldAt(Goal.Place.Id))}", Hud.Paper);
                 Say($"{City.Name}에는 병사 {Mathf.Max(0, _plan.LeftTroops):N0}, 병량 {Mathf.Max(0, _plan.LeftFood):N0}, 장수 {_plan.LeftOfficers}명이 남습니다."
                     + (_plan.LostGold + _plan.LostHarvest > 0 ? $" 특기로 수입을 늘리던 장수가 떠나 금이 달마다 {_plan.LostGold:N0}, 수확이 {_plan.LostHarvest:N0} 줄어듭니다." : ""), Hud.Dim);

@@ -782,7 +782,7 @@ namespace Sam11.Core
             foreach (UnitState unit in units)
             {
                 unit.Acted = unit.Worked = unit.Focused = unit.Opened = unit.Settled = false;
-                unit.Spirit = Math.Min(unit.Profile.Stats.Charm, unit.Spirit + (int)_state.Rules.Focus.Regen);
+                unit.Spirit = Math.Min(unit.Profile.Stats.Charm, unit.Spirit + Combat.SpiritRegen(_state.Rules, unit));
                 unit.MovedFrom = null;
                 unit.RemainingMove = unit.Profile.MoveBudget;
                 int need = Combat.Upkeep(_state.Rules, unit.Troops, unit.Profile);

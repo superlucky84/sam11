@@ -22,6 +22,8 @@ namespace Sam11.Core
     public sealed class FocusRules
     {
         public double Cost, Regen, Hit;
+        /// <summary>보급이 이어진 부대가 차례마다 되찾는 정신력 (규칙서 RL-462)</summary>
+        public double SuppliedRegen;
         /// <summary>집중한 부대를 칠 때의 명중률 아래 한계</summary>
         public double Min;
         /// <summary>AI는 자기를 칠 수 있는 적이 이만큼 많을 때만 집중한다.</summary>
@@ -58,6 +60,8 @@ namespace Sam11.Core
         public double Morale;
         /// <summary>적과 붙어 있을 때 오르는 기력</summary>
         public double Near;
+        /// <summary>보급이 이어진 부대가 쉴 때 곱하는 값 (규칙서 RL-462)</summary>
+        public double Supplied;
         /// <summary>AI는 기력이 이보다 낮고 적이 멀면 쉰다.</summary>
         public double AutoBelow;
     }

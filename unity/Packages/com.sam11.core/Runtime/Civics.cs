@@ -109,6 +109,10 @@ namespace Sam11.Core
         public double Sight;
         /// <summary>시작하고 다른 나라가 새로 쳐들어가지 않는 턴 (규칙서 RL-454)</summary>
         public double Calm;
+        /// <summary>보급 (규칙서 RL-460): 채워 둘 병량(턴), 한 번에 보내는 병량(턴), 1m마다 길에서 더 드는 몫</summary>
+        public double SupplyStock, SupplyLoad, SupplyLoss;
+        /// <summary>길목에 머무는 부대가 열흘마다 되찾는 기력, 보급이 이어졌을 때의 것, 그렇게 오르는 한계 (규칙서 RL-462)</summary>
+        public double CampMorale, CampSupplied, CampMost;
     }
 
     /// <summary>내정의 수치 (규칙서 5장)</summary>

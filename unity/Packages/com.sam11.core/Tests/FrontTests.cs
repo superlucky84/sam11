@@ -138,6 +138,7 @@ namespace Sam11.Core.Tests
             Campaign war = New();
             Take(war, March(war, Order("wu_pass")));
             Army army = war.Armies.Single();
+            foreach (WorldPost post in war.Map.Posts.Where(p => p.Id != "wu_pass")) post.FactionId = "lu"; // 보급도 끊긴다.
             army.Food = 0;
             Assert.AreEqual(0, war.FoodLasts(army));
             for (int i = 0; i < 80 && war.Armies.Count > 0; i++) war.Pass(war.Front);

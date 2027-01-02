@@ -175,6 +175,77 @@ namespace Sam11.Core
             return Trace(from, to[best].At, best, reach) is Route route ? (to[best], route) : ((WorldCity, Route)?)null;
         }
 
+        /// <summary>도시마다 누구의 길목이든 지나갈 수 있다고 치고 퍼뜨린 결과. 땅은 바뀌지 않으므로 한 번만 찾는다 (DC-58).</summary>
+        private readonly Dictionary<WorldCity, Reach> _hauls = new Dictionary<WorldCity, Reach>();
+
+        private Reach HaulsFrom(WorldCity city)
+        {
+            lock (_hauls)
+            {
+                if (!_hauls.TryGetValue(city, out Reach reach))
+                    _hauls[city] = reach = Spread(city.At, new WorldPoint[0], int.MaxValue, new bool[_map.Posts.Count + _map.Cities.Count + 1]);
+                return reach;
+            }
+        }
+
+        /// <summary>둘레에서 가장 쉽게 닿는 칸. 길의 선은 부드럽게 굽혀 그려서, 길 위의 부대가 막힌 칸에 걸쳐 있을 수 있다.</summary>
+        private int? Footed(WorldPoint p, int[] costs)
+        {
+            const int Around = 5;
+            int k = Index(p);
+            if (costs[k] < int.MaxValue) return k;
+            int x0 = k % _width, z0 = k / _width;
+            (double Far, int At)? best = null;
+            for (int z = Math.Max(0, z0 - Around); z <= Math.Min(_depth - 1, z0 + Around); z++)
+            for (int x = Math.Max(0, x0 - Around); x <= Math.Min(_width - 1, x0 + Around); x++)
+            {
+                int at = z * _width + x;
+                double far = Center(at).DistanceTo(p);
+                if (costs[at] < int.MaxValue && (best == null || far < best.Value.Far)) best = (far, at);
+            }
+            return best?.At;
+        }
+
+        /// <summary>도시에서 그곳까지 가장 짧은 길의 힘과, 지나는 길목 (규칙서 RL-460). 누구의 것인지는 따지지 않는다. 길이 없으면 null</summary>
+        internal (double Length, IReadOnlyList<WorldPlace> Gates)? Haul(WorldCity from, WorldPoint to)
+        {
+            Reach reach = HaulsFrom(from);
+            if (!(Footed(to, reach.Costs) is int end)) return null;
+            var gates = new List<WorldPlace>();
+            void Pass(int id)
+            {
+                if (id == 0) return;
+                WorldPlace place = id <= _map.Posts.Count ? (WorldPlace)_map.Posts[id - 1] : _map.Cities[id - _map.Posts.Count - 1];
+                if (!gates.Contains(place)) gates.Add(place);
+            }
+            for (int k = end, start = Index(from.At); k != start;)
+            {
+                int before = k - Steps[reach.Came[k] - 1].Z * _width - Steps[reach.Came[k] - 1].X;
+                Pass(_gate[k]);
+                if (_footing[k] != _footing[before]) Pass(_harbor[_footing[k] == Footing.Land ? k : before]);
+                k = before;
+            }
+            gates.Reverse();
+            return (reach.Costs[end] * Cell / 10, gates);
+        }
+
+        /// <summary>지도에 그릴 보급로. 길이 없으면 null</summary>
+        internal Route HaulRoute(WorldCity from, WorldPoint to)
+        {
+            Reach reach = HaulsFrom(from);
+            if (!(Footed(to, reach.Costs) is int end)) return null;
+            return Trace(from.At, end == Index(to) ? to : Center(end), 0, new Reach { Came = reach.Came, Costs = reach.Costs, Cost = new[] { reach.Costs[end] } });
+        }
+
+        /// <summary>누구의 길목이든 지나갈 수 있다고 칠 때 가장 가까운 도시. 길이 없으면 null</summary>
+        internal WorldCity HaulNearest(WorldPoint from, IReadOnlyList<WorldCity> cities)
+        {
+            if (cities.Count == 0) return null;
+            int[] cost = Spread(from, cities.Select(c => c.At).ToList(), int.MaxValue, new bool[_map.Posts.Count + _map.Cities.Count + 1]).Cost;
+            int best = Enumerable.Range(0, cities.Count).OrderBy(i => cost[i]).First();
+            return cost[best] == int.MaxValue ? null : cities[best];
+        }
+
         /// <summary>누구의 길목이든 지나갈 수 있다고 칠 때의 길. 무엇이 길을 막는지 알아볼 때 쓴다.</summary>
         internal Route Unbarred(WorldPoint from, WorldPoint to) => Trace(from, to, 0, Spread(from, new[] { to }, int.MaxValue, new bool[_map.Posts.Count + _map.Cities.Count + 1]));
 

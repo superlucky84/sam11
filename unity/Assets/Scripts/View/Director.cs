@@ -117,7 +117,8 @@ namespace Sam11.View
                 else if (unit.Own != null && view.ActiveFactionId == view.FactionId)
                     (tag, color) = unit.Own.Duty == Duty.Commanded ? ("명령함", Hud.Dim) : unit.Own.Duty == Duty.Auto ? ("자동", Hud.Green) : ("대기", Hud.Gold);
                 else if (unit.Own == null && unit.Away != null) (tag, color) = ("부장 없음", Hud.Gold);
-                actor.Plate.Show($"{Words.Of(unit.Profile.Branch)} {unit.Troops:N0} · 기력 {unit.Morale}", (float)unit.Troops / unit.MaxTroops, tag, color);
+                actor.Plate.Show($"{Words.Of(unit.Profile.Branch)} {unit.Troops:N0} · {Words.Vigor(unit)}", (float)unit.Troops / unit.MaxTroops, tag, color);
+                actor.Plate.Supplied(unit.Supply);
             }
             foreach (KnownCastle castle in view.Castles) ShowCastle(castle.Id, castle.Troops, castle.Defense, castle.MaxDefense);
             foreach (KnownWork work in view.Works) _barriers.Show(work);

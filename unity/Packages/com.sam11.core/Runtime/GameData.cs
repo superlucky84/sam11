@@ -178,6 +178,9 @@ namespace Sam11.Core
         public HexCoord Coord;
         /// <summary>바라보는 방향 (Hex.Directions의 번호)</summary>
         public int Facing;
+        /// <summary>병량을 대는 도시와 지금의 보급로. 없으면 null (규칙서 RL-460)</summary>
+        internal string SupplyId;
+        internal SupplyLine Line;
     }
 
     /// <summary>골짜기를 막고 선 관문이나 강둑의 항구. 주인의 부대만 지나간다 (규칙서 RL-407, RL-415).</summary>

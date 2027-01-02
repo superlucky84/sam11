@@ -15,8 +15,8 @@ namespace Sam11.View
 
         private readonly Passage _ways;
         private readonly Continent _land;
-        private readonly MeshRenderer _all, _chosen, _march, _threat;
-        private bool _choosing, _marching, _threatened, _wide;
+        private readonly MeshRenderer _all, _chosen, _march, _threat, _supply, _broken;
+        private bool _choosing, _marching, _threatened, _supplied, _cut, _wide;
 
         public Roads(Passage ways, Continent land, Transform parent)
         {
@@ -26,6 +26,10 @@ namespace Sam11.View
             _chosen = Layer("고른 길", new Color(1f, .70f, .16f, 1), 2.7f, 1);
             _march = Layer("행군", new Color(.45f, .82f, 1f, 1), 2.1f, 2);
             _threat = Layer("다가오는 길", new Color(1f, .36f, .26f, 1), 2.1f, 2);
+            _supply = Layer("보급로", new Color(.30f, .88f, .46f, 1), 3.1f, 3);
+            _broken = Layer("끊긴 보급로", new Color(1f, .24f, .18f, 1), 3.1f, 3);
+            foreach (MeshRenderer line in new[] { _supply, _broken }) line.sharedMaterial.SetFloat("_Own", 1);
+            _supply.sharedMaterial.SetFloat("_Flow", .55f);
             _all.GetComponent<MeshFilter>().sharedMesh = Ribbons(ways.Roads.Select(r => r.Route.Line));
 
             MeshRenderer Layer(string name, Color tint, float wide, int order)
@@ -55,12 +59,22 @@ namespace Sam11.View
             Show(_wide);
         }
 
+        /// <summary>근거지에서 부대까지의 보급로. 막힌 곳부터는 붉게 그린다 (규칙서 RL-461). 둘 다 비었으면 지운다.</summary>
+        public void Supply(IReadOnlyList<WorldPoint> linked, IReadOnlyList<WorldPoint> broken)
+        {
+            _supplied = Draw(_supply, new[] { linked });
+            _cut = Draw(_broken, new[] { broken });
+            Show(_wide);
+        }
+
         /// <summary>행군하는 길은 전국 지도에서만 보인다. 전장에서는 땅을 가린다.</summary>
         public void Show(bool wide)
         {
             _wide = wide;
             _march.enabled = _marching && wide;
             _threat.enabled = _threatened && wide;
+            _supply.enabled = _supplied && wide;
+            _broken.enabled = _cut && wide;
         }
 
         private bool Draw(MeshRenderer layer, IEnumerable<IReadOnlyList<WorldPoint>> lines)
@@ -77,7 +91,7 @@ namespace Sam11.View
             float shown = Mathf.InverseLerp(From, Full, distance);
             _all.enabled = shown > 0;
             _chosen.enabled = _choosing;
-            _all.sharedMaterial.SetFloat("_Shown", shown * (_choosing ? .55f : 1));
+            _all.sharedMaterial.SetFloat("_Shown", shown * (_supplied || _cut ? .3f : _choosing ? .55f : 1));
             _chosen.sharedMaterial.SetFloat("_Shown", 1);
             _march.sharedMaterial.SetFloat("_Shown", 1);
             _threat.sharedMaterial.SetFloat("_Shown", 1);
@@ -87,6 +101,11 @@ namespace Sam11.View
             _chosen.sharedMaterial.SetFloat("_Dash", dash);
             _march.sharedMaterial.SetFloat("_Dash", dash);
             _threat.sharedMaterial.SetFloat("_Dash", dash);
+            foreach (MeshRenderer line in new[] { _supply, _broken })
+            {
+                line.sharedMaterial.SetFloat("_Shown", 1);
+                line.sharedMaterial.SetFloat("_Dash", dash);
+            }
         }
 
         private Mesh Ribbons(IEnumerable<IReadOnlyList<WorldPoint>> lines)

@@ -45,6 +45,8 @@ namespace Sam11.Core
         public int Food { get; }
         /// <summary>남은 정신력 (규칙서 RL-218)</summary>
         public int Spirit { get; }
+        /// <summary>보급로. 보급이 없는 싸움이면 null (규칙서 RL-461)</summary>
+        public SupplyLine Line { get; }
         public Order Order { get; }
         public Duty Duty { get; }
         /// <summary>이번 턴에 아직 움직일 수 있는지</summary>
@@ -63,6 +65,7 @@ namespace Sam11.Core
             Acted = unit.Acted;
             Food = unit.Food;
             Spirit = unit.Spirit;
+            Line = unit.Line;
             Order = unit.Order;
             Duty = Acted || Moved ? Duty.Commanded
                 : unit.Composure == Composure.Confused ? Duty.Confused
@@ -91,6 +94,7 @@ namespace Sam11.Core
         public bool Focused { get; }
         public bool Bound { get; }
         public bool Opened { get; }
+        public Supply Supply { get; }
         /// <summary>적 부대면 null</summary>
         public OwnUnit Own { get; }
 
@@ -114,6 +118,7 @@ namespace Sam11.Core
             Focused = unit.Focused;
             Bound = unit.Bound;
             Opened = unit.Opened;
+            Supply = unit.Supply;
             Own = own ? new OwnUnit(unit, turn) : null;
         }
 
@@ -131,6 +136,7 @@ namespace Sam11.Core
             Focused = unit.Focused;
             Bound = unit.Bound;
             Opened = unit.Opened;
+            Supply = unit.Supply;
             Own = unit.Own;
             Coord = coord;
         }

@@ -52,6 +52,10 @@ namespace Sam11.View
         private bool _aiming;
         private WorldPlace _aim;
         private readonly Front _watched;
+        /// <summary>보급로를 보고 있는 부대. 길 위의 부대이거나 싸움터의 부대다. 없으면 null (규칙서 RL-461)</summary>
+        private string _traced;
+        /// <summary>병량을 대는 도시와 막힌 곳에 붙는 표시. 없으면 null</summary>
+        private (VisualElement Box, WorldPoint At)? _base, _gap;
 
         /// <summary>부대를 물리거나 돌아오게 해 나라의 살림이 바뀌었을 때 부른다.</summary>
         internal Action Changed = () => { };
@@ -93,7 +97,7 @@ namespace Sam11.View
                     yield return new Entry
                     {
                         Face = Art.Portrait(unit.Commander.PortraitKey), Name = unit.Commander.Name, Accent = Hud.Gold, Tag = "싸우는 중", TagColor = Hud.Red,
-                        Text = $"{Words.Of(unit.Profile.Branch)} {unit.Troops:N0} · {NameOf(front.PlaceId)}", Do = () =>
+                        Text = $"{Words.Of(unit.Profile.Branch)} {unit.Troops:N0} · {NameOf(front.PlaceId)}", Supply = unit.Supply, Chosen = unit.Id == _traced, Do = () =>
                         {
                             if (front == _watched) _atlas.ToField(Field.Center(unit.Coord));
                             else Visit(front);
@@ -103,7 +107,7 @@ namespace Sam11.View
                 yield return new Entry
                 {
                     Face = Art.Portrait(army.Officers[0].PortraitKey), Name = army.Officers[0].Name, Accent = Hud.Blue, Chosen = army.Id == _chosen, Tag = army.Troops > 0 ? $"{army.Troops:N0}" : "병사 없음", TagColor = Hud.Dim,
-                    Text = Where(army), Do = () => Pick(army.Id),
+                    Text = Where(army), Supply = _war.LineOf(army)?.State ?? Supply.None, Do = () => Pick(army.Id),
                 };
         }
 
@@ -129,7 +133,7 @@ namespace Sam11.View
         internal void Pick(string armyId, bool fly = true)
         {
             Opening();
-            (_chosen, _foe, _aiming, _aim) = (armyId, null, false, null);
+            (_chosen, _foe, _aiming, _aim, _traced) = (armyId, null, false, null, null);
             Army army = _war.Armies.First(a => a.Id == armyId);
             if (fly) _rig.Fly(_land.Place(army.At) + Vector3.back * 60, 0, Mathf.Clamp(_rig.Distance, 900, 2200));
             Refresh(true);
@@ -139,20 +143,108 @@ namespace Sam11.View
         internal void Spot(string armyId, bool fly = true)
         {
             Opening();
-            (_chosen, _foe) = (null, armyId);
+            (_chosen, _foe, _traced) = (null, armyId, null);
             if (fly) _rig.Fly(_land.Place(_threats[armyId].Seen.At) + Vector3.back * 60, 0, Mathf.Clamp(_rig.Distance, 900, 2200));
             Refresh(true);
         }
 
         public bool Close()
         {
-            if (_chosen == null && _foe == null) return false;
+            if (_chosen == null && _foe == null && _traced == null) return false;
             // 갈 곳을 고르던 중이면 그것만 그만둔다.
             if (_aiming) (_aiming, _aim) = (false, null);
-            else _chosen = _foe = null;
+            else _chosen = _foe = _traced = null;
             _atlas.Roads.Choose(new Route[0]);
             Refresh(true);
             return true;
+        }
+
+        /// <summary>보급로를 지도에 선으로 그리고, 근거지와 부대가 함께 보이게 물러난다 (규칙서 RL-461).</summary>
+        internal void Trace(string id)
+        {
+            if (_war.Armies.All(a => a.Id != id))
+            {
+                // 싸움터의 부대는 지도에 표지판이 없으므로 따로 카드를 연다.
+                Opening();
+                _chosen = _foe = null;
+            }
+            _traced = id;
+            Refresh(true);
+            if (!(Supplied(id) is (_, SupplyLine line, _) && line.From != null)) return;
+            Vector3 from = _land.Place(line.From.At), to = _land.Place(line.At);
+            float wide = Mathf.Max(Mathf.Abs(from.x - to.x) * .9f, Mathf.Abs(from.z - to.z) * 1.5f);
+            _rig.Fly((from + to) / 2 + Vector3.back * (wide * .06f), 0, Mathf.Clamp(wide * 1.25f + 500, 1000, CameraRig.Farthest));
+        }
+
+        private void Untrace()
+        {
+            _traced = null;
+            Refresh();
+        }
+
+        /// <summary>그 부대의 이름과 보급. 싸움터에 있으면 그 싸움도 준다. 그런 부대가 없거나 보급이 없으면 null</summary>
+        private (string Name, SupplyLine Line, Front Front)? Supplied(string id)
+        {
+            if (id == null) return null;
+            if (_war.Armies.FirstOrDefault(a => a.Id == id) is Army army) return army.Troops == 0 ? ((string, SupplyLine, Front)?)null : (army.Name, _war.LineOf(army), null);
+            foreach (Front front in _war.Fronts)
+                if (front.Battle.ViewFor(_war.PlayerId).Unit(id) is KnownUnit unit && unit.Own?.Line != null) return (unit.Name, unit.Own.Line, front);
+            return null;
+        }
+
+        private void DrawSupply()
+        {
+            _base?.Box.RemoveFromHierarchy();
+            _gap?.Box.RemoveFromHierarchy();
+            _base = _gap = null;
+            var none = new WorldPoint[0];
+            Route route = null;
+            if (!(Supplied(_traced) is (_, SupplyLine line, _)) || (route = _war.RouteOf(line)) == null)
+            {
+                _traced = null;
+                _atlas.Roads.Supply(none, none);
+                return;
+            }
+            bool cut = line.State == Supply.Cut;
+            WorldPoint stop = line.Block?.At ?? line.From.At;
+            int at = !cut ? route.Line.Count - 1 : Enumerable.Range(0, route.Line.Count).OrderBy(i => route.Line[i].DistanceTo(stop)).First();
+            _atlas.Roads.Supply(route.Line.Take(at + 1).ToList(), cut ? route.Line.Skip(at).ToList() : none);
+            bool shut = cut && (line.Block == null || line.Block == line.From);
+            _base = (Flag(shut ? Hud.Red : Hud.Green, $"{line.From.Name} · 보급 근거지", shut ? line.Why : $"열흘에 병량 {line.Cost:N0}"), line.From.At);
+            if (cut && !shut) _gap = (Flag(Hud.Red, "보급 막힘", line.Why), line.Block.At);
+        }
+
+        private VisualElement Flag(Color color, string name, string about)
+        {
+            VisualElement box = Hud.Box(_atlas.Layer, 0, 0, null, null);
+            box.pickingMode = PickingMode.Ignore;
+            box.style.backgroundColor = Hud.Ink;
+            box.style.borderBottomWidth = 3;
+            box.style.borderBottomColor = color;
+            box.style.translate = new Translate(Length.Percent(-50), Length.Percent(-100));
+            Hud.Pad(box, 8, 2);
+            Hud.Text(box, name, 13, color, true);
+            Hud.Text(box, about, 11, Hud.Paper).style.marginTop = -3;
+            return box;
+        }
+
+        /// <summary>싸움터에 있는 부대의 보급로를 보는 카드</summary>
+        private Card SupplyCard((string Name, SupplyLine Line, Front Front) seen)
+        {
+            var card = new Card { Title = seen.Name + "의 보급로", Accent = seen.Line.State == Supply.Cut ? Hud.Red : Hud.Green, Lines = { $"{seen.Front.Place.Name}에서 싸우는 중입니다." } };
+            KnownUnit unit = seen.Front.Battle.ViewFor(_war.PlayerId).Unit(_traced);
+            card.Lines.Add(Words.About(seen.Line, unit.Own.Food / Combat.Upkeep(seen.Front.Data.Rules, unit.Troops, unit.Profile)));
+            card.Rows.Add((null, new List<Choice>
+            {
+                new Choice { Text = "전장으로", Strong = true, Do = () =>
+                {
+                    Close();
+                    if (seen.Front == _watched) _atlas.ToField(Field.Center(unit.Coord));
+                    else Visit(seen.Front);
+                } },
+                new Choice { Text = "보급로 끄기", Do = () => Close() },
+            }));
+            return card;
         }
 
         /// <summary>고른 부대를 보낼 곳을 지도에서 눌렀다 (규칙서 RL-447).</summary>
@@ -211,7 +303,8 @@ namespace Sam11.View
             if (_chosen != null && !_signs.ContainsKey(_chosen)) (_chosen, _aiming, _aim) = (null, false, null);
             if (_foe != null && !_threats.ContainsKey(_foe)) _foe = null;
             _atlas.Roads.March(armies.Where(a => !a.Camped).Select(a => a.Ahead), seen.Where(s => s.Ahead != null).Select(s => s.Ahead));
-            _card.Show(_chosen != null ? ArmyCard(_signs[_chosen].Army) : _foe != null ? FoeCard(_threats[_foe].Seen) : null, open);
+            DrawSupply();
+            _card.Show(_chosen != null ? ArmyCard(_signs[_chosen].Army) : _foe != null ? FoeCard(_threats[_foe].Seen) : Supplied(_traced) is var traced && traced.HasValue ? SupplyCard(traced.Value) : null, open);
             _atlas.ShowList();
         }
 
@@ -245,9 +338,9 @@ namespace Sam11.View
         }
 
         private VisualElement Draw(Army army) => Plate(army.Officers[0], army.Id == _chosen ? Hud.Gold : Hud.Blue, army.Name,
-            (army.Troops > 0 ? $"{Words.Of(army.Branch)} {army.Troops:N0} · " : "") + (army.Camped ? "머묾" : $"{army.TurnsLeft}턴"), army.Returning ? Hud.Dim : Hud.Gold);
+            (army.Troops > 0 ? $"{Words.Of(army.Branch)} {army.Troops:N0} · " : "") + (army.Camped ? "머묾" : $"{army.TurnsLeft}턴"), army.Returning ? Hud.Dim : Hud.Gold, _war.LineOf(army)?.State ?? Supply.None);
 
-        private VisualElement Plate(Officer leader, Color edge, string name, string about, Color color)
+        private VisualElement Plate(Officer leader, Color edge, string name, string about, Color color, Supply supply = Supply.None)
         {
             VisualElement box = Hud.Box(_atlas.Layer, 0, 0, null, null);
             box.pickingMode = PickingMode.Ignore;
@@ -261,7 +354,10 @@ namespace Sam11.View
             Hud.Portrait(box, Art.Portrait(leader.PortraitKey), 30).style.marginRight = 6;
             var words = new VisualElement { pickingMode = PickingMode.Ignore };
             box.Add(words);
-            Hud.Text(words, name, 12, Hud.Paper, true);
+            VisualElement top = Hud.Row(words);
+            top.pickingMode = PickingMode.Ignore;
+            Hud.Text(top, name, 12, Hud.Paper, true);
+            Hud.SupplyMark(top, supply);
             Hud.Text(words, about, 11, color).style.marginTop = -3;
             return box;
         }
@@ -290,6 +386,15 @@ namespace Sam11.View
             else if (_aiming) Divert(card, army);
             else
             {
+                if (_war.LineOf(army) is SupplyLine line)
+                {
+                    bool seen = _traced == army.Id;
+                    card.Rows.Add((Words.About(line, _war.FoodLasts(army)), new List<Choice> { new Choice { Text = seen ? "보급로 끄기" : "보급로 보기", Chosen = seen, Do = () =>
+                    {
+                        if (seen) Untrace();
+                        else Trace(army.Id);
+                    } } }));
+                }
                 var orders = new List<Choice> { new Choice { Text = "다른 곳으로 보내기", Strong = army.Camped, Do = () =>
                 {
                     _aiming = true;
@@ -318,7 +423,7 @@ namespace Sam11.View
             }
             bool hostile = _aim.FactionId != _war.PlayerId;
             card.Rows.Add(($"{_aim.Name}까지 {plan.Turns}턴 걸립니다." + (army.Troops == 0 ? "" : plan.Lasts < plan.Turns ? " 가는 길에 병량이 떨어집니다!" : $" 닿으면 병량이 {plan.Lasts - plan.Turns}턴 치 남습니다.")
-                + (hostile ? "\n" + Words.Guard(_war.HoldAt(_aim.Id)) : ""), new List<Choice>
+                + (plan.Line != null && (hostile || _aim is WorldPost) ? "\n" + Words.Ahead(plan.Line) : "") + (hostile ? "\n" + Words.Guard(_war.HoldAt(_aim.Id)) : ""), new List<Choice>
             {
                 new Choice { Text = _aim.Name + (hostile ? " 치러 가기" : "에 보내기"), Strong = true, Do = () =>
                 {
@@ -348,6 +453,8 @@ namespace Sam11.View
                 sign.Shown = Mathf.MoveTowards(sign.Shown, ShareOf(sign.Army), Time.unscaledDeltaTime * .4f);
                 if (_hud.Follow(camera, sign.Box, _land.Place(sign.Route.At(sign.Shown)), out _, out Vector2 p)) sign.Box.style.top = Mathf.Round(p.y - 8 - 38 * sign.Place);
             }
+            foreach ((VisualElement box, WorldPoint at) in new[] { _base, _gap }.Where(f => f.HasValue).Select(f => f.Value))
+                if (_hud.Follow(camera, box, _land.Place(at), out _, out Vector2 p)) box.style.top = Mathf.Round(p.y - 44);
             foreach (Threat threat in _threats.Values)
             {
                 threat.Moved = Mathf.MoveTowards(threat.Moved, 1, Time.unscaledDeltaTime * 1.2f);

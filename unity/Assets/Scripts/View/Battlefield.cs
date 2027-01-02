@@ -82,6 +82,11 @@ namespace Sam11.View
                 _watch = _kept.Value.War.Front?.PlaceId;
             }
             (WorldMap world, Task<Passage> ways, Task<Domain> domain, Campaign war) = _kept.Value;
+            if (first)
+            {
+                ways.Wait();
+                war.Survey();
+            }
             BattleSite practice = Battles.Chosen;
             Front front = practice == null && _watch != null ? war.FrontAt(_watch) : null;
             Battle battle = front?.Battle;
@@ -261,6 +266,7 @@ namespace Sam11.View
             if (practice || Desk == null) return;
             Tidings latest = null;
             Desk.Visit = Visit;
+            Desk.Trace = unit => Armies.Trace(unit);
             Desk.Passed = () => (latest = Cities.Pass()).Field;
             Desk.Turned = () =>
             {

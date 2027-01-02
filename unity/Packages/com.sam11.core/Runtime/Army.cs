@@ -15,6 +15,8 @@ namespace Sam11.Core
         public int Troops { get; internal set; }
         public int Morale { get; internal set; }
         public int Food { get; internal set; }
+        /// <summary>병량을 대는 도시. 갈 곳이 바뀌어도 그대로다 (규칙서 RL-460).</summary>
+        internal string SupplyId { get; set; }
         /// <summary>떠나온 곳. 돌아오게 하면 이리로 온다.</summary>
         public string FromId { get; internal set; }
         public string GoalId { get; internal set; }
@@ -50,7 +52,7 @@ namespace Sam11.Core
             }
         }
 
-        internal UnitSetup ToSetup() => new UnitSetup { Id = Id, FactionId = FactionId, Commander = Officers[0], Deputies = Officers.Skip(1).ToList(), Branch = Branch, Troops = Troops, Morale = Morale, Food = Food };
+        internal UnitSetup ToSetup() => new UnitSetup { Id = Id, FactionId = FactionId, Commander = Officers[0], Deputies = Officers.Skip(1).ToList(), Branch = Branch, Troops = Troops, Morale = Morale, Food = Food, SupplyId = SupplyId, Line = SupplyLine.Assumed };
     }
 
     /// <summary>부대 하나를 꾸리는 명령 (규칙서 RL-430)</summary>
@@ -88,6 +90,8 @@ namespace Sam11.Core
         public int Turns;
         /// <summary>치러 가서 배를 탄 채 싸움터에 닿는지 (규칙서 RL-437)</summary>
         public bool Afloat;
+        /// <summary>그곳에 닿았을 때의 보급 (규칙서 RL-461). 갈 곳을 고르지 않았거나 병사가 없으면 null</summary>
+        public SupplyLine Line;
         /// <summary>보낸 뒤 도시에 남는 것</summary>
         public int LeftTroops, LeftFood, LeftOfficers;
         /// <summary>장수가 떠나 도시에서 줄어드는 수입</summary>
@@ -114,6 +118,8 @@ namespace Sam11.Core
         public Route Route;
         /// <summary>닿기까지 걸리는 턴과, 지닌 병량이 버티는 턴</summary>
         public int Turns, Lasts;
+        /// <summary>그곳에 닿았을 때의 보급. 병사가 없으면 null</summary>
+        public SupplyLine Line;
     }
 
     /// <summary>부대를 꾸리는 계산 (규칙서 RL-430~434). 사람과 AI가 함께 쓴다.</summary>

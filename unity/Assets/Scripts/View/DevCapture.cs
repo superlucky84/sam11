@@ -109,6 +109,7 @@ namespace Sam11.View
                     MusterOrder order = Battlefield.War.Advise(with.Split(',')[0], with.Split(',')[1]);
                     string error = order == null ? "꾸릴 수 없다" : Battlefield.War.Send(order);
                     if (error != null) Debug.LogError($"[조작] {with}: {error}");
+                    Debug.Log($"[보냄] {Battlefield.War.Armies.LastOrDefault()?.Officers[0].Name}");
                     _field.Armies.Refresh();
                     _field.Cities.Renew();
                     break;

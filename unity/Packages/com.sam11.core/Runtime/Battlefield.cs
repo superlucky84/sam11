@@ -19,6 +19,8 @@ namespace Sam11.Core
         bool Bound { get; }
         /// <summary>틈이 생겨 더 잘 맞는지 (규칙서 RL-222)</summary>
         bool Opened { get; }
+        /// <summary>보급이 이어졌는지 (규칙서 RL-461)</summary>
+        Supply Supply { get; }
     }
 
     public interface ICastle : IShooter

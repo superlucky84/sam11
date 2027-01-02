@@ -75,6 +75,21 @@ namespace Sam11.View
         public static string Of(LandKind land) => Lands[(int)land];
         public static string Of(Talent talent) => Talents[(int)talent];
         /// <summary>그곳을 지키는 힘을 한 줄로</summary>
+        /// <summary>기력과 정신력. 적의 정신력은 모른다 (규칙서 RL-218).</summary>
+        public static string Vigor(KnownUnit unit) => $"기력 {unit.Morale}" + (unit.Own == null ? "" : $" · 정신 {unit.Own.Spirit}");
+
+        /// <summary>내 부대의 보급 (규칙서 RL-461)</summary>
+        /// <param name="lasts">지닌 병량이 버티는 턴</param>
+        public static string About(SupplyLine line, int lasts) => line.State == Supply.Cut ? $"보급이 끊겼습니다: {line.Why}. 지닌 병량으로 {lasts}턴을 버팁니다."
+            : $"보급이 이어져 있습니다. {(line.From == null ? "" : line.From.Name + "에서 ")}병량이 저절로 오고, 기력과 정신력이 더 빨리 돌아옵니다.";
+
+        /// <summary>부대 카드의 한 줄</summary>
+        public static string Brief(SupplyLine line) => line.State == Supply.Cut ? $"보급 끊김: {line.Why}" : $"{(line.From == null ? "" : line.From.Name + "에서 ")}보급이 와 기력과 정신력이 빨리 돌아옵니다.";
+
+        /// <summary>그곳에 닿으면 보급이 어떻게 될지 (규칙서 RL-461)</summary>
+        public static string Ahead(SupplyLine line) => line.State == Supply.Cut ? $"그곳에는 보급이 닿지 않습니다: {line.Why}. 실은 병량으로만 버팁니다."
+            : $"그곳까지 보급이 이어집니다. 모자라면 {line.From.Name}에서 열흘에 {line.Cost:N0}씩 나갑니다.";
+
         public static string Guard(Hold hold) => $"지키는 병사 {hold.Troops:N0} · 성벽 {hold.Defense:N0}" + (hold.Thick ? " (두꺼움)" : "");
 
         /// <summary>맡긴 일로 얻는 것</summary>

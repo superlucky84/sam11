@@ -19,7 +19,11 @@ namespace Sam11.Core
         public bool Focused { get; set; }
         public bool Bound { get; set; }
         public bool Opened { get; set; }
+        public Supply Supply => Line?.State ?? Supply.None;
 
+        /// <summary>병량을 대는 도시와 지금의 보급로. 나라와 따로 치르는 싸움에서는 null (규칙서 RL-460)</summary>
+        public string SupplyId;
+        public SupplyLine Line;
         public int Food, RemainingMove;
         /// <summary>남은 정신력 (규칙서 RL-218)</summary>
         public int Spirit;
@@ -57,6 +61,8 @@ namespace Sam11.Core
             Coord = setup.Coord;
             RemainingMove = Profile.MoveBudget;
             Spirit = Profile.Stats.Charm;
+            SupplyId = setup.SupplyId;
+            Line = setup.Line;
         }
 
         /// <summary>부장을 보내거나(scout) 다시 맞는다(null). 부대의 능력은 남은 장수로 다시 셈한다 (규칙서 RL-1103).</summary>
