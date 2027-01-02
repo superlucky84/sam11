@@ -7,6 +7,8 @@ namespace Sam11.Core
     /// <summary>상대가 한 가지로 대응했을 때의 공격 결과</summary>
     public sealed class AttackForecast
     {
+        /// <summary>맞는 부대가 성벽에 가렸는지, 쏘는 노병이 성벽에 올랐는지 (규칙서 RL-408, RL-410)</summary>
+        public bool Sheltered, OnWall;
         /// <summary>일반 공격이면 null</summary>
         public Tactic Tactic;
         /// <summary>혼란에 빠져 대응하지 못하면 null</summary>
@@ -87,7 +89,7 @@ namespace Sam11.Core
         {
             var choices = new List<Response>();
             if (defender.Composure == Composure.Confused) return choices;
-            if (InRange(defender, attacker.Coord)) choices.Add(Response.Counter);
+            if (InRange(field, defender, attacker.Coord)) choices.Add(Response.Counter);
             choices.Add(Response.Hold);
             if (!defender.Bound && YieldTo(field, attacker, defender).HasValue) choices.Add(Response.Yield);
             return choices;
@@ -110,14 +112,22 @@ namespace Sam11.Core
         public static double Average(IReadOnlyList<AttackForecast> forecasts, Func<AttackForecast, double> value) =>
             forecasts.Sum(f => value(f) * (f.Likelihood ?? 1.0 / forecasts.Count));
 
-        public static bool InRange(ICombatant attacker, HexCoord target)
+        /// <summary>그 칸에서 공격이 닿는 거리. 아군 거점에 붙어 선 노병은 성벽에 올라 더 멀리 쏜다 (규칙서 RL-410).</summary>
+        public static int Reach(IBattlefield field, ICombatant unit, HexCoord from) =>
+            unit.Profile.Range + (OnWall(field, unit, from) ? (int)field.Rules.Siege.WallReach : 0);
+
+        /// <summary>그 칸에 서면 아군 거점의 성벽에 올라 쏘는 노병인지 (규칙서 RL-410)</summary>
+        public static bool OnWall(IBattlefield field, ICombatant unit, HexCoord from) =>
+            unit.Profile.Branch == Branch.Bow && field.Castles.Any(c => c.FactionId == unit.FactionId && Battlefields.Distance(from, c) <= 1);
+
+        public static bool InRange(IBattlefield field, ICombatant attacker, HexCoord target)
         {
             int distance = Hex.Distance(attacker.Coord, target);
-            return distance >= 1 && distance <= attacker.Profile.Range;
+            return distance >= 1 && distance <= Reach(field, attacker, attacker.Coord);
         }
 
-        public static bool InRange(ICombatant attacker, ICastle castle) =>
-            Battlefields.Distance(attacker.Coord, castle) <= attacker.Profile.Range;
+        public static bool InRange(IBattlefield field, ICombatant attacker, ICastle castle) =>
+            Battlefields.Distance(attacker.Coord, castle) <= Reach(field, attacker, attacker.Coord);
 
         /// <summary>전법에 드는 기력</summary>
         public static int TacticCost(ICombatant unit, Tactic tactic) => Rules.Round(tactic.MoraleCost * TraitRules.MoraleCost(unit.Profile));
@@ -187,6 +197,8 @@ namespace Sam11.Core
                 }
             }
 
+            forecast.Sheltered = Sheltered(field, attacker, defender);
+            forecast.OnWall = OnWall(field, attacker, attacker.Coord);
             double close = attacker.Profile.Branch == Branch.Bow && Hex.Distance(attacker.Coord, defender.Coord) == 1 ? field.Rules.Attack.BowAdjacent : 1;
             TraitRules.AttackEffect effect = TraitRules.Attack(attacker.Profile, defender.Profile, field.Map[defender.Coord]);
             forecast.Damage = Damage(field, attacker, defender, close * taken, effect.Power);
@@ -197,12 +209,13 @@ namespace Sam11.Core
                 field.Rules.Attack.CritBase + Math.Max(0, might * field.Rules.Attack.CritPerMight) + effect.Crit + skill.Crit));
             if (defender.Composure == Composure.Steady && !TraitRules.ImmuneToConfusion(defender.Profile))
                 forecast.ConfuseChance = Math.Max(effect.Confuse, tactic?.Confuse ?? 0);
-            if (counter > 0 && InRange(defender, attacker.Coord))
+            if (counter > 0 && InRange(field, defender, attacker.Coord))
             {
                 forecast.CounterChance = HitChance(field.Rules, defender, attacker, field.Rules.Hit.Counter);
                 forecast.CounterDamage = Damage(field, defender, attacker, counter,
                     TraitRules.Attack(defender.Profile, attacker.Profile, field.Map[attacker.Coord]).Power);
-                forecast.Silenced = Hex.Distance(forecast.PushTo ?? defender.Coord, forecast.FollowTo ?? attacker.Coord) > defender.Profile.Range;
+                HexCoord back = forecast.PushTo ?? defender.Coord;
+                forecast.Silenced = Hex.Distance(back, forecast.FollowTo ?? attacker.Coord) > Reach(field, defender, back);
             }
             return forecast;
         }
@@ -259,9 +272,17 @@ namespace Sam11.Core
                 * Readiness(field.Rules, from)
                 * field.Rules.Matchup[from.Profile.Branch][to.Profile.Branch]
                 * field.Rules.Terrain[field.Map[to.Coord]]
+                * (Sheltered(field, from, to) ? field.Rules.Siege.Shelter : 1)
+                * (OnWall(field, from, from.Coord) ? field.Rules.Siege.WallPower : 1)
                 * factor;
             return Math.Max((int)rules.MinDamage, Rules.Round(damage * traits * TraitRules.DamageTaken(to)));
         }
+
+        /// <summary>맞는 부대가 제 편 거점의 성벽 너머에 있는지. 두 부대 사이의 칸이 모두 그 거점이어야 한다 (규칙서 RL-408).</summary>
+        public static bool Sheltered(IBattlefield field, ICombatant from, ICombatant to) =>
+            Hex.Distance(from.Coord, to.Coord) == 2
+            && Hex.Directions.Select(d => to.Coord + d).Where(c => Hex.Distance(c, from.Coord) == 1)
+                .All(c => field.CastleAt(c)?.FactionId == to.FactionId);
 
         /// <summary>흘려 물러날 칸. 공격자에게서 멀어지고, 다른 적과 떨어져 있고, 곧은 방향인 칸을 먼저 고른다.</summary>
         private static HexCoord? YieldTo(IBattlefield field, ICombatant attacker, ICombatant defender)
@@ -286,7 +307,8 @@ namespace Sam11.Core
                 WallDamage = Math.Max((int)rules.MinDamage, Rules.Round(
                     Math.Sqrt(Math.Max(rules.MinTroops, attacker.Troops)) * rules.Scale * power
                     * field.Rules.Aptitude[attacker.Profile.Aptitude]
-                    * TraitRules.Attack(attacker.Profile, null, Terrain.City).Power)),
+                    * TraitRules.Attack(attacker.Profile, null, Terrain.City).Power
+                    * (castle.Thick ? rules.ThickWall : 1))),
             };
             forecast.TroopsDamage = Math.Max((int)rules.MinTroopsDamage, Rules.Round(forecast.WallDamage * rules.TroopsDamage));
             forecast.Falls = castle.Defense <= forecast.WallDamage || castle.Troops <= forecast.TroopsDamage;

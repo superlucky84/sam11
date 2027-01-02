@@ -50,12 +50,13 @@ namespace Sam11.View
 
         public Rect Area { get; }
 
-        /// <param name="anchor">전장의 성이 선 자리. 지도에서 그 도시가 있는 곳과 겹친다.</param>
+        /// <param name="home">전장의 거점이 지도에서 있는 자리. 도시이거나 길목이다.</param>
+        /// <param name="anchor">장면에서 그 거점이 선 자리. home과 겹친다.</param>
         /// <param name="ways">땅에 낼 길</param>
-        public Continent(WorldMap map, Passage ways, Ground field, WorldCity home, Vector3 anchor)
+        public Continent(WorldMap map, Passage ways, Ground field, WorldPoint home, Vector3 anchor)
         {
             _field = field;
-            _shift = new Vector2(anchor.x - (float)home.At.X, anchor.z - (float)home.At.Z);
+            _shift = new Vector2(anchor.x - (float)home.X, anchor.z - (float)home.Z);
             _nx = Mathf.CeilToInt((float)(map.Max.X - map.Min.X) / Cell / Chunk) * Chunk + 1;
             _nz = Mathf.CeilToInt((float)(map.Max.Z - map.Min.Z) / Cell / Chunk) * Chunk + 1;
             Area = new Rect((float)map.Min.X + _shift.x, (float)map.Min.Z + _shift.y, (_nx - 1) * Cell, (_nz - 1) * Cell);
@@ -101,14 +102,15 @@ namespace Sam11.View
             using var all = new NativeArray<float2>(points.ToArray(), Allocator.TempJob);
             using var wide = new NativeArray<float>(halves.ToArray(), Allocator.TempJob);
             using var lakes = new NativeArray<float3>(map.Lakes.Select(l => new float3(Flat(l.At), (float)l.Radius)).ToArray(), Allocator.TempJob);
-            using var cities = new NativeArray<float3>(map.Cities.Where(c => c != home).Select(c => new float3(Flat(c.At), Yard(c))).ToArray(), Allocator.TempJob);
+            List<WorldCity> others = map.Cities.Where(c => c.At.DistanceTo(home) > 1).ToList();
+            using var cities = new NativeArray<float3>(others.Select(c => new float3(Flat(c.At), Yard(c))).ToArray(), Allocator.TempJob);
             using var coast = new NativeArray<float>(_shore, Allocator.TempJob);
             using var height = new NativeArray<float>(_height.Length, Allocator.TempJob, NativeArrayOptions.UninitializedMemory);
             using var mask = new NativeArray<Color>(_height.Length, Allocator.TempJob, NativeArrayOptions.UninitializedMemory);
             using var extra = new NativeArray<Vector2>(_height.Length, Allocator.TempJob, NativeArrayOptions.UninitializedMemory);
             new ShapeJob
             {
-                Width = _nx, ShoreWidth = _sx, Corner = corner, Home = Flat(home.At), Points = all, Halves = wide, Rivers = rivers, Ridges = ridges, Valleys = valleys, Gates = gates, Ports = ports,
+                Width = _nx, ShoreWidth = _sx, Corner = corner, Home = Flat(home), Points = all, Halves = wide, Rivers = rivers, Ridges = ridges, Valleys = valleys, Gates = gates, Ports = ports,
                 Lakes = lakes, Cities = cities, Shore = coast,
                 Height = height, Mask = mask, Extra = extra,
             }.Schedule(_height.Length, 256).Complete();
@@ -116,7 +118,7 @@ namespace Sam11.View
             mask.CopyTo(_mask);
             extra.CopyTo(_extra);
             Pave(ways);
-            Join(map.Cities.Where(c => c != home).Select(c => (new Vector2((float)c.At.X, (float)c.At.Z) + _shift, Yard(c))).ToList());
+            Join(others.Select(c => (new Vector2((float)c.At.X, (float)c.At.Z) + _shift, Yard(c))).ToList());
         }
 
         /// <summary>성을 짓느라 평평하게 고른 땅의 반지름. 산성 둘레에는 산을 가까이 남긴다.</summary>

@@ -63,11 +63,11 @@ namespace Sam11.View
                         }),
                 };
             }
-            foreach (City city in scenario.Cities)
+            foreach (Stronghold place in scenario.Strongholds)
             {
-                Vector3 top = Field.Center(city.Coord) + Vector3.up * 19;
-                Color color = Field.Parse(scenario.Factions.First(f => f.Id == city.FactionId).AccentColor);
-                _castlePlates[city.Id] = hud.AddPlate(city.Id, city.Name, color, null, () => top);
+                Vector3 top = Field.Center(place.Coord) + Vector3.up * 19;
+                Color color = Field.Parse(scenario.Factions.First(f => f.Id == place.FactionId).AccentColor);
+                _castlePlates[place.Id] = hud.AddPlate(place.Id, place.Name, color, null, () => top);
             }
             Settle();
         }
@@ -201,7 +201,9 @@ namespace Sam11.View
         }
 
         private Vector3 Above(Actor actor) => _ground.On(actor.Squad.Centre.x, actor.Squad.Centre.z) + Vector3.up * 7.2f;
-        private Vector3 CastleTop(string id) => Field.Center(_scenario.Cities.First(c => c.Id == id).Coord) + Vector3.up * 14;
+        private Stronghold Place(string id) => _scenario.Strongholds.First(s => s.Id == id);
+
+        private Vector3 CastleTop(string id) => Field.Center(Place(id).Coord) + Vector3.up * 14;
 
         private void Remove(string id)
         {
@@ -232,17 +234,22 @@ namespace Sam11.View
             _rig.Reveal(Field.Center(path[path.Count - 1]), _camera);
             actor.Squad.Pose(Act.Idle, Act.Idle, 0, 0);
             Vector3 at = actor.Squad.Centre;
+            // 관문을 지날 때는 어느 칸으로 들어서든 가운데의 문으로 줄지어 지난다.
+            Gate gate = _scenario.Gates.FirstOrDefault(g => path.Any(g.Footprint.Contains));
+            Vector3 Through(HexCoord c) => gate != null && gate.Footprint.Contains(c) ? Field.Center(gate.Coord) : Field.Center(c);
             for (int i = 1; i < path.Count; i++)
             {
-                Vector3 next = Field.Center(path[i]);
-                float yaw = YawTo(Field.Center(path[i - 1]), next);
+                Vector3 from = at, next = Through(path[i]);
+                float yaw = from == next ? 0 : YawTo(from, next);
                 while (at != next)
                 {
                     at = Vector3.MoveTowards(at, next, actor.Squad.Speed * Time.deltaTime);
+                    if (gate != null) actor.Squad.Width = Mathf.Lerp(.25f, 1, Mathf.InverseLerp(5, 15, Vector3.Distance(at, Field.Center(gate.Coord))));
                     actor.Squad.Move(at, yaw);
                     yield return null;
                 }
             }
+            actor.Squad.Width = 1;
             actor.Cell = path[path.Count - 1];
             actor.Facing = Hex.DirectionIndex(path[path.Count - 2], actor.Cell);
             yield return new WaitForSeconds(.35f);
@@ -350,7 +357,7 @@ namespace Sam11.View
         private IEnumerator Shoot(CastleShot e)
         {
             Actor target = _actors[e.TargetId];
-            HexCoord wall = _scenario.Cities.First(c => c.Id == e.CastleId).Footprint.OrderBy(c => Hex.Distance(target.Cell, c)).First();
+            HexCoord wall = Place(e.CastleId).Footprint.OrderBy(c => Hex.Distance(target.Cell, c)).First();
             _rig.Uncover(Field.Center(wall) + Vector3.forward * 12, target.Squad.Centre, _hud.FreeArea());
             _rig.Reveal(target.Squad.Centre, _camera);
             yield return new WaitForSeconds(.5f);
@@ -368,8 +375,8 @@ namespace Sam11.View
         private IEnumerator Siege(CastleAttacked e)
         {
             Actor a = _actors[e.AttackerId];
-            City city = _scenario.Cities.First(c => c.Id == e.CastleId);
-            HexCoord wall = city.Footprint.OrderBy(c => Hex.Distance(a.Cell, c)).First();
+            Stronghold place = Place(e.CastleId);
+            HexCoord wall = place.Footprint.OrderBy(c => Hex.Distance(a.Cell, c)).First();
             _rig.Reveal(a.Squad.Centre, _camera);
             Face(a, wall);
             bool shoot = a.Branch == Words.Of(Branch.Bow);
@@ -378,7 +385,7 @@ namespace Sam11.View
             yield return new WaitForSeconds(.5f);
             if (shoot) yield return new WaitForSeconds(_arrows.Volley(a.Squad.Places(), battlement) - .2f);
             else yield return new WaitForSeconds(.5f);
-            ShowCastle(e.CastleId, e.Garrison, e.Defense, city.MaxDefense);
+            ShowCastle(e.CastleId, e.Garrison, e.Defense, place.MaxDefense);
             _hud.Rise(CastleTop(e.CastleId), $"성벽 −{e.WallDamage:N0}", Hud.Gold, 24);
             yield return new WaitForSeconds(.35f);
             _hud.Rise(CastleTop(e.CastleId) + Vector3.down * 4, $"수비병 −{e.TroopsDamage:N0}", Hud.Red, 20);
@@ -396,7 +403,7 @@ namespace Sam11.View
         private IEnumerator Enter(UnitEntered e)
         {
             Actor actor = _actors[e.UnitId];
-            Vector3 gate = Field.Center(_scenario.Cities.First(c => c.Id == e.CastleId).Coord), at = actor.Squad.Centre;
+            Vector3 gate = Field.Center(Place(e.CastleId).Coord), at = actor.Squad.Centre;
             float yaw = YawTo(at, gate), until = Time.time + .7f;
             while (Time.time < until)
             {

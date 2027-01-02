@@ -25,12 +25,16 @@ namespace Sam11.Core
     {
         string Id { get; }
         string Name { get; }
+        /// <summary>관문이면 참. 주인의 부대가 지나갈 수 있다 (규칙서 RL-407).</summary>
+        bool IsGate { get; }
         string FactionId { get; }
         HexCoord Coord { get; }
         IReadOnlyList<HexCoord> Cells { get; }
         int Troops { get; }
         int Defense { get; }
         int MaxDefense { get; }
+        /// <summary>성벽이 두꺼워 맨손으로는 잘 허물지 못하는지 (규칙서 RL-409)</summary>
+        bool Thick { get; }
     }
 
     /// <summary>
@@ -84,6 +88,9 @@ namespace Sam11.Core
     {
         public static int Distance(HexCoord from, ICastle castle) => castle.Cells.Min(c => Hex.Distance(from, c));
 
+        /// <summary>"복양성", "호로관"처럼 부르는 이름</summary>
+        public static string Title(this ICastle castle) => castle.IsGate ? castle.Name : castle.Name + "성";
+
         public static ICombatant UnitAt(this IBattlefield field, HexCoord coord) =>
             field.Units.FirstOrDefault(u => u.Coord == coord);
 
@@ -104,7 +111,10 @@ namespace Sam11.Core
             UnitId = mover.Id,
             Profile = mover.Profile.Move,
             IgnoreZoc = mover.Profile.IgnoreZoc,
-            BlockedCities = new HashSet<HexCoord>(field.Castles.SelectMany(c => c.Cells)),
+            BlockedCities = new HashSet<HexCoord>(field.Castles
+                .Where(c => !c.IsGate || c.FactionId != mover.FactionId).SelectMany(c => c.Cells)),
+            OpenGates = new HashSet<HexCoord>(field.Castles
+                .Where(c => c.IsGate && c.FactionId == mover.FactionId).SelectMany(c => c.Cells)),
             HostileCities = new HashSet<HexCoord>(field.Castles
                 .Where(c => c.FactionId != mover.FactionId && c.Troops > 0).SelectMany(c => c.Cells)),
         };

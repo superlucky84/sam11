@@ -30,6 +30,12 @@ namespace Sam11.Core
         /// <summary>적 성의 화살이 닿는 칸을 얼마나 꺼리는지. 평지 두 칸을 돌아가는 값이다.</summary>
         private const double CoveredPenalty = 200;
 
+        /// <summary>관문을 지킬 때 앞을 막아설 만큼 성한 병력의 비율</summary>
+        internal const double FrontTroops = .45;
+
+        /// <summary>관문을 지킬 때: 앞자리와 싸움의 값, 맞닿은 적 하나와 뒤에서 기다리는 것의 손해</summary>
+        private const double FrontValue = .35, FightValue = .25, ExposedValue = .05, WaitCost = .1;
+
         private sealed class Decision
         {
             private readonly FactionView _view;
@@ -48,13 +54,16 @@ namespace Sam11.Core
                 _order = unit.Own.Order;
                 _nature = unit.Commander.Disposition;
                 if (_order.Kind == OrderKind.Destroy) _foe = view.Unit(_order.TargetId);
-                if (_order.Kind == OrderKind.Capture || _order.Kind == OrderKind.Enter) _castle = view.Castle(_order.TargetId);
+                if (_order.Kind == OrderKind.Capture || _order.Kind == OrderKind.Enter || _order.Kind == OrderKind.Guard) _castle = view.Castle(_order.TargetId);
                 _enemies = view.Units.Where(u => !view.IsOwn(u))
                     .OrderBy(u => Hex.Distance(unit.Coord, u.Coord)).ThenBy(u => u.Troops).ToList();
                 _spots = view.Reachable(unit).ToList();
             }
 
-            private int Range => _unit.Profile.Range;
+            /// <summary>그 칸에서 공격이 닿는 거리</summary>
+            private int Reach(HexCoord from) => Combat.Reach(_view, _unit, from);
+
+            private bool Shoots => _unit.Profile.Branch == Branch.Bow;
 
             /// <summary>그 칸에서 목표까지의 거리</summary>
             private int Gap(HexCoord from) =>
@@ -69,6 +78,7 @@ namespace Sam11.Core
             {
                 string lost = LostGoal();
                 if (lost != null) return Step(lost, done: true);
+                if (_order.Kind == OrderKind.Guard) return StandGuard();
                 return Arrive(_unit.Coord, null) ?? FollowNature() ?? Strike(null) ?? March();
             }
 
@@ -79,10 +89,48 @@ namespace Sam11.Core
                     case OrderKind.Destroy when _foe == null: return "쫓던 부대가 사라졌습니다";
                     case OrderKind.Capture when _castle.FactionId == _unit.FactionId:
                         return Korean.Object(_castle.Name) + " 이미 차지했습니다";
+                    case OrderKind.Guard when _castle.FactionId != _unit.FactionId:
                     case OrderKind.Enter when _castle.FactionId != _unit.FactionId:
                         return Korean.Object(_castle.Name) + " 잃어 갈 곳이 없습니다";
                     default: return null;
                 }
+            }
+
+            /// <summary>
+            /// 거점에서 한 칸 안에만 서서 닿는 적과 싸운다 (규칙서 RL-117). 관문이면 노병과 다친 부대는 안쪽에 서고,
+            /// 가까이 붙어 싸우는 부대는 성한 동안 앞을 막아선다.
+            /// </summary>
+            private AutoStep StandGuard()
+            {
+                // 한 칸 더 뒤에 있으면 자리가 날 때까지 그대로 기다릴 수도 있다.
+                List<(HexCoord Coord, int Cost)> posts = _spots.Where(s => Gap(s.Coord) <= 1).Select(s => (s.Coord, s.Cost)).ToList();
+                if (Gap(_unit.Coord) <= 2) posts.Add((_unit.Coord, 0));
+                if (posts.Count == 0) return March();
+                // 적이 관문을 지나지 않고 올 수 있는 쪽이 바깥이다.
+                Dictionary<HexCoord, int> open = _castle.IsGate
+                    ? Movement.TravelCostField(_view.Map, _enemies.Select(e => e.Coord).ToList(), _unit.Profile.Move, new HashSet<HexCoord>(_castle.Cells)) : null;
+                bool Outside(HexCoord c) => open != null && open.ContainsKey(c);
+                bool front = !Shoots && _unit.Troops >= _unit.MaxTroops * FrontTroops;
+                double Place(HexCoord c) => (Outside(c) ? front ? FrontValue : -FrontValue : 0) - (Gap(c) > 1 ? WaitCost : 0)
+                    - ExposedValue * _enemies.Count(e => Hex.Distance(e.Coord, c) <= 1);
+
+                (HexCoord? To, KnownUnit Foe) best = (null, null);
+                double bestValue = double.NegativeInfinity;
+                foreach ((HexCoord coord, int cost) in posts.OrderBy(p => p.Cost).ThenBy(p => p.Coord.Q).ThenBy(p => p.Coord.R))
+                {
+                    FactionView view = _view.WithUnitAt(_unit.Id, coord);
+                    KnownUnit self = view.Unit(_unit.Id);
+                    foreach (KnownUnit foe in _enemies.Where(e => Hex.Distance(coord, e.Coord) <= Reach(coord)).Prepend(null))
+                    {
+                        double value = Place(coord) + (foe == null ? 0 : FightValue + Combat.Average(view.PreviewAttack(self, foe), f =>
+                            Math.Min(1, f.ExpectedDamage / foe.Troops) - Math.Min(1, f.ExpectedCounter / _unit.Troops)));
+                        if (value <= bestValue) continue;
+                        bestValue = value;
+                        best = (coord == _unit.Coord ? (HexCoord?)null : coord, foe);
+                    }
+                }
+                return best.Foe != null ? Fight(best.Foe, best.To, $"{_castle.Title()}에 다가온 {Korean.Object(best.Foe.Name)} 막으려 합니다")
+                    : Step(Outside(best.To ?? _unit.Coord) ? $"{_castle.Title()} 앞을 막아서려 합니다" : $"{Korean.Object(_castle.Title())} 지키려 합니다", best.To);
             }
 
             /// <summary>이동과 입성 목표의 도착. 목표 칸에 다른 부대가 있으면 바로 옆 칸도 도착으로 본다.</summary>
@@ -101,7 +149,7 @@ namespace Sam11.Core
             {
                 if (_order.Kind == OrderKind.Enter) return null;
                 JudgeRules rules = _view.Rules.Judge;
-                List<KnownUnit> inRange = _enemies.Where(e => Combat.InRange(_unit, e.Coord)).ToList();
+                List<KnownUnit> inRange = _enemies.Where(e => Combat.InRange(_view, _unit, e.Coord)).ToList();
 
                 if (_nature.RetreatRatio > 0)
                 {
@@ -128,7 +176,7 @@ namespace Sam11.Core
                 if (_nature.Stand && inRange.Count > 0 && inRange.All(e => e.Id != _foe?.Id))
                     return Fight(inRange[0], null, $"자리를 지키며 {inRange[0].Name}와 맞서려 합니다");
 
-                if (!_nature.Chase || _castle != null && Combat.InRange(_unit, _castle)) return null;
+                if (!_nature.Chase || _castle != null && Combat.InRange(_view, _unit, _castle)) return null;
                 if (_foe != null && SpotAgainst(_foe, out _)) return null;
                 foreach (KnownUnit weak in _enemies.Where(e => e.Troops < _unit.Troops).OrderBy(e => e.Troops))
                     if (SpotAgainst(weak, out HexCoord? spot))
@@ -140,8 +188,8 @@ namespace Sam11.Core
             private bool SpotAgainst(KnownUnit enemy, out HexCoord? spot)
             {
                 spot = null;
-                if (Combat.InRange(_unit, enemy.Coord)) return true;
-                ReachableHex best = _spots.Where(s => Hex.Distance(s.Coord, enemy.Coord) <= Range)
+                if (Combat.InRange(_view, _unit, enemy.Coord)) return true;
+                ReachableHex best = _spots.Where(s => Hex.Distance(s.Coord, enemy.Coord) <= Reach(s.Coord))
                     .OrderBy(s => s.Cost).FirstOrDefault();
                 spot = best?.Coord;
                 return best != null;
@@ -161,7 +209,7 @@ namespace Sam11.Core
             /// <summary>그 자리에서 목표를 칠 수 있으면 친다.</summary>
             private AutoStep Strike(HexCoord? from)
             {
-                if (_order.Peaceful || Gap(from ?? _unit.Coord) > Range) return null;
+                if (_order.Peaceful || Gap(from ?? _unit.Coord) > Reach(from ?? _unit.Coord)) return null;
                 return _foe != null
                     ? Fight(_foe, from, $"{Korean.Object(_foe.Name)} 공격하려 합니다")
                     : Step($"{_castle.Name}의 성벽을 공격하려 합니다", from, UnitAction.Siege(_castle.Id));
@@ -187,7 +235,7 @@ namespace Sam11.Core
                 if (done != null) return done;
                 if (!_order.Peaceful)
                 {
-                    KnownUnit inWay = _enemies.Where(e => Hex.Distance(at, e.Coord) <= Range)
+                    KnownUnit inWay = _enemies.Where(e => Hex.Distance(at, e.Coord) <= Reach(at))
                         .OrderBy(e => Gap(e.Coord)).ThenBy(e => e.Troops).FirstOrDefault();
                     if (inWay != null) return Fight(inWay, to, $"길을 막는 {inWay.Name}와 싸우려 합니다");
                 }
@@ -199,6 +247,7 @@ namespace Sam11.Core
                 switch (_order.Kind)
                 {
                     case OrderKind.Enter: return $"{Korean.Toward(_castle.Name)} 돌아가려 합니다";
+                    case OrderKind.Guard: return $"{Korean.Object(_castle.Title())} 지키러 가려 합니다";
                     case OrderKind.Capture: return $"{Korean.Toward(_castle.Name)} 나아가려 합니다";
                     case OrderKind.Destroy: return $"{_foe.Name}에게 다가가려 합니다";
                     default: return "지정한 칸으로 가려 합니다";
@@ -223,15 +272,16 @@ namespace Sam11.Core
                     if (!costs.TryGetValue(spot.Coord, out int cost)) continue;
                     int gap = Gap(spot.Coord);
                     double score = -cost * 25.0 - spot.Cost * .5;
-                    if (!_order.Peaceful && gap <= Range)
+                    int reach = Reach(spot.Coord);
+                    if (!_order.Peaceful && gap <= reach)
                     {
                         // 노병은 되도록 두 칸 떨어져 쏜다.
-                        score += Range == 2 && gap == 2 ? 1020 : 1000;
+                        score += Shoots && gap > 1 ? 1020 : 1000;
                     }
                     else
                     {
                         // 견수는 길에서 만난 적과만 싸우고 일부러 찾아가지 않는다.
-                        if (cost <= hereCost && !_nature.Stand && blockers.Any(b => Hex.Distance(spot.Coord, b.Coord) <= Range))
+                        if (cost <= hereCost && !_nature.Stand && blockers.Any(b => Hex.Distance(spot.Coord, b.Coord) <= reach))
                             score += 450;
                         if (_nature.Trick && _view.Map[spot.Coord] == Terrain.Forest) score += 60;
                     }

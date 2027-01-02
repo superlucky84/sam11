@@ -68,6 +68,9 @@ namespace Sam11.View
             }
         }
 
+        /// <summary>대열의 너비 (1이 보통). 관문을 지날 때 좁아지고 그만큼 길어진다.</summary>
+        public float Width { get; set; } = 1;
+
         /// <summary>초당 미터. 기다리지 않도록 실제 걸음보다 빠르다.</summary>
         public float Speed => Horse ? 36 : 24;
 
@@ -208,8 +211,8 @@ namespace Sam11.View
 
         private Vector2 World(Vector2 slot)
         {
-            float sin = Mathf.Sin(_yaw), cos = Mathf.Cos(_yaw), ahead = slot.y + _push;
-            return new Vector2(Centre.x + cos * slot.x + sin * ahead, Centre.z - sin * slot.x + cos * ahead);
+            float sin = Mathf.Sin(_yaw), cos = Mathf.Cos(_yaw), ahead = slot.y * (1.7f - .7f * Width) + _push, side = slot.x * Width;
+            return new Vector2(Centre.x + cos * side + sin * ahead, Centre.z - sin * side + cos * ahead);
         }
 
         private Vector2 FlagSlot(int i) =>

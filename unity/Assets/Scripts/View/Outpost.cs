@@ -7,20 +7,34 @@ namespace Sam11.View
     /// <summary>길목 하나의 모델. 관문은 골짜기를 막고 서고, 항구는 물을 본다 (RQ-38, DC-46). 모델은 art/post.py로 만든다.</summary>
     public sealed class Outpost
     {
+        /// <summary>전장에 선 관문의 배율. 성벽이 관문의 세 칸과 그 옆의 비탈까지 뻗는 크기다.</summary>
+        public const float InField = 1.7f;
+
         private const float FarFrom = 1700;
 
         private readonly Transform _root;
         private readonly GameObject _near, _far;
+        /// <summary>전장의 관문이면 참. 전국 지도로 물러나는 동안 다른 길목과 같은 크기로 커진다.</summary>
+        private readonly bool _home;
 
         public WorldPost Post { get; }
 
+        /// <summary>전국 지도의 길목</summary>
         public Outpost(WorldMap map, WorldPost post, Continent land, Art art, Transform parent)
+            : this(map, post, land.Place(post.At), Front(post), art, parent, false) { }
+
+        /// <summary>전장의 관문</summary>
+        /// <param name="front">앞이 보는 방향 (북쪽이 0)</param>
+        public Outpost(WorldMap map, WorldPost post, Vector3 at, float front, Art art, Transform parent) : this(map, post, at, front, art, parent, true) { }
+
+        private Outpost(WorldMap map, WorldPost post, Vector3 at, float front, Art art, Transform parent, bool home)
         {
+            _home = home;
             Post = post;
             _root = new GameObject(post.Name).transform;
             _root.SetParent(parent, false);
             // 모델의 앞은 성의 정문과 같아서, 돌리지 않으면 남쪽을 본다.
-            _root.SetPositionAndRotation(land.Place(post.At), Quaternion.Euler(0, 90 + Front(post) - 180, 0));
+            _root.SetPositionAndRotation(at, Quaternion.Euler(0, 90 + front - 180, 0));
             string model = "post_" + Model(map, post);
             _near = Part(art.Mesh(model), true);
             _far = Part(art.Mesh(model + "_far"), false);
@@ -53,7 +67,7 @@ namespace Sam11.View
 
         public void Follow(float distance)
         {
-            _root.localScale = Vector3.one * Castle.Scale(distance);
+            _root.localScale = Vector3.one * (_home ? Castle.Near(InField, distance) : Castle.Scale(distance));
             bool near = distance < FarFrom;
             if (_near.activeSelf == near && _far.activeSelf != near) return;
             _near.SetActive(near);

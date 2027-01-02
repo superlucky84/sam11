@@ -41,7 +41,6 @@ namespace Sam11.View
             var random = new Random(11);
             float Next(float a, float b) => a + (b - a) * (float)random.NextDouble();
             var cells = new SortedDictionary<(int Kind, int X, int Z), List<Vector4>>();
-            var castle = Field.Center(scenario.Cities[0].Coord);
             Rect area = ground.Area;
             int tries = (int)(area.width * area.height / 5.2f);
             for (int i = 0; i < tries; i++)
@@ -53,8 +52,7 @@ namespace Sam11.View
                 float slope = new Vector2(ground.Height(x + 1, z) - y, ground.Height(x, z + 1) - y).magnitude;
                 float density = Mathf.Max(mask.a * .40f, mask.b * Mathf.InverseLerp(1.35f, .55f, slope) * .24f);
                 density = Mathf.Max(density, .007f + Mathf.InverseLerp(.55f, .8f, clump) * .11f);
-                bool blocked = mask.r > .05f || mask.g > .35f || y < Ground.WaterLevel + .6f
-                               || Mathf.Max(Mathf.Abs(x - castle.x), Mathf.Abs(z - castle.z)) < 23;
+                bool blocked = mask.r > .05f || mask.g > .35f || y < Ground.WaterLevel + .6f || ground.Built(x, z, 23);
                 // 들판 칸의 가운데는 부대가 설 자리라 비워 둔다.
                 bool open = mask.a < .3f && mask.b < .2f
                             && (Field.Center(Field.At(x, z)) - new Vector3(x, 0, z)).magnitude < 6.8f;
@@ -104,7 +102,6 @@ namespace Sam11.View
         {
             var random = new Random(23);
             float Next(float a, float b) => a + (b - a) * (float)random.NextDouble();
-            var castle = Field.Center(scenario.Cities[0].Coord);
             var all = new List<Vector4>();
             Rect area = ground.Area;
             for (float cz = area.yMin; cz < area.yMax - GrassCell; cz += GrassCell)
@@ -116,7 +113,7 @@ namespace Sam11.View
                     float x = Next(cx, cx + GrassCell), z = Next(cz, cz + GrassCell);
                     Color mask = ground.Mask(x, z);
                     if (mask.r > .22f || mask.g > .45f || mask.b > .6f) continue;
-                    if (Mathf.Max(Mathf.Abs(x - castle.x), Mathf.Abs(z - castle.z)) < 20.5f) continue;
+                    if (ground.Built(x, z, 20.5f)) continue;
                     float patch = Mathf.PerlinNoise(x * .11f + 9, z * .11f + 9);
                     if (Next(0, 1) > .30f + patch * .9f) continue;
                     list.Add(new Vector4(x, ground.Height(x, z), z, Next(0, 6.283f)));

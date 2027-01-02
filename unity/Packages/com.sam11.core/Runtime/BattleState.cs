@@ -53,23 +53,27 @@ namespace Sam11.Core
     {
         public string Id { get; }
         public string Name { get; }
+        public bool IsGate { get; }
         public HexCoord Coord { get; }
         public IReadOnlyList<HexCoord> Cells { get; }
         public int MaxDefense { get; }
+        public bool Thick { get; }
         public string FactionId { get; set; }
         public int Troops { get; set; }
         public int Defense { get; set; }
 
-        public CastleState(City city)
+        public CastleState(Stronghold place)
         {
-            Id = city.Id;
-            Name = city.Name;
-            Coord = city.Coord;
-            Cells = city.Footprint;
-            FactionId = city.FactionId;
-            Troops = city.Troops;
-            Defense = city.Defense;
-            MaxDefense = city.MaxDefense;
+            Id = place.Id;
+            Name = place.Name;
+            IsGate = place is Gate;
+            Coord = place.Coord;
+            Cells = place.Footprint;
+            FactionId = place.FactionId;
+            Troops = place.Troops;
+            Defense = place.Defense;
+            MaxDefense = place.MaxDefense;
+            Thick = place.Thick;
         }
     }
 
@@ -94,7 +98,7 @@ namespace Sam11.Core
             Scenario = data.Scenario;
             Map = Scenario.Map;
             Units = Scenario.Units.Select(u => new UnitState(u, data.Tactics)).ToList();
-            Castles = Scenario.Cities.Select(c => new CastleState(c)).ToList();
+            Castles = Scenario.Strongholds.Select(s => new CastleState(s)).ToList();
             KnownDispositions = Scenario.Factions.ToDictionary(f => f.Id, f => new HashSet<string>());
         }
 

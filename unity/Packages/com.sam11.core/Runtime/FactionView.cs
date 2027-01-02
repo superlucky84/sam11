@@ -130,23 +130,27 @@ namespace Sam11.Core
     {
         public string Id { get; }
         public string Name { get; }
+        public bool IsGate { get; }
         public string FactionId { get; }
         public HexCoord Coord { get; }
         public IReadOnlyList<HexCoord> Cells { get; }
         public int Troops { get; }
         public int Defense { get; }
         public int MaxDefense { get; }
+        public bool Thick { get; }
 
         internal KnownCastle(ICastle castle)
         {
             Id = castle.Id;
             Name = castle.Name;
+            IsGate = castle.IsGate;
             FactionId = castle.FactionId;
             Coord = castle.Coord;
             Cells = castle.Cells;
             Troops = castle.Troops;
             Defense = castle.Defense;
             MaxDefense = castle.MaxDefense;
+            Thick = castle.Thick;
         }
     }
 
@@ -215,16 +219,16 @@ namespace Sam11.Core
         /// 평균으로 주는 피해에서 받는 반격을 뺀 값이 큰 곳, 다른 적과 덜 맞닿는 곳, 가까운 곳 순으로 고른다.
         /// </summary>
         /// <param name="tactic">일반 공격이면 null</param>
-        public HexCoord? SpotAgainst(KnownUnit unit, KnownUnit enemy, Tactic tactic = null) => Combat.InRange(unit, enemy.Coord) ? unit.Coord
-            : Spots(unit, c => Hex.Distance(c, enemy.Coord) <= unit.Profile.Range, c =>
+        public HexCoord? SpotAgainst(KnownUnit unit, KnownUnit enemy, Tactic tactic = null) => Combat.InRange(this, unit, enemy.Coord) ? unit.Coord
+            : Spots(unit, c => Hex.Distance(c, enemy.Coord) <= Combat.Reach(this, unit, c), c =>
             {
                 FactionView view = WithUnitAt(unit.Id, c);
                 return Combat.Average(view.PreviewAttack(view.Unit(unit.Id), enemy, tactic), f => f.ExpectedDamage - f.ExpectedCounter);
             });
 
         /// <summary>이번 턴에 그 거점을 칠 수 있는 자리 (규칙서 RL-115)</summary>
-        public HexCoord? SpotAgainst(KnownUnit unit, KnownCastle castle) => Combat.InRange(unit, castle) ? unit.Coord
-            : Spots(unit, c => Battlefields.Distance(c, castle) <= unit.Profile.Range, c => 0);
+        public HexCoord? SpotAgainst(KnownUnit unit, KnownCastle castle) => Combat.InRange(this, unit, castle) ? unit.Coord
+            : Spots(unit, c => Battlefields.Distance(c, castle) <= Combat.Reach(this, unit, c), c => 0);
 
         private HexCoord? Spots(KnownUnit unit, Func<HexCoord, bool> near, Func<HexCoord, double> gain)
         {
@@ -296,8 +300,9 @@ namespace Sam11.Core
         {
             switch (order.Kind)
             {
-                case OrderKind.Capture: return Castle(order.TargetId)?.Name + "성으로 진격";
-                case OrderKind.Enter: return Castle(order.TargetId)?.Name + "성으로 귀환";
+                case OrderKind.Capture: return Korean.Toward(Castle(order.TargetId).Title()) + " 진격";
+                case OrderKind.Enter: return Korean.Toward(Castle(order.TargetId).Title()) + " 귀환";
+                case OrderKind.Guard: return Castle(order.TargetId).Title() + " 지키기";
                 case OrderKind.Destroy: return (Unit(order.TargetId)?.Name ?? "사라진 부대") + " 추격";
                 default: return "지정한 칸으로 행군";
             }

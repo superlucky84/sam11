@@ -26,12 +26,14 @@ namespace Sam11.Core.Tests
         {
             public string Id => "castle";
             public string Name => "성";
+            public bool IsGate => false;
             public string FactionId => "lu";
             public HexCoord Coord { get; set; }
             public IReadOnlyList<HexCoord> Cells => new[] { Coord };
             public int Troops { get; set; }
             public int Defense => 3000;
             public int MaxDefense => 3000;
+            public bool Thick => false;
         }
 
         private sealed class Ground : IBattlefield

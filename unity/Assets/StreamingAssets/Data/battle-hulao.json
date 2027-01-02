@@ -1,0 +1,53 @@
+{
+ "id": "hulao",
+ "name": "호로관 공방",
+ "year": 196,
+ "month": 4,
+ "decade": 2,
+ "description": "여포가 낙양으로 가는 길을 열려고 호로관에 몰려왔다. 조조가 적은 병력으로 좁은 길목을 막아선다. 우리 시나리오에 맞춘 가상의 싸움이다.",
+ "objective": {"attackerId": "lu", "castleId": "hulao", "lastTurn": 11},
+ "focus": {"q": 8, "r": 8},
+ "mapWidth": 24,
+ "mapHeight": 18,
+ "rows": [
+  "^^^^^^^^^^^^^^^^^^^^^^^^",
+  "^^^^^^^^^^^^^^^^^^^ff^^^",
+  "^^^^^^^^^^^^^^^^^ff..f^^",
+  "^^^ff^^^^^^^^^^^ff....f^",
+  "^^f..ff^^^^^^^^^f......f",
+  "^f.....f^^^^^^^f........",
+  "^.......^^^^^^f.........",
+  "f.........#^............",
+  "==========#=============",
+  "f.........#.............",
+  "^.......f^^^^...........",
+  "^f......^^^^^^f.........",
+  "^^f...ff^^^^^^^f.....f..",
+  "^^^fff^^^^^^^^^^ff..ff..",
+  "^^^^^^^^^^^^^^^^^^fff..f",
+  "^^^^^^^^^^^^^^^^^^^^^fff",
+  "^^^^^^^^^^^^^^^^^^^^^^^^",
+  "^^^^^^^^^^^^^^^^^^^^^^^^"
+ ],
+ "gates": [
+  {"id": "hulao", "name": "호로관", "hanja": "虎牢關", "coord": {"q": 6, "r": 8}, "factionId": "wei", "troops": 8000, "defense": 7000, "maxDefense": 7000, "thick": true}
+ ],
+ "factions": [
+  {"id": "wei", "name": "조조군", "shortName": "조", "leaderId": "cao_cao", "color": "#2B5B84", "accentColor": "#7FB3D5", "isPlayerDefault": true},
+  {"id": "lu", "name": "여포군", "shortName": "여", "leaderId": "lu_bu", "color": "#8E2B2B", "accentColor": "#E68A8A"}
+ ],
+ "cities": [],
+ "officerIds": ["cao_cao", "xiahou_yuan", "cao_ren", "li_dian", "yu_jin", "lu_bu", "chen_gong", "zhang_liao", "wei_xu", "gao_shun", "zang_ba", "cao_xing", "song_xian", "hou_cheng"],
+ "units": [
+  {"id": "wei-1", "factionId": "wei", "commanderId": "cao_cao", "deputyIds": [], "branch": "bow", "troops": 5000, "morale": 80, "food": 3000, "coord": {"q": 4, "r": 8}, "facing": 0},
+  {"id": "wei-2", "factionId": "wei", "commanderId": "xiahou_yuan", "deputyIds": [], "branch": "bow", "troops": 5500, "morale": 80, "food": 3000, "coord": {"q": 5, "r": 9}, "facing": 0},
+  {"id": "wei-3", "factionId": "wei", "commanderId": "cao_ren", "deputyIds": ["li_dian"], "branch": "halberd", "troops": 6500, "morale": 80, "food": 3000, "coord": {"q": 5, "r": 8}, "facing": 0},
+  {"id": "wei-4", "factionId": "wei", "commanderId": "yu_jin", "deputyIds": [], "branch": "spear", "troops": 6000, "morale": 80, "food": 3000, "coord": {"q": 6, "r": 7}, "facing": 0},
+  {"id": "lu-1", "factionId": "lu", "commanderId": "lu_bu", "deputyIds": ["chen_gong"], "branch": "cavalry", "troops": 8000, "morale": 80, "food": 3000, "coord": {"q": 13, "r": 8}, "facing": 3},
+  {"id": "lu-2", "factionId": "lu", "commanderId": "zhang_liao", "deputyIds": ["wei_xu"], "branch": "cavalry", "troops": 7500, "morale": 80, "food": 3000, "coord": {"q": 13, "r": 6}, "facing": 3},
+  {"id": "lu-3", "factionId": "lu", "commanderId": "gao_shun", "deputyIds": [], "branch": "spear", "troops": 9000, "morale": 80, "food": 3000, "coord": {"q": 11, "r": 8}, "facing": 3},
+  {"id": "lu-4", "factionId": "lu", "commanderId": "zang_ba", "deputyIds": [], "branch": "halberd", "troops": 8000, "morale": 80, "food": 3000, "coord": {"q": 11, "r": 9}, "facing": 3},
+  {"id": "lu-5", "factionId": "lu", "commanderId": "cao_xing", "deputyIds": [], "branch": "bow", "troops": 6500, "morale": 80, "food": 3000, "coord": {"q": 13, "r": 7}, "facing": 3},
+  {"id": "lu-6", "factionId": "lu", "commanderId": "song_xian", "deputyIds": ["hou_cheng"], "branch": "sword", "troops": 7000, "morale": 80, "food": 3000, "coord": {"q": 11, "r": 10}, "facing": 3}
+ ]
+}

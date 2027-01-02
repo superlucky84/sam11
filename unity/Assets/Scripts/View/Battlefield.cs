@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
@@ -14,7 +15,6 @@ namespace Sam11.View
     /// <summary>전장 장면의 시작점. 데이터를 읽어 땅, 성, 병사를 세우고 입력을 명령 창구로 넘긴다.</summary>
     public sealed class Battlefield : MonoBehaviour
     {
-        [SerializeField] private string scenarioFile = "battle-puyang.json";
         [SerializeField] private Light sun;
         [SerializeField] private Volume volume;
         [SerializeField] private CameraRig rig;
@@ -40,6 +40,9 @@ namespace Sam11.View
         /// <summary>전국 지도에서 대응을 물어 잠시 전장으로 왔으면 돌아갈 곳</summary>
         private (Vector3 Focus, float Yaw, float Distance)? _return;
 
+        /// <summary>전장을 바꿔도 이어지는 것: 지도와 나라 살림 (규칙서 RL-118)</summary>
+        private static (WorldMap Map, Task<Passage> Ways, Task<Domain> Domain, Nation Nation)? _kept;
+
         /// <summary>병사 수의 배율. 성능을 잴 때만 바꾼다.</summary>
         public static float Density = 1;
         /// <summary>정해 두면 늘 같은 전투가 된다. 시험에서만 쓴다.</summary>
@@ -50,27 +53,32 @@ namespace Sam11.View
             QualitySettings.vSyncCount = 1;
             Time.timeScale = 1;
             string Read(string name) => File.ReadAllText(Path.Combine(Application.streamingAssetsPath, "Data", name));
-            GameData data = GameData.Load(Read, scenarioFile);
+            GameData data = GameData.Load(Read, Battles.Chosen.File);
             _scenario = data.Scenario;
-            string player = _scenario.Factions.First(f => f.IsPlayerDefault).Id;
+            string player = Battles.Player;
             Art art = _art = new Art();
             _camera = rig.GetComponent<Camera>();
             Mood.Set(sun, art.Sky, volume);
-            WorldMap world = WorldMap.Read(Read("world-196.json"));
-            // 길을 찾는 데 시간이 걸리므로 땅을 만드는 동안 함께 셈한다.
-            Task<Passage> ways = Task.Run(() => new Passage(world));
-            Task<Domain> domain = Task.Run(() => new Domain(world));
+            uint seed = Seed ?? (uint)Environment.TickCount;
+            if (!_kept.HasValue)
+            {
+                WorldMap map = WorldMap.Read(Read("world-196.json"));
+                // 길을 찾는 데 시간이 걸리므로 땅을 만드는 동안 함께 셈한다.
+                _kept = (map, Task.Run(() => new Passage(map)), Task.Run(() => new Domain(map)), new Nation(Read, map, data.Officers, seed + 1));
+            }
+            (WorldMap world, Task<Passage> ways, Task<Domain> domain, Nation nation) = _kept.Value;
             _ground = new Ground(_scenario);
             _ground.Build(transform, art.Ground, art.Water);
             _scatter = new Scatter(_ground, _scenario, art);
             _paint = new HexPaint(_scenario.Map, art.Ground);
-            City goal = _scenario.Cities[0];
-            _land = new Continent(world, ways.Result, _ground, world.Cities.First(c => c.Id == goal.Id), Field.Center(goal.Coord));
+            Stronghold goal = _scenario.Strongholds.First(s => s.Id == _scenario.Objective.CastleId);
+            WorldPost post = world.Posts.FirstOrDefault(p => p.Id == goal.Id);
+            _land = new Continent(world, ways.Result, _ground, post?.At ?? world.Cities.First(c => c.Id == goal.Id).At, Field.Center(goal.Coord));
             _land.Build(transform, art.Ground, art.Water);
             rig.Ground = _land;
             rig.World = _land.Area;
             rig.Whole = Atlas.Middle(world, _land);
-            rig.Home = Field.Center(Hex.FromOffset(10, 8));
+            rig.Home = Field.Center(_scenario.Focus);
             Vector3 a = Field.Center(Hex.FromOffset(0, _scenario.Map.Height - 1)), b = Field.Center(Hex.FromOffset(_scenario.Map.Width - 1, 0));
             rig.Limit = Rect.MinMaxRect(a.x, a.z, b.x, b.z);
             Castle castle = null;
@@ -79,14 +87,33 @@ namespace Sam11.View
                 var built = new Castle(world.Cities.First(c => c.Id == city.Id), Field.Center(city.Coord) + Vector3.up * .35f, art, transform);
                 castle ??= built;
             }
+            Outpost gate = null;
+            if (post != null)
+            {
+                // 관문의 앞은 치는 쪽이 오는 곳을 본다.
+                var pass = new Ground.Pass(goal);
+                Vector3 side = pass.Across;
+                List<UnitSetup> foes = _scenario.Units.Where(u => u.FactionId != goal.FactionId).ToList();
+                if (foes.Sum(u => Vector3.Dot(Field.Center(u.Coord) - Field.Center(goal.Coord), side)) < 0) side = -side;
+                // 모델의 돌바닥은 묻고 전장의 흙을 보인다.
+                gate = new Outpost(world, post, pass.Middle + Vector3.down, Mathf.Atan2(side.x, side.z) * Mathf.Rad2Deg, art, transform);
+            }
 
             Hud = new Hud(document, _scenario.Name, amount => rig.Zoom(amount), () => Atlas.Toggle());
-            uint seed = Seed ?? (uint)Environment.TickCount;
-            var nation = new Nation(Read, world, data.Officers, seed + 1);
-            Atlas = new Atlas(world, ways.Result, domain.Result, _land, new Realm(world, domain.Result, _land), Hud, rig, art, transform, castle, goal.Id, c => nation.City(c.Id)?.Land);
+            Atlas = new Atlas(world, ways.Result, domain.Result, _land, new Realm(world, domain.Result, _land), Hud, rig, art, transform, castle, gate, goal.Id, c => nation.City(c.Id)?.Land);
             Director = new Director(_scenario, _ground, art, Hud, rig, _camera, Density);
             Desk = new CommandDesk(new Battle(data, seed, player), _scenario, player, Hud, _paint, rig, Director,
-                StartCoroutine, () => SceneManager.LoadScene(SceneManager.GetActiveScene().buildIndex), () => Cities.GoHome());
+                StartCoroutine, () => nation.Date, () =>
+                {
+                    _kept = null;
+                    Battles.Choose(Battles.All[0], Battles.All[0].Sides[0].FactionId);
+                    Open();
+                }, Open, () => Cities.GoHome());
+            Atlas.Begin = (site, side) =>
+            {
+                Battles.Choose(site, side);
+                Open();
+            };
             Cities = new CityDesk(nation, Hud, Atlas, rig, _land, Desk, art, transform);
             Desk.Passed = Cities.Pass;
             Hud.Log("내 부대를 누르고 파란 칸이나 적을 누르세요. 명령하지 않은 부대는 맡긴 일을 합니다.", Hud.Dim);
@@ -94,6 +121,9 @@ namespace Sam11.View
             Hud.Log("전국 지도(M)에서 내 도시로 다가가면 성 밖의 땅에 시설을 지을 수 있습니다.", Hud.Dim);
             rig.Look(rig.Home, -14, 122, true);
         }
+
+        /// <summary>고른 전장을 연다.</summary>
+        private static void Open() => SceneManager.LoadScene(SceneManager.GetActiveScene().buildIndex);
 
         private void Update()
         {

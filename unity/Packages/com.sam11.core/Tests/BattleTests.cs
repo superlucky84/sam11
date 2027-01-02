@@ -876,5 +876,120 @@ namespace Sam11.Core.Tests
             Assert.AreEqual(Play(Response.Counter), Play(Response.Counter));
             Assert.IsTrue(Play(Response.Counter) != Play(Response.Yield));
         }
+
+        // ── 관문 (규칙서 RL-407~RL-410, RL-117) ─────────────
+
+        /// <summary>왼쪽이 지키는 쪽인 좁은 골짜기. 관문은 여섯째 칸의 가운데 세 줄이다.</summary>
+        private static Battle Pass(string[] units, int garrison = 5000, int defense = 4000, bool thick = false, string player = null)
+        {
+            string[] rows =
+            {
+                "^^^^^^^^^^^^^^^^", "^^^^^^^^^^^^^^^^", "^^^^^^^^^^^^^^^^", "......#^........", "......#.........", "......#.........",
+                "^^^^^^^^^^^^^^^^", "^^^^^^^^^^^^^^^^", "^^^^^^^^^^^^^^^^", "^^^^^^^^^^^^^^^^",
+            };
+            return TestBattle.Start(1, units, garrison, defense, rows: rows, player: player, gate: (6, 4), thick: thick);
+        }
+
+        /// <summary>반올림만큼의 차이는 같다고 본다.</summary>
+        private static void Near(double expected, double actual) => Assert.IsTrue(Math.Abs(expected - actual) <= 2, $"{expected}이어야 하는데 {actual}");
+
+        [Test]
+        public void 관문은_주인만_지나가고_아무도_멈추지_못한다()
+        {
+            Battle battle = Pass(new[] { "lu-1 gao_shun spear 5000 5,4", "wei-1 cao_ren spear 5000 9,4" }, player: "lu");
+            FactionView lu = battle.ViewFor("lu"), wei = battle.ViewFor("wei");
+            KnownCastle gate = lu.Castle("castle");
+            Assert.IsTrue(gate.IsGate);
+            Assert.AreEqual(3, gate.Cells.Count);
+            List<HexCoord> mine = lu.Reachable(lu.Unit("lu-1")).Select(r => r.Coord).ToList();
+            Assert.IsTrue(mine.Contains(TestBattle.At(7, 4)), "주인은 관문을 지나 앞으로 나간다");
+            Assert.IsFalse(mine.Any(c => gate.Cells.Contains(c)), "관문 칸에는 멈추지 않는다");
+            List<HexCoord> theirs = wei.Reachable(wei.Unit("wei-1")).Select(r => r.Coord).ToList();
+            Assert.IsTrue(theirs.Contains(TestBattle.At(7, 4)));
+            Assert.IsFalse(theirs.Any(c => Hex.ToOffset(c).Col <= 6), "다른 세력은 지나지 못한다");
+        }
+
+        [Test]
+        public void 관문_앞에는_두_부대만_붙는다()
+        {
+            FactionView view = TestBattle.Hulao(1).ViewFor("wei");
+            KnownCastle gate = view.Castle("hulao");
+            HexCoord outside = TestBattle.At(12, 8);
+            Dictionary<HexCoord, int> open = Movement.TravelCostField(view.Map, outside, new MoveProfile(Branch.Spear), new HashSet<HexCoord>(gate.Cells));
+            Assert.AreEqual(2, open.Keys.Count(c => Battlefields.Distance(c, gate) == 1));
+            Assert.IsFalse(open.ContainsKey(TestBattle.At(9, 8)), "관문을 지나지 않으면 안쪽으로 갈 수 없다");
+        }
+
+        [Test]
+        public void 성벽에_오른_노병은_세_칸까지_더_아프게_쏘고_되맞지_않는다()
+        {
+            Battle battle = Pass(new[] { "lu-1 cao_xing bow 5000 5,4", "wei-1 xiahou_yuan bow 5000 8,4" });
+            FactionView lu = battle.ViewFor("lu"), wei = battle.ViewFor("wei");
+            Assert.AreEqual(3, Hex.Distance(lu.Unit("lu-1").Coord, lu.Unit("wei-1").Coord));
+            Assert.AreEqual(3, Combat.Reach(lu, lu.Unit("lu-1"), lu.Unit("lu-1").Coord));
+            Assert.AreEqual(2, Combat.Reach(wei, wei.Unit("wei-1"), wei.Unit("wei-1").Coord), "적의 성벽에는 오르지 못한다");
+            Assert.IsFalse(lu.PreviewAttack(lu.Unit("lu-1"), lu.Unit("wei-1")).Any(f => f.Response == Response.Counter));
+
+            Battle field = Pass(new[] { "lu-1 cao_xing bow 5000 2,4", "wei-1 xiahou_yuan bow 5000 9,4" });
+            FactionView away = field.ViewFor("lu").WithUnitAt("wei-1", TestBattle.At(4, 4));
+            int ground = away.PreviewAttack(away.Unit("lu-1"), away.Unit("wei-1")).First(f => f.Response == Response.Hold).Damage;
+            Near(ground * 1.5, lu.PreviewAttack(lu.Unit("lu-1"), lu.Unit("wei-1")).First(f => f.Response == Response.Hold).Damage);
+        }
+
+        [Test]
+        public void 성벽_너머에서_쏜_화살은_절반만_아프다()
+        {
+            FactionView view = Pass(new[] { "lu-1 gao_shun spear 5000 5,4", "wei-1 xiahou_yuan bow 5000 9,4" }).ViewFor("wei");
+            int Hit(int col, int target)
+            {
+                FactionView there = view.WithUnitAt("wei-1", TestBattle.At(col, 4)).WithUnitAt("lu-1", TestBattle.At(target, 4));
+                Assert.AreEqual(2, Hex.Distance(there.Unit("wei-1").Coord, there.Unit("lu-1").Coord));
+                return there.PreviewAttack(there.Unit("wei-1"), there.Unit("lu-1"))[0].Damage;
+            }
+            Near(Hit(10, 8) * .5, Hit(7, 5));
+        }
+
+        [Test]
+        public void 두꺼운_성벽은_맨손_공성을_절반만_받는다()
+        {
+            string[] units = { "lu-1 gao_shun spear 5000 2,4", "wei-1 cao_ren spear 5000 7,4" };
+            SiegeForecast Siege(bool thick)
+            {
+                FactionView view = Pass(units, thick: thick).ViewFor("wei");
+                return view.PreviewSiege(view.Unit("wei-1"), view.Castle("castle"));
+            }
+            Near(Siege(false).WallDamage * .5, Siege(true).WallDamage);
+            Near(Siege(false).TroopsDamage * .5, Siege(true).TroopsDamage);
+        }
+
+        [Test]
+        public void 지키기를_맡은_부대는_관문을_떠나지_않고_다치면_안쪽에_선다()
+        {
+            Battle battle = Pass(new[] { "lu-1 lu_bu spear 6000 5,4", "lu-2 cao_xing bow 4000 5,5", "wei-1 cao_ren spear 2000 10,4" }, player: "lu");
+            while (battle.ActiveFactionId != "lu") battle.RunAi(battle.ActiveFactionId).Do();
+            battle.SetOrder("lu-1", Order.Guard("castle")).Do();
+            battle.SetOrder("lu-2", Order.Guard("castle")).Do();
+            Assert.IsFalse(battle.SetOrder("lu-1", Order.Guard("wei-1")).Ok);
+            FactionView view = battle.ViewFor("lu");
+            foreach (AutoStep step in view.PlanAuto())
+            {
+                HexCoord stand = step.MoveTo ?? view.Unit(step.UnitId).Coord;
+                Assert.AreEqual(1, Battlefields.Distance(stand, view.Castle("castle")), step.Reason);
+                Assert.AreEqual(step.UnitId == "lu-1", Hex.ToOffset(stand).Col > 6, $"{step.UnitId}: 성한 창병은 앞에, 노병은 안쪽에 선다");
+            }
+        }
+
+        [Test]
+        public void 호로관은_어느_쪽을_맡아도_끝까지_갈_수_있다()
+        {
+            foreach (string player in new[] { "wei", "lu" })
+            {
+                Battle battle = TestBattle.Hulao(4, player);
+                battle.Responding = Responding.Officer;
+                while (battle.WinnerId == null)
+                    (battle.ActiveFactionId == player ? battle.EndTurn() : battle.RunAi(battle.ActiveFactionId)).Do();
+                Assert.IsTrue(battle.Turn <= 12);
+            }
+        }
     }
 }

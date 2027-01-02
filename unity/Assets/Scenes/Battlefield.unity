@@ -148,7 +148,6 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 0eb9f4e8c147c4f3a903b02f580ec0f6, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Sam11.View::Sam11.View.Battlefield
-  scenarioFile: battle-puyang.json
   sun: {fileID: 1799382471}
   volume: {fileID: 969511349}
   rig: {fileID: 1756239600}

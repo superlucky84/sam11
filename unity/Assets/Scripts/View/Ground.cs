@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Threading.Tasks;
 using Sam11.Core;
 using Unity.Burst;
@@ -32,6 +33,29 @@ namespace Sam11.View
         private readonly Terrain[] _tiles;
         private readonly List<(float2 A, float2 B)> _roads = new List<(float2, float2)>();
         private readonly List<float2> _castles = new List<float2>();
+        private readonly List<Pass> _passes = new List<Pass>();
+
+        /// <summary>전장의 관문이 선 자리. 성벽은 Along 쪽으로 뻗어 양쪽 비탈을 타고 오른다.</summary>
+        public readonly struct Pass
+        {
+            public readonly float2 At, Along;
+
+            public Pass(Stronghold gate)
+            {
+                List<float2> cells = gate.Footprint.Select(Flat).ToList();
+                At = cells.Aggregate((a, b) => a + b) / cells.Count;
+                Along = math.normalizesafe(cells.OrderByDescending(c => c.y).First() - cells.OrderBy(c => c.y).First(), new float2(0, 1));
+                // 칸은 한 줄씩 어긋나 있으므로 성벽은 곧은 남북이나 칸의 결을 따른다.
+                if (math.abs(Along.y) > .9f) Along = new float2(0, 1);
+            }
+
+            public Vector3 Middle => new Vector3(At.x, .35f, At.y);
+            /// <summary>성벽과 직각인 방향</summary>
+            public Vector3 Across => new Vector3(Along.y, 0, -Along.x);
+
+            /// <summary>성벽을 따라 잰 거리와 성벽에서 떨어진 거리</summary>
+            public float2 Off(float2 p) => new float2(math.abs(math.dot(p - At, Along)), math.abs(math.dot(p - At, new float2(Along.y, -Along.x))));
+        }
 
         /// <summary>셰이더 전역 값으로만 쓰므로 여기서 붙잡아 둔다.</summary>
         private Texture2D _heights;
@@ -63,6 +87,7 @@ namespace Sam11.View
                 _tiles[row * _map.Width + col] = _map[c];
             }
             foreach (City city in scenario.Cities) _castles.Add(Flat(city.Coord));
+            foreach (Gate gate in scenario.Gates.Where(g => g.FactionId != null)) _passes.Add(new Pass(gate));
             LinkRoads(scenario);
 
             _height = new float[_nx * _nz];
@@ -120,6 +145,13 @@ namespace Sam11.View
             int i = Mathf.Clamp(Mathf.RoundToInt((x - _origin.x) / Cell), 0, _nx - 1);
             int j = Mathf.Clamp(Mathf.RoundToInt((z - _origin.y) / Cell), 0, _nz - 1);
             return _mask[j * _nx + i];
+        }
+
+        /// <summary>성이나 관문이 서 있어 나무와 풀이 없는 자리</summary>
+        public bool Built(float x, float z, float yard)
+        {
+            var p = new float2(x, z);
+            return _castles.Any(c => math.cmax(math.abs(p - c)) < yard) || _passes.Any(g => math.all(g.Off(p) < new float2(60, 14)));
         }
 
         public Vector3 On(float x, float z) => new Vector3(x, Height(x, z), z);
@@ -268,8 +300,8 @@ namespace Sam11.View
         {
             bool IsRoad(HexCoord c) => _map.TryGet(c, out Terrain t) && (t == Terrain.Road || t == Terrain.Ford);
             var footprint = new Dictionary<HexCoord, HexCoord>();
-            foreach (City city in scenario.Cities)
-            foreach (HexCoord c in city.Footprint) footprint[c] = city.Coord;
+            foreach (Stronghold place in scenario.Strongholds)
+            foreach (HexCoord c in place.Footprint) footprint[c] = place.Coord;
             foreach (HexCoord c in _map.Coords)
             {
                 if (!IsRoad(c)) continue;
@@ -335,6 +367,8 @@ namespace Sam11.View
             // 부대가 설 수 있는 칸은 산에 둘러싸여 있어도 평평하게 둔다.
             float rise = Smooth(.30f, .95f, mountain) * Smooth(5f, 11.5f, open);
             float deep = Smooth(.35f, 1f, massif);
+            // 남쪽에서 내려다보므로, 관문 남쪽의 봉우리는 관문과 싸움터를 가리지 않게 낮춘다.
+            foreach (Pass pass in _passes) deep *= 1 - .62f * Smooth(120, 70, pass.Off(p).y) * Smooth(0, 30, pass.At.y - p.y);
             height += rise * (2.2f + 8f * rough) + deep * deep * rise * (8f + (38f + 30f * north) * math.pow(rough, 1.25f));
             height += rise * made.Crag;
 
@@ -346,6 +380,18 @@ namespace Sam11.View
             }
             float yard = Smooth(25f, 18.5f, castle);
             height = math.lerp(height, .35f, Smooth(33f, 20f, castle));
+
+            // 관문 옆의 비탈은 성벽이 타고 오르므로 모양을 정해 둔다. 대륙의 골짜기와 같은 모양이다 (art/post.py).
+            foreach (Pass pass in _passes)
+            {
+                const float size = Outpost.InField / Castle.Grown;
+                float2 off = pass.Off(p);
+                // 남쪽은 성벽이 끝나는 곳에서 바로 내려가, 바로 뒤에 선 부대를 가리지 않는다.
+                float end = p.y < pass.At.y ? Smooth(50, 37, off.x) : Smooth(64, 46, off.x);
+                height = math.lerp(height, .35f + 46 * size * Smooth(20 * size, 96 * size, off.x), Smooth(19, 9, off.y) * end);
+                // 문 앞뒤는 사람과 말이 다져 흙이 드러난다.
+                yard = math.max(yard, .9f * Smooth(21, 9, off.y + 2 * made.Road) * Smooth(15, 7, off.x + 2 * made.Road));
+            }
 
             float bank = Smooth(.24f, .86f, river + made.Bank);
             float bed = math.lerp(-4.4f, -1.45f, Smooth(.35f, .75f, ford / math.max(river, .01f)));

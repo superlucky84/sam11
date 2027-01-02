@@ -6,17 +6,21 @@ using Sam11.Core.Tests;
 
 /// <summary>
 /// AI끼리 여러 번 싸우게 해 전장의 균형을 본다: core-tests/run.sh balance [판수]
-/// 조조군을 직접 지휘하며 장수가 알아서 대응하기, 늘 같은 대응을 고르기, 집중을 쓰지 않기로 싸웠을 때의 승률도 잰다.
+/// 한쪽을 직접 지휘하며 장수가 알아서 대응하기, 늘 같은 대응을 고르기, 집중을 쓰지 않기로 싸웠을 때의 승률도 잰다.
 /// </summary>
 internal static class Balance
 {
     public static void Report(int battles)
     {
-        Run(battles, "AI끼리", null, Responding.Ask, false);
-        Run(battles, "장수가 알아서", null, Responding.Officer, true);
-        foreach (Response response in new[] { Response.Counter, Response.Hold, Response.Yield })
-            Run(battles, $"늘 {response}", response, Responding.Ask, true);
-        Run(battles, "집중 안 함", null, Responding.Officer, false);
+        foreach ((string file, string player) in new[] { ("battle-puyang.json", "wei"), ("battle-hulao.json", "wei"), ("battle-hulao.json", "lu") })
+        {
+            Console.WriteLine($"{file}, 직접 지휘 {player}");
+            if (player == "wei") Run(battles, file, "AI끼리", null, null, Responding.Ask, false);
+            Run(battles, file, "장수가 알아서", player, null, Responding.Officer, true);
+            foreach (Response response in new[] { Response.Counter, Response.Hold, Response.Yield })
+                Run(battles, file, $"늘 {response}", player, response, Responding.Ask, true);
+            Run(battles, file, "집중 안 함", player, null, Responding.Officer, false);
+        }
     }
 
     /// <summary>AI가 할 일을 사람이 직접 명령하듯 내린다. 맡긴 일이 없어야 대응을 물어 온다.</summary>
@@ -38,10 +42,9 @@ internal static class Balance
         }
     }
 
-    private static void Run(int battles, string label, Response? always, Responding way, bool focus)
+    private static void Run(int battles, string file, string label, string player, Response? always, Responding way, bool focus)
     {
-        GameData data = GameData.Load(TestFiles.ReadData, "battle-puyang.json");
-        string player = label == "AI끼리" ? null : "wei";
+        GameData data = GameData.Load(TestFiles.ReadData, file);
         var wins = new Dictionary<string, int>();
         var turns = new List<int>();
         int attacks = 0, tactics = 0, questions = 0;

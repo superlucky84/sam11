@@ -16,7 +16,7 @@ namespace Sam11.Core
         public static bool WantsFocus(FactionView view, KnownUnit unit)
         {
             return Combat.FocusError(view.Rules, unit, unit.Own.Spirit) == null
-                && view.Units.Count(u => !view.IsOwn(u) && Combat.InRange(u, unit.Coord)) >= view.Rules.Focus.AutoFoes;
+                && view.Units.Count(u => !view.IsOwn(u) && Combat.InRange(view, u, unit.Coord)) >= view.Rules.Focus.AutoFoes;
         }
 
         /// <summary>지쳤고 가까이에 적이 없으면 쉰다 (규칙서 RL-220).</summary>
@@ -36,6 +36,13 @@ namespace Sam11.Core
             KnownCastle home = view.Castles.Where(c => c.FactionId == view.FactionId)
                 .OrderBy(c => Battlefields.Distance(unit.Coord, c)).FirstOrDefault();
             if (home != null && unit.Troops < unit.MaxTroops * WeakTroops) return Order.Enter(home.Id);
+
+            // 병력이 모자라면 들로 나가지 않고 관문의 좁은 길을 지킨다 (규칙서 RL-117).
+            Objective goal = view.Objective;
+            KnownCastle post = goal == null || goal.AttackerId == view.FactionId ? null : view.Castle(goal.CastleId);
+            if (post != null && post.IsGate && post.FactionId == view.FactionId
+                && view.Units.Where(view.IsOwn).Sum(u => u.Troops) < view.Units.Where(u => !view.IsOwn(u)).Sum(u => u.Troops))
+                return unit.Troops < unit.MaxTroops * AutoPilot.FrontTroops ? Order.Enter(post.Id) : Order.Guard(post.Id);
 
             Order best = null;
             double bestValue = double.NegativeInfinity;
@@ -59,14 +66,13 @@ namespace Sam11.Core
                 Consider(Order.Destroy(enemy.Id), value);
             }
 
-            Objective goal = view.Objective;
             foreach (KnownCastle castle in view.Castles.Where(c => c.FactionId != view.FactionId))
             {
                 SiegeForecast siege = view.PreviewSiege(unit, castle);
                 double progress = Math.Max((double)siege.WallDamage / castle.Defense, (double)siege.TroopsDamage / castle.Troops);
                 double value = Math.Min(1, 2 * progress) - .2 * Turns(castle.Cells.SelectMany(c => Hex.Spiral(c, unit.Profile.Range)));
                 // 기한이 다가올수록 들판의 적보다 거점을 먼저 친다.
-                if (goal != null && goal.AttackerId == view.FactionId && goal.CityId == castle.Id)
+                if (goal != null && goal.AttackerId == view.FactionId && goal.CastleId == castle.Id)
                     value += .1 + .5 * view.Turn / goal.LastTurn;
                 Consider(Order.Capture(castle.Id), value);
             }

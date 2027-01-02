@@ -27,6 +27,8 @@ namespace Sam11.View
         {
             if (Value("-density") is string density) Battlefield.Density = float.Parse(density);
             if (Value("-seed") is string seed) Battlefield.Seed = uint.Parse(seed);
+            // -battle 전장의 자리,세력 (예: hulao,wei)
+            if (Value("-battle") is string battle) Battles.Choose(Battles.At(battle.Split(',')[0]), battle.Split(',')[1]);
             if (Value("-size") is string size)
             {
                 int[] wh = size.Split('x').Select(int.Parse).ToArray();
@@ -91,7 +93,9 @@ namespace Sam11.View
                     yield return null;
                     break;
                 case "unit":
-                    yield return Click(OnScreen(_field.Desk.Find(with).Coord));
+                    KnownUnit unit = _field.Desk.Find(with);
+                    if (unit != null) yield return Click(OnScreen(unit.Coord));
+                    else Debug.LogError($"[조작] 부대가 없다: {with}");
                     break;
                 case "cell":
                     yield return Click(OnScreen(Cell(with)));

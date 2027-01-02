@@ -615,7 +615,7 @@ Files:
 
 ## Phase 20 — Unity 첫 전투판: 규칙과 화면을 함께 (진행 중)
 
-Refs: RQ-20, RQ-21, RQ-22, RQ-24, RQ-25, RQ-27, RQ-29, RQ-30, RQ-31, RQ-32, RQ-33, RQ-34, RQ-35, RQ-36, RQ-37, RQ-38, DC-21, DC-22, DC-23, DC-24, DC-25, DC-27, DC-28, DC-30, DC-32, DC-33, DC-34, DC-35, DC-36, DC-37, DC-38, DC-39, DC-40, DC-41, DC-42, DC-43, DC-44, DC-45, DC-46, M-21, M-22, M-24, M-25, M-27, M-29, M-30, M-31, M-32, M-33, M-34, M-35, M-36, M-37, M-38, M-39, M-40, M-41
+Refs: RQ-20, RQ-21, RQ-22, RQ-24, RQ-25, RQ-27, RQ-29, RQ-30, RQ-31, RQ-32, RQ-33, RQ-34, RQ-35, RQ-36, RQ-37, RQ-38, DC-21, DC-22, DC-23, DC-24, DC-25, DC-27, DC-28, DC-30, DC-32, DC-33, DC-34, DC-35, DC-36, DC-37, DC-38, DC-39, DC-40, DC-41, DC-42, DC-43, DC-44, DC-45, DC-46, DC-47, DC-48, M-21, M-22, M-24, M-25, M-27, M-29, M-30, M-31, M-32, M-33, M-34, M-35, M-36, M-37, M-38, M-39, M-40, M-41, M-42, M-43
 
 진입 조건은 Phase 19 완료다. 엔진을 다 만든 뒤 화면을 붙이지 않고, 작은 전투 하나를 규칙과 화면까지 함께 만들어 일찍 해 본다.
 
@@ -633,7 +633,7 @@ Refs: RQ-20, RQ-21, RQ-22, RQ-24, RQ-25, RQ-27, RQ-29, RQ-30, RQ-31, RQ-32, RQ-3
 - [x] Phase 20-11: 시장과 농장을 그 자리에서 키운다. 들판에 짓는 시장의 짝으로 역참을 더하고, 맡긴 일을 취소하거나 장수만 빼는 단추를 넣는다(RL-505, RL-513, RL-518, RL-519).
 - [x] Phase 20-12: 전국 지도에 도시 네 곳(신야, 상용, 안정, 운남), 관문, 항구를 놓고, 그곳으로만 산과 큰 강을 지나는 길을 계산해 그린다(RQ-38, DC-46, RL-806~809).
 - [x] Phase 20-13: 성이 차례마다 사거리 안의 적 하나를 쏜다(RL-403). 쏠 부대와 피해를 차례를 마치기 전에 보여 주고, 성의 사거리를 칸에 표시한다(RQ-38).
-- [ ] Phase 20-14: 관문을 두고 싸우는 전장을 만들어, 좁은 길목에서 적은 병력으로 버티는 싸움을 해 본다(RQ-38).
+- [x] Phase 20-14: 관문을 두고 싸우는 전장을 만들어, 좁은 길목에서 적은 병력으로 버티는 싸움을 해 본다(RQ-38, RL-117, RL-118, RL-407~410, DC-48).
 - [ ] 지형이 만드는 전법, 계략, 불을 데이터 파일 기반으로 구현한다.
 - [ ] 병과 숙련과 진화(규칙서 15장)를 기병과 노병에서 시험한다. 노병의 단계별 효과는 만들기 전에 규칙서에 먼저 적는다.
 - [ ] 둑, 언 강, 진창, 불탄 숲을 칸의 상태로 구현한다.
@@ -1570,6 +1570,61 @@ Files:
 - `unity/Packages/com.sam11.core/Runtime/FactionView.cs` (modified)
 - `unity/Packages/com.sam11.core/Runtime/Rules.cs` (modified)
 - `unity/Packages/com.sam11.core/Tests/BattleTests.cs` (modified)
+
+### Phase 20-14 결과 (2027-01-02)
+
+호로관을 두고 조조군 네 부대가 여포군 여섯 부대를 막는 전장을 만들었다. 지키는 쪽과 치는 쪽을 모두 맡을 수 있다.
+
+- **거점**: 엔진의 도시와 관문을 `Stronghold` 하나로 묶었다. 관문은 주인의 부대가 지나가되 멈추지 못하고, 바깥에서는 부대 둘만 붙을 수 있다.
+- **성벽의 규칙**: 성벽 너머로 쏘면 피해가 절반이다. 안쪽에 붙어 선 노병은 성벽에 올라 세 칸까지 쏘고 피해가 1.5배다. 호로관의 성벽은 두꺼워 맨손 공성의 피해가 절반이다.
+- **맡기기**: [이곳을 지키기]를 넣었다. 노병은 안쪽에 서고, 성한 창병과 극병은 앞을 막고, 많이 다치면 들어가 수비병이 된다.
+- **전장 고르기**: 전국 지도에서 호로관이나 복양을 누르면 싸움을 시작하는 단추가 있다. 전장을 바꾸거나 [이 전투만 다시]를 눌러도 나라 살림과 날짜는 이어진다.
+- **화면**: 관문 모델을 전장의 땅에 맞춰 세우고, 성벽이 타고 오르는 비탈과 낮은 남쪽 산을 만들었다. 부대는 성문을 좁은 대열로 지난다. 위쪽의 날짜는 이제 나라 살림의 날짜를 따른다.
+- **균형**: 300판씩 잰 값으로, 지키는 조조군의 승률은 AI끼리 48%, 장수가 알아서 48%, 맞받아치기만 29%, 굳게 지키기만 63%, 물러나기만 42%, 집중 안 함 28%다. 치는 여포군은 장수가 알아서 66%, 맞받아치기만 77%, 굳게 지키기만 19%, 물러나기만 35%다. 지키는 쪽에 노병이 없으면 40%, 한 부대면 51%, 두 부대면 46%다.
+- **확인**: 명령줄 시험 126개, Unity 시험 172개 통과. M4 앱에서 지키기를 맡기고 패배까지 한 판을 진행했고, 전장을 세 번 바꿔 보았다. 관문 밖으로 나간 하후연 부대는 한 턴 만에 무너졌다.
+- **미검증**: 지키는 쪽과 치는 쪽의 난이도와 재미(M-43)는 사용자 확인 대기. 지키기로 승리하는 화면은 앱에서 직접 보지 않았다.
+
+Files:
+- `core-tests/Balance.cs` (modified)
+- `docs/DESIGN.md` (modified)
+- `docs/IMPLEMENT.md` (modified)
+- `docs/MANUAL_TEST_CHECKLIST.md` (modified)
+- `docs/REQUIREMENTS.md` (modified)
+- `docs/RULES.md` (modified)
+- `handsoff.md` (modified)
+- `unity/Assets/Scenes/Battlefield.unity` (modified)
+- `unity/Assets/Scripts/Tests/AtlasTests.cs` (modified)
+- `unity/Assets/Scripts/Tests/GateTests.cs` (added)
+- `unity/Assets/Scripts/View/Atlas.cs` (modified)
+- `unity/Assets/Scripts/View/Battlefield.cs` (modified)
+- `unity/Assets/Scripts/View/Battles.cs` (added)
+- `unity/Assets/Scripts/View/Castle.cs` (modified)
+- `unity/Assets/Scripts/View/CommandDesk.cs` (modified)
+- `unity/Assets/Scripts/View/Continent.cs` (modified)
+- `unity/Assets/Scripts/View/DevCapture.cs` (modified)
+- `unity/Assets/Scripts/View/Director.cs` (modified)
+- `unity/Assets/Scripts/View/Ground.cs` (modified)
+- `unity/Assets/Scripts/View/Outpost.cs` (modified)
+- `unity/Assets/Scripts/View/Scatter.cs` (modified)
+- `unity/Assets/Scripts/View/Troops.cs` (modified)
+- `unity/Assets/Scripts/View/Words.cs` (modified)
+- `unity/Assets/StreamingAssets/Data/battle-hulao.json` (added)
+- `unity/Assets/StreamingAssets/Data/battle-puyang.json` (modified)
+- `unity/Assets/StreamingAssets/Data/rules.json` (modified)
+- `unity/Packages/com.sam11.core/Runtime/AutoPilot.cs` (modified)
+- `unity/Packages/com.sam11.core/Runtime/Battle.cs` (modified)
+- `unity/Packages/com.sam11.core/Runtime/BattleState.cs` (modified)
+- `unity/Packages/com.sam11.core/Runtime/Battlefield.cs` (modified)
+- `unity/Packages/com.sam11.core/Runtime/Combat.cs` (modified)
+- `unity/Packages/com.sam11.core/Runtime/FactionView.cs` (modified)
+- `unity/Packages/com.sam11.core/Runtime/GameData.cs` (modified)
+- `unity/Packages/com.sam11.core/Runtime/Movement.cs` (modified)
+- `unity/Packages/com.sam11.core/Runtime/Orders.cs` (modified)
+- `unity/Packages/com.sam11.core/Runtime/Rules.cs` (modified)
+- `unity/Packages/com.sam11.core/Runtime/Strategist.cs` (modified)
+- `unity/Packages/com.sam11.core/Tests/BattleTests.cs` (modified)
+- `unity/Packages/com.sam11.core/Tests/CombatTests.cs` (modified)
+- `unity/Packages/com.sam11.core/Tests/TestBattle.cs` (modified)
 
 ## Phase 21 — C# 규칙 엔진 2: 거점·내정·인물·작전·외교·AI (예정)
 

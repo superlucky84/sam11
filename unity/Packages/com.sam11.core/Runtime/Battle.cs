@@ -237,7 +237,7 @@ namespace Sam11.Core
         private string Attack(UnitState attacker, UnitState defender, string tacticId)
         {
             if (defender == null) return "공격할 적 부대가 없습니다.";
-            if (!Combat.InRange(attacker, defender.Coord)) return "공격이 닿지 않는 거리입니다.";
+            if (!Combat.InRange(_state, attacker, defender.Coord)) return "공격이 닿지 않는 거리입니다.";
 
             Tactic tactic = attacker.Profile.Tactics.FirstOrDefault(t => t.Id == tacticId);
             if (tactic == null && tacticId != null) return "이 부대가 쓸 수 없는 전법입니다.";
@@ -404,7 +404,7 @@ namespace Sam11.Core
         private string Siege(UnitState unit, CastleState castle)
         {
             if (castle == null || castle.FactionId == unit.FactionId) return "공격할 거점이 없습니다.";
-            if (!Combat.InRange(unit, castle)) return "성벽에 닿지 않는 거리입니다.";
+            if (!Combat.InRange(_state, unit, castle)) return "성벽에 닿지 않는 거리입니다.";
             SiegeForecast result = Combat.Siege(_state, unit, castle);
             unit.Acted = unit.Worked = true;
             var e = new CastleAttacked
@@ -434,7 +434,7 @@ namespace Sam11.Core
             Emit(new CastleFell { CastleId = castle.Id, FactionId = factionId },
                 $"{Korean.Subject(_state.FactionName(factionId))} {Korean.Object(castle.Name)} 함락했습니다!");
             Objective goal = _state.Scenario.Objective;
-            if (goal != null && goal.CityId == castle.Id && goal.AttackerId == factionId)
+            if (goal != null && goal.CastleId == castle.Id && goal.AttackerId == factionId)
                 End(factionId, $"{Korean.Subject(_state.FactionName(factionId))} {Korean.Object(castle.Name)} 차지했습니다.");
         }
 
@@ -461,7 +461,7 @@ namespace Sam11.Core
 
             Objective goal = _state.Scenario.Objective;
             if (goal != null && _state.Units.All(u => u.FactionId != goal.AttackerId))
-                End(_state.Castle(goal.CityId).FactionId, $"{Korean.Subject(_state.FactionName(goal.AttackerId))} 부대를 모두 잃었습니다.");
+                End(_state.Castle(goal.CastleId).FactionId, $"{Korean.Subject(_state.FactionName(goal.AttackerId))} 부대를 모두 잃었습니다.");
         }
 
         private void Stir(UnitState unit, MoraleEvent cause, string because)
@@ -497,6 +497,8 @@ namespace Sam11.Core
                 case OrderKind.Capture:
                     CastleState target = _state.Castle(order.TargetId);
                     return target == null || target.FactionId == unit.FactionId ? "공략할 적 거점이 아닙니다." : null;
+                case OrderKind.Guard:
+                    return _state.Castle(order.TargetId)?.FactionId != unit.FactionId ? "지킬 아군 거점이 아닙니다." : null;
                 case OrderKind.Enter:
                     return _state.Castle(order.TargetId)?.FactionId != unit.FactionId ? "들어갈 아군 거점이 아닙니다." : null;
                 case OrderKind.Destroy:
@@ -530,7 +532,7 @@ namespace Sam11.Core
                 Objective goal = _state.Scenario.Objective;
                 if (goal != null && _state.Turn > goal.LastTurn)
                 {
-                    CastleState castle = _state.Castle(goal.CityId);
+                    CastleState castle = _state.Castle(goal.CastleId);
                     End(castle.FactionId, $"{goal.LastTurn}턴 동안 {Korean.Object(castle.Name)} 지켰습니다.");
                     return;
                 }

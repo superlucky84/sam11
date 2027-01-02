@@ -1,6 +1,6 @@
 namespace Sam11.Core
 {
-    public enum OrderKind { Capture, Destroy, Enter, March }
+    public enum OrderKind { Capture, Destroy, Enter, March, Guard }
 
     /// <summary>부대에 정해 둔 목표 (규칙서 RL-105)</summary>
     public sealed class Order
@@ -20,6 +20,8 @@ namespace Sam11.Core
         public static Order Capture(string castleId) => new Order(OrderKind.Capture, castleId, default);
         public static Order Destroy(string unitId) => new Order(OrderKind.Destroy, unitId, default);
         public static Order Enter(string castleId) => new Order(OrderKind.Enter, castleId, default);
+        /// <summary>아군 거점 곁에서 다가온 적을 막는다 (규칙서 RL-117).</summary>
+        public static Order Guard(string castleId) => new Order(OrderKind.Guard, castleId, default);
         public static Order March(HexCoord coord) => new Order(OrderKind.March, null, coord);
 
         /// <summary>이동과 입성 목표의 부대는 먼저 싸움을 걸지 않는다 (규칙서 RL-110).</summary>

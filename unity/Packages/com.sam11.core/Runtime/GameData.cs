@@ -110,24 +110,32 @@ namespace Sam11.Core
         public bool IsPlayerDefault;
     }
 
-    public sealed class City
+    /// <summary>빼앗고 지키는 거점 (규칙서 RL-401)</summary>
+    public abstract class Stronghold
     {
         public string Id;
         public string Name;
         public string Hanja;
         public HexCoord Coord;
+        /// <summary>주인이 없으면 null</summary>
         public string FactionId;
-        public int Gold;
-        public int Food;
         public int Troops;
-        public int Morale;
-        public int Order;
         public int Defense;
         public int MaxDefense;
+        /// <summary>성벽이 두꺼운지 (규칙서 RL-409)</summary>
+        public bool Thick;
+        /// <summary>차지한 칸 (규칙서 RL-406, RL-407). 가운데 칸이 맨 앞이다.</summary>
+        public IReadOnlyList<HexCoord> Footprint;
+    }
+
+    public sealed class City : Stronghold
+    {
+        public int Gold;
+        public int Food;
+        public int Morale;
+        public int Order;
         public IReadOnlyDictionary<Branch, int> Weapons;
         public IReadOnlyList<HexCoord> Plots;
-        /// <summary>성이 차지한 칸 (규칙서 RL-406). 가운데 칸이 맨 앞이다.</summary>
-        public IReadOnlyList<HexCoord> Footprint;
     }
 
     /// <summary>전장을 시작할 때 나와 있는 부대</summary>
@@ -146,21 +154,14 @@ namespace Sam11.Core
         public int Facing;
     }
 
-    public sealed class Gate
-    {
-        public string Id;
-        public string Name;
-        public string Hanja;
-        public HexCoord Coord;
-        public int Defense;
-        public int MaxDefense;
-    }
+    /// <summary>골짜기를 막고 선 관문. 주인의 부대만 지나간다 (규칙서 RL-407).</summary>
+    public sealed class Gate : Stronghold { }
 
     /// <summary>전장의 목표와 기한 (규칙서 RL-114). 공격하는 쪽이 기한 안에 거점을 차지해야 이긴다.</summary>
     public sealed class Objective
     {
         public string AttackerId;
-        public string CityId;
+        public string CastleId;
         public int LastTurn;
     }
 
@@ -180,6 +181,11 @@ namespace Sam11.Core
         public IReadOnlyList<UnitSetup> Units;
         /// <summary>정해진 목표가 없는 시나리오는 null</summary>
         public Objective Objective;
+        /// <summary>처음에 화면 가운데에 둘 칸</summary>
+        public HexCoord Focus;
+
+        /// <summary>빼앗고 지킬 수 있는 곳. 주인이 없는 관문은 지형일 뿐이다.</summary>
+        public IEnumerable<Stronghold> Strongholds => Cities.Concat<Stronghold>(Gates.Where(g => g.FactionId != null));
     }
 
     /// <summary>데이터 파일을 읽고 서로 맞는지 검사한다. 잘못된 곳이 있으면 모두 모아 한 번에 알린다.</summary>
@@ -337,10 +343,24 @@ namespace Sam11.Core
                 errors.Add($"칸이 {map.Width * map.Height}개여야 하는데 {map.Coords.Count}개다");
 
             if (rows != null)
+            {
                 foreach (JsonValue c in json["cities"].Items)
                 foreach (HexCoord coord in Hex.Spiral(ReadCoord(c["coord"]), 1))
                     if (map.TryGet(coord, out Terrain terrain) && terrain == Terrain.City)
                         tileOwners[coord] = c["id"].AsString;
+                // 관문은 가운데 칸에서 이어진 만큼이 모두 그 관문이다.
+                foreach (JsonValue g in json["gates"].Items)
+                {
+                    var wall = new Queue<HexCoord>(new[] { ReadCoord(g["coord"]) });
+                    while (wall.Count > 0)
+                    {
+                        HexCoord coord = wall.Dequeue();
+                        if (tileOwners.ContainsKey(coord) || !map.TryGet(coord, out Terrain terrain) || terrain != Terrain.Gate) continue;
+                        tileOwners[coord] = g["id"].AsString;
+                        foreach (HexCoord d in Hex.Directions) wall.Enqueue(coord + d);
+                    }
+                }
+            }
 
             void CheckTile(string owner, HexCoord coord, Terrain expected)
             {
@@ -382,6 +402,7 @@ namespace Sam11.Core
                     Order = c["order"].AsInt,
                     Defense = c["defense"].AsInt,
                     MaxDefense = c["maxDefense"].AsInt,
+                    Thick = c.Find("thick")?.AsBool ?? false,
                     // 검은 무기가 따로 필요 없어 적지 않는다.
                     Weapons = new[] { Branch.Spear, Branch.Halberd, Branch.Bow, Branch.Cavalry }
                         .ToDictionary(b => b, b => c["weapons"][b.ToString().ToLowerInvariant()].AsInt),
@@ -393,9 +414,13 @@ namespace Sam11.Core
                     Name = g["name"].AsString,
                     Hanja = g["hanja"].AsString,
                     Coord = ReadCoord(g["coord"]),
+                    FactionId = g.Find("factionId")?.AsString,
+                    Troops = g.Find("troops")?.AsInt ?? 0,
                     Defense = g["defense"].AsInt,
                     MaxDefense = g["maxDefense"].AsInt,
+                    Thick = g.Find("thick")?.AsBool ?? false,
                 }).ToList(),
+                Focus = json.Find("focus") is JsonValue focus ? ReadCoord(focus) : Hex.FromOffset(map.Width / 2, map.Height / 2),
             };
 
             Dictionary<string, Faction> factions = Index(scenario.Factions, f => f.Id, "세력", errors);
@@ -414,7 +439,13 @@ namespace Sam11.Core
                     if (Hex.Distance(city.Coord, plot) > 2) errors.Add($"도시 {city.Id}: 구획 {plot}이(가) 너무 멀다");
                 }
             }
-            foreach (Gate gate in scenario.Gates) CheckTile(gate.Id, gate.Coord, Terrain.Gate);
+            foreach (Gate gate in scenario.Gates)
+            {
+                if (gate.FactionId != null && !factions.ContainsKey(gate.FactionId)) errors.Add($"관문 {gate.Id}: 모르는 세력 {gate.FactionId}");
+                CheckTile(gate.Id, gate.Coord, Terrain.Gate);
+                gate.Footprint = tileOwners.Where(t => t.Value == gate.Id).Select(t => t.Key)
+                    .OrderBy(c => Hex.Distance(c, gate.Coord)).ThenBy(c => c.R).ThenBy(c => c.Q).ToList();
+            }
 
             List<JsonValue> setups = json.Find("units")?.Items.ToList() ?? new List<JsonValue>();
             var inField = new HashSet<string>();
@@ -444,10 +475,10 @@ namespace Sam11.Core
                 scenario.Objective = new Objective
                 {
                     AttackerId = objective["attackerId"].AsString,
-                    CityId = objective["cityId"].AsString,
+                    CastleId = objective["castleId"].AsString,
                     LastTurn = objective["lastTurn"].AsInt,
                 };
-                if (!factions.ContainsKey(scenario.Objective.AttackerId) || !cities.ContainsKey(scenario.Objective.CityId))
+                if (!factions.ContainsKey(scenario.Objective.AttackerId) || scenario.Strongholds.All(s => s.Id != scenario.Objective.CastleId))
                     errors.Add("시나리오: 목표의 세력이나 거점을 모른다");
             }
             foreach (Faction faction in scenario.Factions)

@@ -66,6 +66,14 @@ namespace Sam11.Core
         public double CounterScale, CounterMaxTroops, MinCounter, CapturedDefense;
         /// <summary>성벽에서 쏘는 거리(칸)와 세기 (규칙서 RL-403)</summary>
         public double ShotRange, ShotScale, MinShot;
+        /// <summary>성벽 너머에서 쏜 공격이 주는 피해의 비율 (규칙서 RL-408)</summary>
+        public double Shelter;
+        /// <summary>두꺼운 성벽이 맨손 공성에 받는 피해의 비율 (규칙서 RL-409)</summary>
+        public double ThickWall;
+        /// <summary>아군 거점에 붙어 선 노병이 더 멀리 쏘는 칸 수 (규칙서 RL-410)</summary>
+        public double WallReach;
+        /// <summary>그 노병이 주는 피해의 배율</summary>
+        public double WallPower;
     }
 
     public sealed class ConfuseRules

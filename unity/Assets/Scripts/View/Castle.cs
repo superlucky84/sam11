@@ -66,7 +66,11 @@ namespace Sam11.View
         /// <summary>그 거리에서 전국 지도의 성을 키우는 배율</summary>
         public static float Scale(float distance) => Mathf.Clamp(distance / 900, Grown, 7.5f);
 
-        public float ScaleAt(float distance) => _home ? Mathf.Lerp(1, Scale(distance), Mathf.SmoothStep(0, 1, Mathf.InverseLerp(CameraRig.Wide, 1150, distance))) : Scale(distance);
+        /// <summary>전장에 선 거점의 배율. 전장에서는 field이고, 물러나는 동안 전국 지도의 크기로 커진다.</summary>
+        public static float Near(float field, float distance) =>
+            Mathf.Lerp(field, Scale(distance), Mathf.SmoothStep(0, 1, Mathf.InverseLerp(CameraRig.Wide, 1150, distance)));
+
+        public float ScaleAt(float distance) => _home ? Near(1, distance) : Scale(distance);
 
         public void Follow(float distance)
         {

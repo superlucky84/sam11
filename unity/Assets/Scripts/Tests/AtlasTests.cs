@@ -32,7 +32,7 @@ namespace Sam11.View.Tests
             long field = clock.ElapsedMilliseconds;
             _ways = new Passage(_map);
             long ways = clock.ElapsedMilliseconds;
-            _land = new Continent(_map, _ways, _field, _map.Cities.First(c => c.Id == goal.Id), Field.Center(goal.Coord));
+            _land = new Continent(_map, _ways, _field, _map.Cities.First(c => c.Id == goal.Id).At, Field.Center(goal.Coord));
             long land = clock.ElapsedMilliseconds;
             _domain = new Domain(_map);
             TestContext.WriteLine($"만드는 시간: 전장 {field}ms, 길 {ways - field}ms, 대륙 {land - ways}ms, 지배 구역 {clock.ElapsedMilliseconds - land}ms");

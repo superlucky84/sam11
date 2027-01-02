@@ -46,13 +46,10 @@ namespace Sam11.View
             tactic.MinMorale > tactic.MoraleCost ? $"{tactic.Name} (기력 {tactic.MinMorale}부터, {cost} 씀)" : $"{tactic.Name} (기력 {cost})";
 
         /// <summary>맡긴 일의 이름 (규칙서 RL-116)</summary>
-        public static string Of(OrderKind kind) => kind == OrderKind.Destroy ? "계속 추격하기" : kind == OrderKind.Capture ? "성으로 진격하기"
-            : kind == OrderKind.Enter ? "성으로 돌아가기" : "이곳까지 행군하기";
+        public static string Of(OrderKind kind) => kind == OrderKind.Destroy ? "계속 추격하기" : kind == OrderKind.Capture ? "이곳으로 진격하기"
+            : kind == OrderKind.Enter ? "이곳으로 돌아가기" : kind == OrderKind.Guard ? "이곳을 지키기" : "이곳까지 행군하기";
 
         public static string Of(Disposition nature) => nature == null ? "모름" : nature.Name;
-
-        /// <summary>시나리오가 시작한 날에서 지난 턴만큼 나아간 날짜 (한 턴은 열흘)</summary>
-        public static string Date(Scenario scenario, int turn) => Of(new GameDate(scenario.Year, scenario.Month, scenario.Decade).Plus(turn - 1));
 
         public static string Of(GameDate date) => $"{date.Year}년 {date.Month}월 {Decades[date.Decade - 1]}";
 
@@ -85,10 +82,12 @@ namespace Sam11.View
         public static string Counter(AttackForecast f) => f.CounterDamage > 0 ? $"{Percent(f.CounterChance)} · {f.CounterDamage:N0}" : "없음";
 
         /// <summary>표에 넣지 않은 나머지 결과</summary>
-        public static IEnumerable<string> Notes(IReadOnlyList<AttackForecast> forecasts)
+        public static IEnumerable<string> Notes(FactionView view, IReadOnlyList<AttackForecast> forecasts)
         {
             AttackForecast any = forecasts[0];
             yield return $"맞으면 회심 {Percent(any.CritChance)}" + (any.Tactic == null && any.ConfuseChance > 0 ? $",  혼란 {Percent(any.ConfuseChance)}" : "");
+            if (any.OnWall) yield return $"성벽에 올라 쏘아 피해가 {view.Rules.Siege.WallPower:0.#}배입니다.";
+            if (any.Sheltered) yield return $"성벽이 가려 피해가 {Percent(1 - view.Rules.Siege.Shelter)} 줄어듭니다.";
             if (any.Tactic != null)
                 foreach (IGrouping<string, AttackForecast> same in forecasts.GroupBy(f => string.Join(", ", Effects(f))))
                     yield return (same.Count() == forecasts.Count ? "맞으면 " : string.Join("·", same.Select(f => Of(f.Response.Value))) + "면 ") + same.Key;
@@ -100,12 +99,23 @@ namespace Sam11.View
 
         /// <summary>적 성의 화살이 닿는 자리에 선 부대에게 알리는 말 (규칙서 RL-403)</summary>
         public static string Covered(FactionView view, KnownCastle castle, KnownUnit unit) =>
-            $"{castle.Name}성의 화살이 닿는 자리입니다. 겨누면 −{Combat.ShotDamage(view, castle, unit):N0}";
+            $"{castle.Title()}의 화살이 닿는 자리입니다. 겨누면 −{Combat.ShotDamage(view, castle, unit):N0}";
+
+        /// <summary>거점의 성벽이 하는 일 (규칙서 RL-403, RL-407, RL-409, RL-410)</summary>
+        public static IEnumerable<string> About(FactionView view, KnownCastle castle)
+        {
+            SiegeRules rules = view.Rules.Siege;
+            bool ours = castle.FactionId == view.FactionId;
+            yield return $"{(ours ? "우리" : "저쪽")} 차례가 끝날 때 성벽에서 {rules.ShotRange}칸 안의 적 하나를 쏩니다.";
+            if (castle.IsGate) yield return ours ? "우리 부대는 지나갈 수 있지만 이 칸에 멈추지는 못합니다." : "함락하기 전에는 지나가지 못합니다.";
+            if (castle.Thick) yield return $"성벽이 두꺼워, 맨손으로 치면 피해가 {Percent(1 - rules.ThickWall)} 줄어듭니다.";
+            if (ours) yield return $"바로 옆에 선 노병은 성벽에 올라 {2 + rules.WallReach}칸까지 쏘고 피해가 {rules.WallPower:0.#}배입니다.";
+        }
 
         public static IEnumerable<string> Of(SiegeForecast f)
         {
             yield return $"성벽 −{f.WallDamage:N0},  수비병 −{f.TroopsDamage:N0}";
-            yield return f.Falls ? "성이 함락됩니다!" : $"성의 반격 {f.CounterDamage:N0}";
+            yield return f.Falls ? "함락됩니다!" : $"성벽의 반격 {f.CounterDamage:N0}";
         }
     }
 }

@@ -34,6 +34,8 @@ namespace Sam11.Core
         public bool IgnoreZoc;
         /// <summary>들어갈 수 없는 거점</summary>
         public ISet<HexCoord> BlockedCities;
+        /// <summary>지나갈 수는 있으나 멈출 수 없는 아군 관문</summary>
+        public ISet<HexCoord> OpenGates;
         /// <summary>둘레에 지배 영역을 가진 적 거점</summary>
         public ISet<HexCoord> HostileCities;
     }
@@ -135,7 +137,7 @@ namespace Sam11.Core
         }
 
         /// <summary>
-        /// 이동력 안에서 갈 수 있는 칸. 적 부대와 막힌 거점에는 들어가지 못하고, 아군 칸은 지나갈 수만 있다.
+        /// 이동력 안에서 갈 수 있는 칸. 적 부대와 막힌 거점에는 들어가지 못하고, 아군 칸과 아군 관문은 지나갈 수만 있다.
         /// 적의 지배 영역에 들어서면 멈추고, 지배 영역에서 지배 영역으로 바로 옮겨 갈 수 없다.
         /// </summary>
         public static Dictionary<HexCoord, ReachableHex> Reachable(HexCoord start, int budget, MoveQuery query)
@@ -173,7 +175,7 @@ namespace Sam11.Core
                         Cost = cost,
                         Parent = current.Coord,
                         StoppedByZoc = !query.IgnoreZoc && nextInZoc,
-                        CanEndHere = !occupancy.Friends.Contains(next),
+                        CanEndHere = !occupancy.Friends.Contains(next) && query.OpenGates?.Contains(next) != true,
                     };
                     results[next] = node;
                     frontier.Add(node);
@@ -210,7 +212,7 @@ namespace Sam11.Core
 
             var occupancy = new Occupancy(query);
             if (!allowOccupiedGoal && (occupancy.Enemies.Contains(goal) || occupancy.Friends.Contains(goal)
-                                       || IsBlocked(query, goal)))
+                                       || IsBlocked(query, goal) || query.OpenGates?.Contains(goal) == true))
                 return null;
 
             var best = new Dictionary<HexCoord, int> { [start] = 0 };
