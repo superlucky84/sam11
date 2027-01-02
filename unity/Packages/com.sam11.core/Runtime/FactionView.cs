@@ -229,7 +229,7 @@ namespace Sam11.Core
         private HexCoord? Spots(KnownUnit unit, Func<HexCoord, bool> near, Func<HexCoord, double> gain)
         {
             if (!unit.Own.CanMove) return null;
-            int Foes(HexCoord c) => Units.Count(u => !IsOwn(u) && Hex.Distance(u.Coord, c) <= 1);
+            int Foes(HexCoord c) => Units.Count(u => !IsOwn(u) && Hex.Distance(u.Coord, c) <= 1) + (CoveredBy(c) != null ? 1 : 0);
             return Reachable(unit).Where(r => near(r.Coord)).OrderByDescending(r => gain(r.Coord)).ThenBy(r => Foes(r.Coord))
                 .ThenBy(r => r.Cost).ThenBy(r => r.Coord.Q).ThenBy(r => r.Coord.R).Select(r => (HexCoord?)r.Coord).FirstOrDefault();
         }
@@ -270,6 +270,17 @@ namespace Sam11.Core
         public ConfuseForecast PreviewConfuse(KnownUnit caster, KnownUnit target) => Combat.Confuse(this, caster, target);
 
         public SiegeForecast PreviewSiege(KnownUnit attacker, KnownCastle castle) => Combat.Siege(this, attacker, castle);
+
+        /// <summary>그 칸에 서면 화살이 닿는 적 거점. 없으면 null (규칙서 RL-403)</summary>
+        public KnownCastle CoveredBy(HexCoord coord) =>
+            Castles.FirstOrDefault(c => c.FactionId != FactionId && Combat.Covers(Rules, c, coord));
+
+        /// <summary>자동 부대가 계획대로 움직인 뒤 거점마다 쏠 부대. 싸움으로 바뀌는 것까지는 내다보지 않는다 (규칙서 RL-403).</summary>
+        public IReadOnlyList<ShotForecast> ExpectShots(IReadOnlyList<AutoStep> plan)
+        {
+            FactionView view = plan.Where(s => s.MoveTo.HasValue).Aggregate(this, (v, s) => v.WithUnitAt(s.UnitId, s.MoveTo.Value));
+            return Castles.Select(c => Combat.Shoot(view, c)).Where(s => s != null).ToList();
+        }
 
         /// <summary>지도에서 누른 칸을 목표로 바꾼다: 적 부대는 섬멸, 적 거점은 공략, 아군 거점은 입성, 빈 칸은 이동.</summary>
         public Order OrderFor(HexCoord coord)

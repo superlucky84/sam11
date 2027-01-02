@@ -515,6 +515,8 @@ namespace Sam11.Core
             _leftToOfficers = false;
             List<UnitState> units = _state.Units.Where(u => u.FactionId == factionId).ToList();
             Rest(units);
+            foreach (CastleState castle in _state.Castles.Where(c => c.FactionId == factionId)) Shoot(castle);
+            if (WinnerId != null) return;
             foreach (UnitState unit in units)
             {
                 unit.Composure = unit.Composure == Composure.Confused ? Composure.Alert : Composure.Steady;
@@ -534,6 +536,18 @@ namespace Sam11.Core
                 }
             }
             BeginTurn();
+        }
+
+        /// <summary>거점이 다가온 적 하나를 쏜다 (규칙서 RL-403).</summary>
+        private void Shoot(CastleState castle)
+        {
+            ShotForecast shot = WinnerId != null ? null : Combat.Shoot(_state, castle);
+            if (shot == null) return;
+            UnitState target = _state.Unit(shot.TargetId);
+            target.Troops -= shot.Damage;
+            Emit(new CastleShot { CastleId = castle.Id, TargetId = target.Id, Damage = shot.Damage, TargetTroops = target.Troops },
+                $"{castle.Name}에서 쏜 화살에 {Korean.Subject(target.Name)} {shot.Damage:N0}명을 잃었습니다.");
+            if (target.Troops <= 0) Rout(target, null);
         }
 
         /// <summary>이동도 행동도 하지 않은 부대는 기력이 오른다 (규칙서 RL-220).</summary>

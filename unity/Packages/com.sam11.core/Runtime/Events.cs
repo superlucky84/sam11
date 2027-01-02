@@ -66,6 +66,15 @@ namespace Sam11.Core
         public int Garrison { get; internal set; }
     }
 
+    /// <summary>거점이 다가온 적을 쏘았다 (규칙서 RL-403).</summary>
+    public sealed class CastleShot : BattleEvent
+    {
+        public string CastleId { get; internal set; }
+        public string TargetId { get; internal set; }
+        public int Damage { get; internal set; }
+        public int TargetTroops { get; internal set; }
+    }
+
     public sealed class CastleFell : BattleEvent
     {
         public string CastleId { get; internal set; }

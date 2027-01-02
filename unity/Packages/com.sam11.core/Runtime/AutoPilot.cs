@@ -27,6 +27,9 @@ namespace Sam11.Core
     {
         public static AutoStep Decide(FactionView view, KnownUnit unit) => new Decision(view, unit).Make();
 
+        /// <summary>적 성의 화살이 닿는 칸을 얼마나 꺼리는지. 평지 두 칸을 돌아가는 값이다.</summary>
+        private const double CoveredPenalty = 200;
+
         private sealed class Decision
         {
             private readonly FactionView _view;
@@ -232,6 +235,9 @@ namespace Sam11.Core
                             score += 450;
                         if (_nature.Trick && _view.Map[spot.Coord] == Terrain.Forest) score += 60;
                     }
+                    // 노리는 성이 아니면 화살이 닿는 칸을 되도록 비켜 간다 (규칙서 RL-403).
+                    KnownCastle covering = _view.CoveredBy(spot.Coord);
+                    if (covering != null && covering.Id != _castle?.Id) score -= CoveredPenalty;
                     if (score <= bestScore) continue;
                     bestScore = score;
                     best = spot.Coord;

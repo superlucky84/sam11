@@ -63,8 +63,8 @@
    "troops": 12000,
    "morale": 80,
    "order": 80,
-   "defense": 7500,
-   "maxDefense": 7500,
+   "defense": 6500,
+   "maxDefense": 6500,
    "weapons": {
     "spear": 4000,
     "halberd": 4000,

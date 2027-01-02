@@ -138,6 +138,85 @@ namespace Sam11.Core.Tests
             Assert.IsTrue(Passes(0), "빈 성은 막지 못한다");
         }
 
+        // ── 성의 사격 (RL-403) ───────────────────────────────────
+
+        private static CastleShot Shot(Battle battle)
+        {
+            battle.EndTurn().Do();
+            return battle.EndTurn().Do().Events.OfType<CastleShot>().SingleOrDefault();
+        }
+
+        [Test]
+        public void 성은_주인의_차례가_끝날_때_가장_가까운_적_하나를_쏜다()
+        {
+            // 성벽은 1~3열이다. 5열은 두 칸, 4열은 한 칸 떨어져 있다.
+            string[] units = { "wei-1 yue_jin spear 9000 5,3", "wei-2 li_dian sword 3000 4,4", "lu-1 gao_shun spear 6000 15,9" };
+            Battle battle = TestBattle.Start(1, units);
+            FactionView view = battle.ViewFor("wei");
+            ShotForecast seen = view.ExpectShots(view.PlanAuto()).Single();
+            Assert.AreEqual("wei-2", seen.TargetId, "병력이 적어도 성벽에 가까운 부대");
+            Assert.IsNull(battle.EndTurn().Do().Events.OfType<CastleShot>().FirstOrDefault(), "치는 쪽의 차례에는 쏘지 않는다");
+            CastleShot shot = battle.EndTurn().Do().Events.OfType<CastleShot>().Single();
+            Assert.AreEqual((seen.TargetId, seen.Damage), (shot.TargetId, shot.Damage), "미리 본 것과 같다");
+            KnownUnit hit = battle.ViewFor("wei").Unit("wei-2");
+            Assert.AreEqual(3000 - shot.Damage, hit.Troops);
+            Assert.AreEqual(shot.TargetTroops, hit.Troops);
+        }
+
+        [Test]
+        public void 거리가_같으면_병력이_많은_부대를_쏜다()
+        {
+            CastleShot shot = Shot(TestBattle.Start(1, new[]
+            {
+                "wei-1 yue_jin spear 4000 4,3", "wei-2 li_dian sword 7000 4,4", "lu-1 gao_shun spear 6000 15,9",
+            }));
+            Assert.AreEqual("wei-2", shot.TargetId);
+        }
+
+        [Test]
+        public void 세_칸_밖이거나_수비병이_없으면_쏘지_못한다()
+        {
+            string lu = "lu-1 gao_shun spear 6000 15,9";
+            Assert.IsNull(Shot(TestBattle.Start(1, new[] { "wei-1 yue_jin spear 6000 6,3", lu })), "세 칸");
+            Assert.IsNotNull(Shot(TestBattle.Start(1, new[] { "wei-1 yue_jin spear 6000 5,3", lu })), "두 칸");
+            Assert.IsNull(Shot(TestBattle.Start(1, new[] { "wei-1 yue_jin spear 6000 5,3", lu }, garrison: 0)), "빈 성");
+        }
+
+        [Test]
+        public void 숲에_서면_화살에_덜_다친다()
+        {
+            string[] woods =
+            {
+                "................", "................", "..CC.f..........", ".CCC.f..........", "..CC.f..........",
+                "................", "................", "................", "................", "................",
+            };
+            string[] units = { "wei-1 yue_jin spear 6000 5,3", "lu-1 gao_shun spear 6000 15,9" };
+            Assert.IsTrue(Shot(TestBattle.Start(1, units, rows: woods)).Damage < Shot(TestBattle.Start(1, units)).Damage);
+        }
+
+        [Test]
+        public void 화살에_마지막_부대가_무너지면_지키는_쪽이_이긴다()
+        {
+            Battle battle = TestBattle.Start(1, new[] { "wei-1 yue_jin spear 100 5,3", "lu-1 gao_shun spear 6000 15,9" });
+            battle.EndTurn().Do();
+            Outcome last = battle.EndTurn().Do();
+            Assert.AreEqual("lu", battle.WinnerId);
+            Assert.IsTrue(last.Events.Last() is BattleEnded);
+            Assert.AreEqual(1, last.Events.OfType<UnitRouted>().Count());
+        }
+
+        [Test]
+        public void 맡긴_부대는_지나가는_길에_적_성의_화살을_비켜_선다()
+        {
+            // 성 옆을 지나 왼쪽 아래로 가는 길. 곧장 가면 성에서 두 칸 안에 선다.
+            Battle battle = TestBattle.Start(1, new[] { "wei-1 yue_jin spear 6000 8,4", "lu-1 gao_shun spear 6000 15,0" });
+            battle.SetOrder("wei-1", Order.March(TestBattle.At(1, 7))).Do();
+            FactionView view = battle.ViewFor("wei");
+            AutoStep step = view.PlanAuto().Single();
+            Assert.IsNotNull(step.MoveTo);
+            Assert.IsNull(view.CoveredBy(step.MoveTo.Value), step.MoveTo.ToString());
+        }
+
         [Test]
         public void 성은_여러_칸이고_어느_부대도_올라설_수_없다()
         {

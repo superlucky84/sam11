@@ -28,7 +28,8 @@
   "siege": {
     "scale": 6.2, "minTroops": 200, "statBase": 0.65, "leadWeight": 0.6, "mightWeight": 0.4, "statScale": 140,
     "minDamage": 90, "troopsDamage": 1.45, "minTroopsDamage": 120,
-    "counterScale": 5.2, "counterMaxTroops": 8000, "minCounter": 60, "capturedDefense": 0.35
+    "counterScale": 5.2, "counterMaxTroops": 8000, "minCounter": 60, "capturedDefense": 0.35,
+    "shotRange": 2, "shotScale": 4.0, "minShot": 60
   },
   "confuse": {
     "moraleCost": 15, "minMoraleCost": 5, "range": 2, "base": 0.52, "perIntel": 0.008,

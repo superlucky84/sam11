@@ -398,6 +398,10 @@ namespace Sam11.View
         {
             _paint.Clear();
             KnownUnit mine = Selected;
+            // 부대를 움직이려 하거나 적 성을 눌렀으면 성의 화살이 닿는 칸을 보여 준다 (규칙서 RL-403).
+            KnownCastle looked = _target.HasValue ? _view.CastleOn(_target.Value) : null;
+            if (mine != null && !mine.Own.Acted || looked != null && looked.FactionId != _player)
+                foreach (HexCoord cell in _view.Map.Coords.Where(c => _view.CoveredBy(c) != null && _view.CastleOn(c) == null)) _paint.Warn(cell);
             foreach (AutoStep step in _plan)
                 if (step.MoveTo.HasValue) _paint.Set(step.MoveTo.Value, Mark.Plan);
             if (mine != null)
@@ -438,6 +442,13 @@ namespace Sam11.View
                 : (u.Commander.Name, "혼란에 빠져 이번 턴을 쉽니다", Hud.Red, () => Pick(u))).ToList();
             List<string> idle = units.Where(u => u.Own.Duty == Duty.Idle).Select(u => u.Commander.Name).ToList();
             if (idle.Count > 0) rows.Add(("제자리", string.Join(", ", idle), Hud.Gold, Next));
+            foreach (ShotForecast shot in _view.ExpectShots(_plan))
+            {
+                KnownUnit target = _view.Unit(shot.TargetId);
+                bool mine = target.Own != null;
+                rows.Add((_view.Castle(shot.CastleId).Name + "성", $"{Korean.Object(target.Name)} 쏩니다 (−{shot.Damage:N0})", mine ? Hud.Red : Hud.Green,
+                    () => { if (mine) Pick(target); else _rig.Look(Field.Center(target.Coord)); }));
+            }
             _hud.ShowTurn(heading, rows, Modes(), "진행", EndTurn);
         }
 
@@ -503,6 +514,7 @@ namespace Sam11.View
             bool brief = _target.HasValue;
             card.Powers.Add(("정신력", own.Spirit.ToString()));
             card.Lines.Add($"병량 {own.Food:N0}   굳게 지키면 피해 −{Words.Percent(Combat.HoldGuard(_view.Rules, unit))}");
+            if (_view.CoveredBy(unit.Coord) is KnownCastle covering) card.Lines.Add(Words.Covered(_view, covering, unit));
             if (unit.Bound) card.Lines.Add("발이 묶여 이번 턴은 이동하지 못합니다.");
             if (confused) card.Lines.Add("혼란에 빠져 이번 턴은 명령을 듣지 못합니다.");
             else if (own.Acted) card.Lines.Add("이번 턴의 행동을 마쳤습니다.");
@@ -552,6 +564,7 @@ namespace Sam11.View
                 Title = castle.Name + "성", Accent = ColorOf(castle.FactionId),
                 Lines = { $"{_scenario.Factions.First(f => f.Id == castle.FactionId).Name}   수비병 {castle.Troops:N0}   성벽 {castle.Defense:N0} / {castle.MaxDefense:N0}" },
             } : new Card { Title = Words.Of(_view.Map[cell]), Accent = Hud.Dim };
+            if (castle != null) card.Lines.Add($"{(castle.FactionId == _player ? "우리" : "저쪽")} 차례가 끝날 때 성벽에서 {_view.Rules.Siege.ShotRange}칸 안의 적 하나를 쏩니다.");
             if (mine == null) return card;
 
             var acts = new List<Choice>();
@@ -597,7 +610,12 @@ namespace Sam11.View
             else if (castle != null && castle.FactionId != _player)
             {
                 HexCoord? spot = busy == null ? _view.SpotAgainst(mine, castle) : null;
-                if (spot.HasValue) card.Forecast.AddRange(Words.Of(_view.PreviewSiege(mine, castle)));
+                if (spot.HasValue)
+                {
+                    card.Forecast.AddRange(Words.Of(_view.PreviewSiege(mine, castle)));
+                    FactionView there = _view.WithUnitAt(mine.Id, spot.Value);
+                    card.Forecast.Add(Words.Covered(there, castle, there.Unit(mine.Id)));
+                }
                 acts.Add(new Choice
                 {
                     Text = spot.HasValue && spot != mine.Coord ? "다가가서 공성" : "공성", Strong = true, Blocked = busy ?? (spot.HasValue ? null : "이번 턴에는 닿지 않습니다."),

@@ -95,7 +95,7 @@ namespace Sam11.View
         {
             if (Away || _goalDistance > Wide) return;
             Vector3 v = camera.WorldToViewportPoint(place);
-            if (v.z < 0 || v.x < .2f || v.x > .8f || v.y < .28f || v.y > .82f) Look(place);
+            if (v.z < 0 || v.x < .2f || v.x > .8f || v.y < .28f || v.y > .72f) Look(place); // 위쪽은 이름표와 떠오르는 글자의 자리를 남긴다.
         }
 
         /// <summary>그 자리들이 화면의 빈 곳에 모두 보이지 않으면, 가운데가 빈 곳의 가운데에 오게 나란히 옮긴다.</summary>
@@ -103,7 +103,7 @@ namespace Sam11.View
         public void Uncover(Vector3 a, Vector3 b, Rect free)
         {
             bool Seen(Vector3 p) => _camera.WorldToViewportPoint(p) is Vector3 v && v.z > 0 && free.Contains(v);
-            if (Seen(a) && Seen(b)) return;
+            if (Away || _goalDistance > Wide || Seen(a) && Seen(b)) return;
             Vector3? now = GroundAt(new Vector2(free.center.x * Screen.width, free.center.y * Screen.height));
             if (now.HasValue) Look(_focus + (a + b) / 2 - now.Value);
         }

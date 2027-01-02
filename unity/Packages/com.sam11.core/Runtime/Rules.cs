@@ -64,6 +64,8 @@ namespace Sam11.Core
     {
         public double Scale, MinTroops, StatBase, LeadWeight, MightWeight, StatScale, MinDamage, TroopsDamage, MinTroopsDamage;
         public double CounterScale, CounterMaxTroops, MinCounter, CapturedDefense;
+        /// <summary>성벽에서 쏘는 거리(칸)와 세기 (규칙서 RL-403)</summary>
+        public double ShotRange, ShotScale, MinShot;
     }
 
     public sealed class ConfuseRules

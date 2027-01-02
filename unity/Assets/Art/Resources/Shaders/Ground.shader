@@ -13,7 +13,7 @@ Shader "Sam11/Ground"
         #include "Common.hlsl"
         #include "Passes.hlsl"
         // 정점 색: 길, 모래, 산, 숲. uv0: 성 안 흙이나 마른 땅, 눈(+)이나 우거진 숲(−)
-        Texture2D<float4> _HexPaint;     // 칸마다 (표시 종류, 땅의 상태, -, -)
+        Texture2D<float4> _HexPaint;     // 칸마다 (표시 종류, 땅의 상태, 격자를 그릴지, 적 성의 화살이 닿는지)
         float4 _HexSize;                 // 한 변, 너비, 높이, 격자 세기
         // 나라마다 지배하는 땅: 색과 경계까지의 거리. 알파가 0이면 주인이 없다 (Realm.cs)
         TEXTURE2D(_Realm); SAMPLER(sampler_Realm);
@@ -112,6 +112,13 @@ Shader "Sam11/Ground"
                 float thin = smoothstep(.055 + w * 1.1, .02, edge);
                 float drawn = saturate(1.6 - away / 620);    // 멀면 선이 번져 땅이 밝아지므로 지운다.
                 s.glow += float3(.85, .78, .60) * thin * .16 * paint.b * drawn;
+                if (paint.a > .5 && drawn > 0)
+                {
+                    // 화살이 닿는 칸은 붉은 빗금을 긋는다. 이동 표시와 겹쳐도 둘 다 보인다.
+                    float stripe = frac((hex.x + hex.y) * .42), blur = fwidth((hex.x + hex.y) * .42);
+                    float hatch = smoothstep(.20 + blur, .20 - blur, abs(stripe - .5) * 2) * step(.3, edge);
+                    s.glow += float3(1.0, .16, .06) * hatch * .27 * drawn;
+                }
                 if (mark > .5 && drawn > 0)
                 {
                     float3 tone = mark < 1.5 ? float3(.16, .50, 1.0) : mark < 2.5 ? float3(1.0, .68, .18) : mark < 3.5 ? float3(1.0, .17, .07) : mark < 4.5 ? float3(.9, .9, .85) : float3(.25, .95, .62);

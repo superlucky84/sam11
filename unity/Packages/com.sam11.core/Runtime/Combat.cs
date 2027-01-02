@@ -63,6 +63,13 @@ namespace Sam11.Core
         public bool Falls;
     }
 
+    /// <summary>거점이 차례 끝에 쏠 부대 (규칙서 RL-403)</summary>
+    public sealed class ShotForecast
+    {
+        public string CastleId, TargetId;
+        public int Damage;
+    }
+
     public sealed class ConfuseForecast
     {
         public int MoraleCost;
@@ -287,6 +294,28 @@ namespace Sam11.Core
                 forecast.CounterDamage = Math.Max((int)rules.MinCounter,
                     Rules.Round(Math.Sqrt(Math.Min(castle.Troops, rules.CounterMaxTroops)) * rules.CounterScale));
             return forecast;
+        }
+
+        /// <summary>그 칸에 선 적을 거점이 쏠 수 있는지 (규칙서 RL-403)</summary>
+        public static bool Covers(Rules rules, ICastle castle, HexCoord coord) =>
+            castle.Troops > 0 && Battlefields.Distance(coord, castle) <= rules.Siege.ShotRange;
+
+        /// <summary>거점이 쏠 부대와 피해. 성벽에 가까운 부대, 병력이 많은 부대 순으로 고른다. 쏠 수 없으면 null (규칙서 RL-403)</summary>
+        public static ShotForecast Shoot(IBattlefield field, ICastle castle)
+        {
+            ICombatant target = field.Units.Where(u => u.FactionId != castle.FactionId && Covers(field.Rules, castle, u.Coord))
+                .OrderBy(u => Battlefields.Distance(u.Coord, castle)).ThenByDescending(u => u.Troops)
+                .ThenBy(u => u.Id, StringComparer.Ordinal).FirstOrDefault();
+            return target == null ? null : new ShotForecast { CastleId = castle.Id, TargetId = target.Id, Damage = ShotDamage(field, castle, target) };
+        }
+
+        /// <summary>거점의 화살이 그 자리의 부대에 주는 피해. 늘 맞는다.</summary>
+        public static int ShotDamage(IBattlefield field, ICastle castle, ICombatant target)
+        {
+            SiegeRules rules = field.Rules.Siege;
+            return Math.Min(target.Troops, Math.Max((int)rules.MinShot, Rules.Round(
+                Math.Sqrt(Math.Min(castle.Troops, rules.CounterMaxTroops)) * rules.ShotScale
+                * field.Rules.Terrain[field.Map[target.Coord]] * TraitRules.DamageTaken(target))));
         }
 
         /// <summary>혼란 계략을 쓸 수 없으면 이유, 쓸 수 있으면 null</summary>

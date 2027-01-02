@@ -146,6 +146,7 @@ namespace Sam11.View
                     case UnitMoved move: yield return March(_actors[move.UnitId], move.Path); break;
                     case UnitAttacked attack: yield return Fight(attack); break;
                     case CastleAttacked siege: yield return Siege(siege); break;
+                    case CastleShot shot: yield return Shoot(shot); break;
                     case CastleFell fall:
                         Faction owner = _scenario.Factions.First(f => f.Id == fall.FactionId);
                         _castlePlates[fall.CastleId].Own(Field.Parse(owner.AccentColor));
@@ -340,6 +341,30 @@ namespace Sam11.View
             actor.Squad.Pose(Act.Guard, Act.Attack, all ? 99 : 3, close ? actor.Squad.Horse ? 2.6f : 3.2f : 0);
         }
 
+        /// <summary>성벽 위에서 활을 쏘는 자리들</summary>
+        private static List<Vector3> Battlement(HexCoord wall, HexCoord toward) => Enumerable.Range(0, 24).Select(i =>
+            Vector3.Lerp(Field.Center(wall), Field.Center(toward), .3f / Hex.Distance(wall, toward))
+            + Vector3.up * 5.5f + Quaternion.Euler(0, i * 15, 0) * Vector3.forward * (i % 4 + 1)).ToList();
+
+        /// <summary>성이 다가온 부대를 쏜다 (규칙서 RL-403).</summary>
+        private IEnumerator Shoot(CastleShot e)
+        {
+            Actor target = _actors[e.TargetId];
+            HexCoord wall = _scenario.Cities.First(c => c.Id == e.CastleId).Footprint.OrderBy(c => Hex.Distance(target.Cell, c)).First();
+            _rig.Uncover(Field.Center(wall) + Vector3.forward * 12, target.Squad.Centre, _hud.FreeArea());
+            _rig.Reveal(target.Squad.Centre, _camera);
+            yield return new WaitForSeconds(.5f);
+            _hud.Rise(CastleTop(e.CastleId), "쏴라!", Hud.Gold, 26);
+            yield return new WaitForSeconds(.45f);
+            List<Vector3> battlement = Battlement(wall, target.Cell);
+            _arrows.Volley(battlement, target.Squad.Places());
+            yield return new WaitForSeconds(_arrows.Volley(battlement, target.Squad.Places()) - .1f);
+            target.Squad.Shrink(e.TargetTroops);
+            ShowTroops(target, e.TargetTroops);
+            _hud.Rise(Above(target), $"−{e.Damage:N0}", Hud.Red, 24);
+            yield return new WaitForSeconds(.6f);
+        }
+
         private IEnumerator Siege(CastleAttacked e)
         {
             Actor a = _actors[e.AttackerId];
@@ -349,8 +374,7 @@ namespace Sam11.View
             Face(a, wall);
             bool shoot = a.Branch == Words.Of(Branch.Bow);
             a.Squad.Pose(Act.Guard, Act.Attack, 99, shoot ? 0 : 2);
-            List<Vector3> battlement = Enumerable.Range(0, 24)
-                .Select(i => Vector3.Lerp(Field.Center(wall), Field.Center(a.Cell), .3f) + Vector3.up * 5.5f + Quaternion.Euler(0, i * 15, 0) * Vector3.forward * (i % 4 + 1)).ToList();
+            List<Vector3> battlement = Battlement(wall, a.Cell);
             yield return new WaitForSeconds(.5f);
             if (shoot) yield return new WaitForSeconds(_arrows.Volley(a.Squad.Places(), battlement) - .2f);
             else yield return new WaitForSeconds(.5f);

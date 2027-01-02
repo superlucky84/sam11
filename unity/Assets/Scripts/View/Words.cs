@@ -98,6 +98,10 @@ namespace Sam11.View
 
         public static string Percent(double chance) => $"{chance * 100:0}%";
 
+        /// <summary>적 성의 화살이 닿는 자리에 선 부대에게 알리는 말 (규칙서 RL-403)</summary>
+        public static string Covered(FactionView view, KnownCastle castle, KnownUnit unit) =>
+            $"{castle.Name}성의 화살이 닿는 자리입니다. 겨누면 −{Combat.ShotDamage(view, castle, unit):N0}";
+
         public static IEnumerable<string> Of(SiegeForecast f)
         {
             yield return $"성벽 −{f.WallDamage:N0},  수비병 −{f.TroopsDamage:N0}";

@@ -34,7 +34,7 @@ namespace Sam11.View
 
         public void Clear()
         {
-            for (int i = 0; i < _pixels.Length; i++) _pixels[i].r = 0;
+            for (int i = 0; i < _pixels.Length; i++) _pixels[i].r = _pixels[i].a = 0;
             _dirty = true;
         }
 
@@ -43,6 +43,15 @@ namespace Sam11.View
             (int col, int row) = Hex.ToOffset(c);
             if (col < 0 || row < 0 || col >= _width || row >= _height) return;
             _pixels[row * _width + col].r = (byte)mark;
+            _dirty = true;
+        }
+
+        /// <summary>적 성의 화살이 닿는 칸. 다른 표시와 겹쳐 보인다 (규칙서 RL-403).</summary>
+        public void Warn(HexCoord c)
+        {
+            (int col, int row) = Hex.ToOffset(c);
+            if (col < 0 || row < 0 || col >= _width || row >= _height) return;
+            _pixels[row * _width + col].a = 255;
             _dirty = true;
         }
 

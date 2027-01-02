@@ -632,7 +632,8 @@ Refs: RQ-20, RQ-21, RQ-22, RQ-24, RQ-25, RQ-27, RQ-29, RQ-30, RQ-31, RQ-32, RQ-3
 - [x] Phase 20-10: 전국 지도의 정보창을 왼쪽으로 옮기고, 끌어서 옮기기와 접기를 넣는다. 오른쪽 위의 기록을 한 줄로 접을 수 있게 한다(RQ-37, DC-45).
 - [x] Phase 20-11: 시장과 농장을 그 자리에서 키운다. 들판에 짓는 시장의 짝으로 역참을 더하고, 맡긴 일을 취소하거나 장수만 빼는 단추를 넣는다(RL-505, RL-513, RL-518, RL-519).
 - [x] Phase 20-12: 전국 지도에 도시 네 곳(신야, 상용, 안정, 운남), 관문, 항구를 놓고, 그곳으로만 산과 큰 강을 지나는 길을 계산해 그린다(RQ-38, DC-46, RL-806~809).
-- [ ] Phase 20-13: 성이 사거리 안의 적을 쏜다(RL-403). 관문을 두고 싸우는 전장을 만들어, 좁은 길목에서 적은 병력으로 버티는 싸움을 해 본다(RQ-38).
+- [x] Phase 20-13: 성이 차례마다 사거리 안의 적 하나를 쏜다(RL-403). 쏠 부대와 피해를 차례를 마치기 전에 보여 주고, 성의 사거리를 칸에 표시한다(RQ-38).
+- [ ] Phase 20-14: 관문을 두고 싸우는 전장을 만들어, 좁은 길목에서 적은 병력으로 버티는 싸움을 해 본다(RQ-38).
 - [ ] 지형이 만드는 전법, 계략, 불을 데이터 파일 기반으로 구현한다.
 - [ ] 병과 숙련과 진화(규칙서 15장)를 기병과 노병에서 시험한다. 노병의 단계별 효과는 만들기 전에 규칙서에 먼저 적는다.
 - [ ] 둑, 언 강, 진창, 불탄 숲을 칸의 상태로 구현한다.
@@ -1535,6 +1536,40 @@ Files:
 - `unity/Packages/com.sam11.core/Tests/PassageTests.cs` (added)
 - `unity/Packages/com.sam11.core/Tests/PassageTests.cs.meta` (added)
 - `unity/Packages/com.sam11.core/Tests/WorldMapTests.cs` (modified)
+
+### Phase 20-13 결과 (2027-01-02)
+
+성이 가만히 맞기만 하던 것을, 다가온 적을 먼저 쏘게 바꿨다.
+
+- **규칙**: 성 주인의 차례가 끝날 때 성벽에서 두 칸 안의 적 하나를 쏜다. 성벽에 가까운 부대, 병력이 많은 부대 순이다. 늘 맞고 대응을 묻지 않는다. 난수가 없어 미리 본 대로 된다.
+- **화면**: 부대를 고르거나 적 성을 누르면 화살이 닿는 칸에 붉은 빗금이 보인다. [진행] 칸에 어느 성이 누구를 얼마나 쏠지 나온다. 성벽과 맞는 부대가 함께 보이게 시점을 옮겨 재생한다.
+- **시점**: 싸움이 화면 위쪽에서 벌어지면 떠오르는 글자가 잘려, 시점이 따라가기 시작하는 높이를 낮췄다.
+- **균형**: 사격을 넣자 조조군의 승률(장수가 알아서)이 58%에서 39%로 떨어졌다. 복양의 성벽을 7,500에서 6,500으로 낮춰 54%로 되돌렸다. 300판씩 잰 값은 맞받아치기만 56%, 굳게 지키기만 73%, 흘려 물러나기만 62%, AI끼리 39%다. 굳게 지키기만 고집하는 쪽이 여전히 높다.
+- **확인**: 명령줄 시험 119개, Unity 시험 162개 통과. M4 앱에서 하후돈을 빗금 칸에 세워 안내(−358)와 실제 피해(358)가 같은 것을 보았다.
+- **미검증**: 사격의 세기(수비병 8,000 이상이면 평지에서 약 360)가 알맞은지는 사용자 확인 대기.
+
+Files:
+- `docs/DESIGN.md` (modified)
+- `docs/IMPLEMENT.md` (modified)
+- `docs/MANUAL_TEST_CHECKLIST.md` (modified)
+- `docs/REQUIREMENTS.md` (modified)
+- `docs/RULES.md` (modified)
+- `handsoff.md` (modified)
+- `unity/Assets/Art/Resources/Shaders/Ground.shader` (modified)
+- `unity/Assets/Scripts/View/CameraRig.cs` (modified)
+- `unity/Assets/Scripts/View/CommandDesk.cs` (modified)
+- `unity/Assets/Scripts/View/Director.cs` (modified)
+- `unity/Assets/Scripts/View/HexPaint.cs` (modified)
+- `unity/Assets/Scripts/View/Words.cs` (modified)
+- `unity/Assets/StreamingAssets/Data/battle-puyang.json` (modified)
+- `unity/Assets/StreamingAssets/Data/rules.json` (modified)
+- `unity/Packages/com.sam11.core/Runtime/AutoPilot.cs` (modified)
+- `unity/Packages/com.sam11.core/Runtime/Battle.cs` (modified)
+- `unity/Packages/com.sam11.core/Runtime/Combat.cs` (modified)
+- `unity/Packages/com.sam11.core/Runtime/Events.cs` (modified)
+- `unity/Packages/com.sam11.core/Runtime/FactionView.cs` (modified)
+- `unity/Packages/com.sam11.core/Runtime/Rules.cs` (modified)
+- `unity/Packages/com.sam11.core/Tests/BattleTests.cs` (modified)
 
 ## Phase 21 — C# 규칙 엔진 2: 거점·내정·인물·작전·외교·AI (예정)
 
