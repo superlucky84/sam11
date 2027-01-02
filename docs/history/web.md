@@ -1,0 +1,582 @@
+# 지난 기록 1 — 웹판 (Phase 0~18-1)
+
+2027-01-01에 동결한, 브라우저에서 돌아가는 판의 구현 기록이다. 동결한 까닭은 [요구사항](../REQUIREMENTS.md)에, 앞으로 할 일은 [구현 계획](../IMPLEMENT.md)에 있다. 이 파일은 끝난 일의 기록이므로 더 고치지 않는다. 글에 나오는 "지금"은 그 단계를 만들던 때다.
+
+## 한눈에 보기
+
+### MVP v0.1 (Phase 0~6)
+- **Phase 0** (`977861a`): 피벗 초기화, 기존 `lab/` 제거, Doc-Driven 4종 문서 확정
+- **Phase 1** (`270cf6b`): Vite/TS/React/Vitest 스캐폴딩, Axial 헥스·ZOC·A*·Mulberry32 RNG, 오리지널 중원 32×24·6도시·2관문·4세력·48장수·30특기 DB
+- **Phase 2** (`f972f87`): 10일 턴제·AP·인접 구획 흡수 합병(Lv1→3), 5병과·8종 전법·공성/점령, 화계 및 화구 BFS 연쇄 폭발, 특기 30종 훅 레지스트리, JSON 저장/복원
+- **Phase 3** (`a67d849`): 3단계 계층형 Utility AI 및 5시드 × 50턴 헤드리스 시뮬레이션
+- **Phase 4** (`474f1aa`): DPR 대응 2D 수묵화 Canvas 맵 렌더러, ZOC/전투/화계 연쇄 실시간 미리보기 HUD, AI 수묵화 초상화 12종 + 한지 텍스처
+- **Phase 5** (`7a8295a`): 경계 조건 회귀 테스트 + 저작권 클린 감사 및 에셋 무결성 검증
+- **Phase 6** (`f08e63a`): v0.1 실브라우저 E2E 통합 검증 및 `favicon.ico` SVG 낙관 반영
+
+### v0.2 업그레이드 (Phase 7~11)
+- **Phase 7** (`07fcde7`): `UnitState.remainingMove` 턴당 이동력 소진·ZOC 정지, `CommandVisualEvent`, 다인(1~3명) 내정 및 `previewDomesticAction`, 인사 명령 3종(`transfer_officer`, `reward_officer`, `search_city`), `getCityDevelopmentTier` 및 `tests/core/v02-core.test.ts` 구현
+- **Phase 8~11** (`ad9cdbb`): 정통 다인 내정/인사/출진 모달 전면 개편, 2.5D 지형/LOD/행군·돌격 연출, 성장형 3단계 성곽, 48명 전 장수 초상화 노출 및 실브라우저 E2E 완료
+
+### v0.3 업그레이드 (Phase 12~13)
+- **Phase 12~13** (`05ddfb1`): `UnitState.order`(`attack_city` | `destroy_unit`) 및 `src/core/orders.ts` 장애물 자동 교전 엔진, 출진/부대 패널 목표 UI, 지도 위 부대 옆 주장 초상화 프레임·작전선 및 53개 자동 테스트·E2E 완료
+
+### v0.4 업그레이드 (Phase 14~15, `c2be6cb`)
+- **Phase 14**: `three`/`@types/three` 설치, `src/ui/canvas/terrain3d.ts`(연속 3D fBm 산맥·계곡·하천 하이트맵, GLSL 물결 셰이더, `InstancedMesh` 3D 소나무 숲, Lv1~3 3D 성곽·관문·구획 시설, 3D 병사 군집·주장 초상화 빌보드), `src/ui/canvas/InkMap3DCanvas.tsx`(팬/줌/회전 3D 카메라, 레이캐스팅 헥스 피킹, 3D 작전선, 행군/돌격/화염 이펙트), `App.tsx` 기본 3D + `3D↔2D` 전환 및 WebGL 자동 폴백 구현
+- **Phase 15**: 전체 11파일 53테스트 통과(`src/core/` DOM/Three.js 무의존성 유지) 및 실브라우저(`1440×900`) WebGL 3D E2E 검증 완료
+
+### v0.5 업그레이드 (Phase 16~17)
+- **Phase 16~17**: `moveOrigin`·`undo_move`로 턴당 이동 한 번과 이동 취소, 출진 즉시 행군 제거, [진행] 때 미명령 부대만 자동 진행, 입성·칸 이동 목표, 여러 턴 이동 비용 기준 길 찾기, 멈출 칸 미리보기, 상단 부대 집계 버튼
+
+### 기질과 대응 태세 (Phase 18)
+- **Phase 18**: 기질 5종과 장수 48명의 기질, 맡긴 부대의 기질별 판단과 진행 전 이유 안내, 기질별 기력 변화, 대응 태세 3종, 적장의 기질을 모르면 세 결과를 모두 보여 주는 미리보기. 2D 지도에서 전법 컷인이 사라지지 않던 버그도 고쳤다.
+
+- **Phase 18-1**: 장수 48명 모두의 수묵화 초상화를 채웠다.
+
+## Phase 0 — 피벗 초기화 및 Doc-Driven 설계 확정 (완료)
+
+Refs: RQ-1, RQ-2, RQ-3, RQ-4, RQ-5, RQ-6, RQ-7, RQ-8, RQ-9, RQ-10, DC-1, DC-2, DC-3, DC-4, DC-5, DC-6, DC-7, DC-8, M-1
+
+진입 조건은 사용자의 피벗 및 완전 초기화 결정이다. 기준 검증은 DocAtlas 엄격 검사(`docatlas check docs/IMPLEMENT.md --strict`) 통과다.
+
+- [x] 기존 CrossOver/WebGL 실험 코드(`lab/`, `tests/lab.cjs`)를 제거한다.
+- [x] 오리지널 2D 수묵화 헥스 전략 MVP의 요구사항·설계·구현 계획·수동 검증표·인수인계 문서를 작성한다.
+- [x] `docatlas check docs/IMPLEMENT.md --strict`로 문서 정합성을 검증한다.
+
+종료 조건은 4종 정본 문서와 `handsoff.md`의 정합성 확보 및 피벗 브랜치 푸시다.
+
+Files:
+- `AGENTS.md` (modified)
+- `README.md` (modified)
+- `docs/DESIGN.md` (modified)
+- `docs/IMPLEMENT.md` (modified)
+- `docs/MANUAL_TEST_CHECKLIST.md` (modified)
+- `docs/REQUIREMENTS.md` (modified)
+- `handsoff.md` (modified)
+- `lab/app.js` (deleted)
+- `lab/index.html` (deleted)
+- `lab/render.js` (deleted)
+- `lab/style.css` (deleted)
+- `tests/lab.cjs` (deleted)
+
+## Phase 1 — 프로젝트 스캐폴딩 & 오리지널 중원 DB·헥스 코어 (완료)
+
+Refs: RQ-1, RQ-2, RQ-3, RQ-10, DC-1, DC-2, DC-3, M-1, M-2, M-3, M-10
+
+진입 조건은 Phase 0 완료와 Node.js 22 환경 확보다. 기준 시험은 빈 프로젝트에서 `npm run typecheck && npm test && npm run build` 통과다.
+
+- [x] Vite + TypeScript + React + Vitest 프로젝트 구조를 초기화한다.
+- [x] Axial 헥스 좌표, 거리, 지형 이동 비용, ZOC, A* 경로 탐색, 시드 RNG(`src/core/hex.ts`, `rng.ts`, `types.ts`)를 구현한다.
+- [x] 저작권 클린 오리지널 DB(`src/data/`: 중원 32×24 맵, 6도시, 4세력, 역사 장수 48명, 특기 30종 메타데이터)를 작성하고 스키마 유효성 테스트를 추가한다.
+
+종료 조건은 코어 헥스·ZOC·DB 스키마 단위 테스트와 프로덕션 빌드 통과다.
+
+`npm run typecheck`, `npm test`(3파일 16테스트 통과), `npm run build`(Vite 프로덕션 번들 성공)를 확인했다.
+
+Files:
+- `.gitignore` (modified)
+- `docs/IMPLEMENT.md` (modified)
+- `docs/MANUAL_TEST_CHECKLIST.md` (modified)
+- `handsoff.md` (modified)
+- `index.html` (added)
+- `package-lock.json` (added)
+- `package.json` (modified)
+- `src/App.tsx` (added)
+- `src/core/hex.ts` (added)
+- `src/core/rng.ts` (added)
+- `src/core/types.ts` (added)
+- `src/data/index.ts` (added)
+- `src/data/officers.json` (added)
+- `src/data/scenario-zhongyuan.json` (added)
+- `src/data/traits.json` (added)
+- `src/main.tsx` (added)
+- `tests/core/data.test.ts` (added)
+- `tests/core/hex.test.ts` (added)
+- `tests/core/rng.test.ts` (added)
+- `tsconfig.json` (added)
+- `vite.config.ts` (added)
+
+## Phase 2 — 내정·전투·화계·특기 30종 시뮬레이션 엔진 (완료)
+
+Refs: RQ-4, RQ-5, RQ-6, RQ-7, RQ-10, DC-4, DC-5, DC-6, M-4, M-5, M-6, M-7, M-10
+
+진입 조건은 Phase 1 완료다. 기준 시험은 결정론적 시드 기반 단위 테스트 스위트 통과다.
+
+- [x] 10일(순) 턴 정산, 세력 행동력(AP), 도시 개발 구획 건설 및 인접 시설 흡수 합병(Lv1→3), 모병·훈련·치안·수송(`src/core/domestic.ts`)을 구현한다.
+- [x] 5병과 상성, 주장+부장 부대 편성, 전법(강제 이동·범위 타격·회심), 도시 공성·점령(`src/core/combat.ts`)을 구현한다.
+- [x] 화계, 화구 설치, 풍향 확산, BFS 연쇄 폭발 및 연쇄 범위 미리보기 계산(`src/core/fire.ts`)을 구현한다.
+- [x] 이벤트 훅 기반 오리지널 특기 30종(`src/core/traits.ts`)과 상태 직렬화/승패 판정(`src/core/engine.ts`)을 구현한다.
+
+종료 조건은 내정 합병, 5병과 전법, 화계 연쇄, 특기 30종 각각의 회귀 테스트 100% 통과다.
+
+`npm run typecheck`, `npm test`(7파일 34테스트 통과), `npm run build` 통과 및 `src/core/` DOM 의존성 0건을 확인했다.
+
+Files:
+- `docs/IMPLEMENT.md` (modified)
+- `docs/MANUAL_TEST_CHECKLIST.md` (modified)
+- `handsoff.md` (modified)
+- `src/core/combat.ts` (added)
+- `src/core/domestic.ts` (added)
+- `src/core/engine.ts` (added)
+- `src/core/fire.ts` (added)
+- `src/core/index.ts` (added)
+- `src/core/traits.ts` (added)
+- `tests/core/combat.test.ts` (added)
+- `tests/core/domestic.test.ts` (added)
+- `tests/core/fire.test.ts` (added)
+- `tests/core/traits.test.ts` (added)
+
+## Phase 3 — 계층형 Utility AI & 헤드리스 자동 시뮬레이션 (완료)
+
+Refs: RQ-8, RQ-10, DC-7, M-8, M-10
+
+진입 조건은 Phase 2 완료다. 기준 시험은 시드 고정 AI vs AI 50턴 자동 진행 테스트 통과다.
+
+- [x] 세력 전략 → 도시 내정/출진 → 부대 전술(이동·전법·화계·집중 공격·퇴각)의 3단계 Utility AI(`src/core/ai.ts`)를 구현한다.
+- [x] 다중 시드(5개 시드) AI vs AI 50턴 헤드리스 시뮬레이션에서 예외·무한루프·음수 자원·고착 버그가 없음을 검증한다.
+
+종료 조건은 AI가 실제로 내정 건설, 출진, 전투, 도시 점령을 수행하며 시뮬레이션 테스트를 통과하는 것이다.
+
+5개 시드 × 50턴(총 1,000 세력 턴) 헤드리스 시뮬레이션이 3.6초 내에 완료되며 건설·흡수 합병·출진·전투·도시 점령 및 100% 결정론적 재현을 통과했다(`npm test` 8파일 36테스트 통과).
+
+Files:
+- `docs/IMPLEMENT.md` (modified)
+- `docs/MANUAL_TEST_CHECKLIST.md` (modified)
+- `handsoff.md` (modified)
+- `src/core/ai.ts` (added)
+- `src/core/engine.ts` (modified)
+- `src/core/index.ts` (modified)
+- `tests/core/ai.test.ts` (added)
+
+## Phase 4 — 2D 수묵화 Canvas UI, QoL 미리보기 & AI 수묵화 에셋 (완료)
+
+Refs: RQ-2, RQ-9, DC-2, DC-8, M-2, M-9
+
+진입 조건은 Phase 3 완료다. 기준 시험은 로컬 개발 서버 기동 후 브라우저 콘솔 오류 0건과 첫 턴 렌더링 확인이다.
+
+- [x] DPR 대응 2D 수묵화 헥스 맵 렌더러(카메라 팬/줌, 지형/도시/구획/부대 깃발, 화염·전법 이펙트)를 구현한다.
+- [x] 이동 가능 칸·ZOC 차단·공격/전법 예상 피해·화계 연쇄 범위의 실시간 미리보기 오버레이를 구현한다.
+- [x] 상단 턴/AP 바, 도시 내정/구획 합병 패널, 부대 출진 편성 모달, 부대 명령 HUD, 쾌속 AI 턴 토글, localStorage 저장/불러오기를 구현한다.
+- [x] 내장 AI 이미지 생성 도구로 대표 장수 12명의 오리지널 수묵화 초상화와 한지 텍스처를 제작·연결하고, 나머지 장수는 동양풍 낙관 폴백을 적용한다.
+
+종료 조건은 브라우저에서 새 게임 → 내정 합병 → 출진 → 전법/화계 → 턴 종료 → 저장/불러오기 전체 조작이 정상 동작하는 것이다.
+
+`npm run typecheck`, `npm test`(8파일 36테스트), `npm run build` 통과(실제 브라우저 종단 조작은 Phase 6에서 수행).
+
+Files:
+- `docs/IMPLEMENT.md` (modified)
+- `public/assets/portraits/cao_cao.jpg` (added)
+- `public/assets/portraits/chen_gong.jpg` (added)
+- `public/assets/portraits/guan_yu.jpg` (added)
+- `public/assets/portraits/guo_jia.jpg` (added)
+- `public/assets/portraits/liu_bei.jpg` (added)
+- `public/assets/portraits/lu_bu.jpg` (added)
+- `public/assets/portraits/xiahou_dun.jpg` (added)
+- `public/assets/portraits/xun_yu.jpg` (added)
+- `public/assets/portraits/yuan_shu.jpg` (added)
+- `public/assets/portraits/zhang_fei.jpg` (added)
+- `public/assets/portraits/zhang_liao.jpg` (added)
+- `public/assets/portraits/zhao_yun.jpg` (added)
+- `public/assets/textures/hanji-bg.jpg` (added)
+- `src/App.tsx` (modified)
+- `src/main.tsx` (modified)
+- `src/ui/canvas/InkMapCanvas.tsx` (added)
+- `src/ui/components/BattleLog.tsx` (added)
+- `src/ui/components/CityPanel.tsx` (added)
+- `src/ui/components/MarchModal.tsx` (added)
+- `src/ui/components/NewGameModal.tsx` (added)
+- `src/ui/components/Portrait.tsx` (added)
+- `src/ui/components/TopBar.tsx` (added)
+- `src/ui/components/TransportModal.tsx` (added)
+- `src/ui/components/UnitPanel.tsx` (added)
+- `src/ui/store.ts` (added)
+- `src/ui/styles.css` (added)
+
+## Phase 5 — Test Hardening (완료)
+
+Refs: RQ-1, RQ-4, RQ-5, RQ-6, RQ-7, RQ-8, RQ-10, DC-1, DC-5, DC-6, DC-7, M-1, M-4, M-5, M-6, M-7, M-8, M-10
+
+진입 조건은 Phase 4 완료다. 기준 시험은 전체 단위/시뮬레이션 테스트와 경계값 회귀 스위트 통과다.
+
+- [x] 경계 조건(AP 0, 병량 고갈, 포위 ZOC, 맵 가장자리 강제 이동, 3중 화구 연쇄, 최후 도시 함락 시 멸망/승리, 손상된 세이브 JSON 복원 거부)을 테스트로 보강한다.
+- [x] 저작권 클린 점검(타사 상표·추출 데이터 미포함 검증, 12종 초상화·한지 에셋 무결성) 및 타입/린트/빌드 무경고 상태를 확보한다.
+
+종료 조건은 모든 자동 테스트와 빌드·클린 점검이 오류 없이 통과하는 것이다.
+
+`npm run typecheck`, `npm test`(9파일 44테스트 통과), `npm run build` 통과를 확인했다.
+
+Files:
+- `docs/IMPLEMENT.md` (modified)
+- `tests/core/hardening.test.ts` (added)
+
+## Phase 6 — Integration Test (완료)
+
+Refs: RQ-1, RQ-2, RQ-3, RQ-4, RQ-5, RQ-6, RQ-7, RQ-8, RQ-9, RQ-10, DC-1, DC-2, DC-3, DC-4, DC-5, DC-6, DC-7, DC-8, M-1, M-2, M-3, M-4, M-5, M-6, M-7, M-8, M-9, M-10
+
+진입 조건은 Phase 5 완료다. 기준 시험은 새 빌드 결과물에서 브라우저 E2E 플레이와 M-1~M-10 수동 검증표 전 항목 확인이다.
+
+- [x] 내장 브라우저(`http://127.0.0.1:4173`, 1440×900)로 새 게임 시작, 시장 Lv1 2회 건설 및 인접 흡수 합병(Lv2), 부대 출진, ZOC·전술 명령·화계 대상 지정, 턴 종료 및 AI 3세력(유비·여포·원술) 내정·합병·출진·공성 진행, 저장/새로고침/불러오기 복원을 종단 검증했다.
+- [x] E2E에서 발견된 `favicon.ico` 404를 `index.html` 인라인 SVG 낙관 아이콘으로 해소하고, `docs/MANUAL_TEST_CHECKLIST.md`와 `handsoff.md`에 검증 결과와 v0.2 잔여 과제를 기록했다.
+
+종료 조건은 M-1~M-10 검증 완료(M4 실기 항목은 미검증 표기)와 최종 푸시다.
+
+Files:
+- `docs/IMPLEMENT.md` (modified)
+- `docs/MANUAL_TEST_CHECKLIST.md` (modified)
+- `handsoff.md` (modified)
+- `index.html` (modified)
+
+## Phase 7 — v0.2 코어: 잔여 이동력·다인 내정 미리보기·인사·성 발전도 (완료)
+
+Refs: RQ-11, RQ-12, RQ-13, RQ-15, DC-12, DC-13, DC-14, DC-16, M-11, M-12, M-13, M-15
+
+진입 조건은 Phase 6 완료와 v0.2 문서 확정이다. 기준 시험은 `npm run typecheck && npm test` 전체 통과다.
+
+- [x] `UnitState.remainingMove`를 도입해 이동 시 경로 비용 차감, ZOC 정지 시 0 소진, 턴 시작 시 초기화를 구현하고 이동 경로 배열(`CommandVisualEvent`) 반환을 지원한다.
+- [x] 내정 명령(건설·합병·모병·훈련·치안·수송)을 1~3명 장수 지정(`officerIds`)으로 확장하고, UI와 공용인 예상 효과 비교 함수(`previewDomesticAction`)를 구현한다.
+- [x] 인사 명령 3종(`transfer_officer`, `reward_officer`, `search_city`)과 도시 발전도 등급 계산(`getCityDevelopmentTier`)을 구현한다.
+- [x] 잔여 이동력 고갈, 다인 내정 효율 비교, 인사 명령, 성 발전도 등급 단위 테스트(`tests/core/v02-core.test.ts`)를 추가한다.
+
+종료 조건은 기존 44개 테스트 + 신규 Phase 7 단위 테스트 100% 통과다.
+
+`npm run typecheck`, `npm test`(10파일 48테스트 통과)를 확인했다.
+
+Files:
+- `docs/DESIGN.md` (modified)
+- `docs/IMPLEMENT.md` (modified)
+- `docs/MANUAL_TEST_CHECKLIST.md` (modified)
+- `docs/REQUIREMENTS.md` (modified)
+- `src/core/combat.ts` (modified)
+- `src/core/domestic.ts` (modified)
+- `src/core/engine.ts` (modified)
+- `src/core/types.ts` (modified)
+- `tests/core/combat.test.ts` (modified)
+- `tests/core/fire.test.ts` (modified)
+- `tests/core/hardening.test.ts` (modified)
+- `tests/core/hex.test.ts` (modified)
+- `tests/core/v02-core.test.ts` (added)
+
+## Phase 8 — v0.2 정통 내정·인사·출진 UX 전면 개편 & 수묵화 에셋 확충 (완료)
+
+Refs: RQ-12, RQ-13, RQ-15, RQ-16, DC-13, DC-14, DC-16, DC-17, M-12, M-13, M-15, M-16
+
+진입 조건은 Phase 7 완료다. 기준 시험은 `npm run typecheck && npm run build` 통과 및 전 에셋 무결성 검사 통과다.
+
+- [x] 내장 AI 이미지 생성으로 `castle_lv1.jpg`·`castle_lv2.jpg`를 제작하고, 이미지 생성 일일 할당량 소진으로 인해 `castle_lv3.svg`(수묵화 대성 일러스트) 및 36명 비AI 장수용 병과/성향별 수묵화 SVG 흉상(`scholar`·`cavalry`·`general`) + 낙관 스탬프·`onError` 폴백(`Portrait.tsx`)을 구현해 48명 전 장수가 초상화로 표시되도록 구성했다(DC-16·DC-17 반영).
+- [x] 자동 실행을 제거하고 장수 1~3명 직접 선택, 능력치 정렬, 큰 초상화(52px), 1인 예상 효과 개별 비교 및 조합 실시간 미리보기(`previewDomesticAction`)를 갖춘 정통 내정·구획 건설·인사 모달(`DomesticModal.tsx`, `PersonnelModal.tsx`)을 구현했다.
+- [x] 출진 편성 모달(`MarchModal.tsx`)을 큰 초상화, 능력치/병과적성 정렬, 주장/부장1/부장2 시각 슬롯, 전투력/이동력/전법/특기 미리보기 UI로 전면 개편하고, 도시 패널(`CityPanel.tsx`)에 발전도별 성곽 일러스트와 구획별 상세 상태, 부대 패널(`UnitPanel.tsx`)에 잔여 이동력 표시 및 이동 차단을 반영했다.
+
+종료 조건은 모든 도시에서 초상화가 풍부하게 노출되고 내정·인사·출진 전 명령을 장수 선택+비교 UI로 실행할 수 있는 것이다.
+
+`npm run typecheck` 및 `npm run build` 무오류 통과를 확인했다.
+
+Files:
+- `public/assets/cities/castle_lv1.jpg` (added)
+- `public/assets/cities/castle_lv2.jpg` (added)
+- `public/assets/cities/castle_lv3.svg` (added)
+- `src/App.tsx` (modified)
+- `src/ui/components/CityPanel.tsx` (modified)
+- `src/ui/components/DomesticModal.tsx` (added)
+- `src/ui/components/MarchModal.tsx` (modified)
+- `src/ui/components/PersonnelModal.tsx` (added)
+- `src/ui/components/Portrait.tsx` (modified)
+- `src/ui/components/UnitPanel.tsx` (modified)
+- `src/ui/store.ts` (modified)
+- `src/ui/styles.css` (modified)
+
+## Phase 9 — v0.2 2.5D 지형 굴곡·줌 LOD 병사 군집·이동/돌격 애니메이션 & 성장형 성 렌더링 (완료)
+
+Refs: RQ-14, RQ-15, DC-15, DC-16, M-14, M-15
+
+진입 조건은 Phase 8 완료다. 기준 시험은 `npm run typecheck && npm run build` 통과다.
+
+- [x] `InkMapCanvas.tsx`를 단일 맵 2.5D 사선 투영(`Y_TILT = 0.78`), 단차/절벽 입체 측면 및 음각 하천 표현, Back-to-Front Painter's Algorithm, 뷰포트 프러스텀 컬링(대형 전도 확장 대비)으로 업그레이드하고 `requestAnimationFrame` 기반 경로 보간 행군 애니메이션과 흙먼지 파티클을 구현했다.
+- [x] 공격·전법·돌격 시 가속 돌진, 충돌 화면 흔들림, 타격/화염 파티클, 떠오르는 피해 숫자 팝업, 장수 수묵화 컷인 배너를 구현했다.
+- [x] 광역 줌(`0.42x ~ 2.40x`)과 `camera.zoom >= 1.10`에서 병력 규모에 비례한 병종별 병사 군집(LOD)을 렌더링하고, 발전도(Lv1 소성 → Lv2 중성 → Lv3 대성)에 따라 성벽·망루·누각 디테일이 달라지는 2.5D 성곽 렌더링을 구현했다.
+
+종료 조건은 확대/축소 LOD 전환, 경로 이동 애니메이션, 돌격/전법 연출, 3단계 성곽 외형이 60fps 수준으로 부드럽게 동작하는 것이다.
+
+`npm run typecheck`, `npm run build` 및 실브라우저(`143% · 병사 군집 뷰`) 시각 검증을 완료했다.
+
+Files:
+- `src/ui/canvas/InkMapCanvas.tsx` (modified)
+- `src/ui/styles.css` (modified)
+
+## Phase 10 — v0.2 Test Hardening (완료)
+
+Refs: RQ-11, RQ-12, RQ-13, RQ-14, RQ-15, RQ-16, DC-12, DC-13, DC-14, DC-15, DC-16, DC-17, M-11, M-12, M-13, M-14, M-15, M-16
+
+진입 조건은 Phase 9 완료다. 기준 시험은 전체 단위/AI 50턴 시뮬레이션/경계값 회귀 테스트 통과다.
+
+- [x] 다중 분할 이동 후 잔여 이동력 초과 차단, ZOC 진입 후 추가 이동 차단, 다인 내정 중복 장수/정원 초과/행동완료 장수 거부, 포상 충성 상한 100, 구버전 세이브 호환(`remainingMove` 마이그레이션) 경계 테스트를 보강했다.
+- [x] 12종 AI 초상화 + 3단계 성곽 일러스트(`castle_lv1.jpg`, `castle_lv2.jpg`, `castle_lv3.svg`) 파일 무결성 및 전체 `src/` 저작권 클린 감사를 갱신·통과했다.
+
+종료 조건은 모든 자동 테스트와 프로덕션 빌드 무오류 통과다.
+
+`npm run typecheck`, `npm test`(10파일 49테스트 통과), `npm run build` 무오류 통과를 확인했다.
+
+Files:
+- `tests/core/hardening.test.ts` (modified)
+
+## Phase 11 — v0.2 Integration Test (완료)
+
+Refs: RQ-11, RQ-12, RQ-13, RQ-14, RQ-15, RQ-16, DC-12, DC-13, DC-14, DC-15, DC-16, DC-17, M-11, M-12, M-13, M-14, M-15, M-16
+
+진입 조건은 Phase 10 완료다. 기준 시험은 새 빌드 결과물(`vite preview`)에서 실브라우저 E2E 검증 통과다.
+
+- [x] 실브라우저(`1440×900`, `vite preview`)에서 ① `진류` 등 6도시 초상화(AI 초상화 + 아키타입 SVG 흉상) 노출, ② 내정 모달 장수 1~2명 선택·능력치 정렬·개별/조합 예상치 비교 및 실행, ③ 인사 모달 탐색 실행, ④ 출진 모달 큰 초상화·정렬·주장/부장 슬롯 및 출진, ⑤ 부대 패널 잔여 이동력(`24/24`) 표시 및 턴 종료 후 AI 턴 진행(`196년 1월 중순 · 2턴`), ⑥ `143% · 병사 군집 뷰` 확대 줌 LOD 병사 군집과 2.5D 지형 굴곡·Lv1/Lv2 성곽 렌더링을 종단 검증했다.
+- [x] E2E 중 확인된 이미지 로딩 안정성 강화를 위해 `Portrait.tsx`의 `loading="lazy"` 제거 및 `onError` SVG 폴백을 적용하고, `docs/MANUAL_TEST_CHECKLIST.md`, `docs/IMPLEMENT.md`, `handsoff.md`에 결과를 기록한 뒤 `docatlas check --strict` 통과 후 푸시한다.
+
+종료 조건은 M-11~M-16 검증 완료(M4 실기 항목은 미검증 표기)와 최종 푸시다.
+
+Files:
+- `docs/IMPLEMENT.md` (modified)
+- `docs/MANUAL_TEST_CHECKLIST.md` (modified)
+- `handsoff.md` (modified)
+
+## Phase 12 — v0.3 전장 부대 대표장수 초상화 & 목표 설정(거점 공략·부대 섬멸·장애물 자동 교전) (완료)
+
+Refs: RQ-17, RQ-18, DC-18, DC-19, M-17, M-18
+
+진입 조건은 Phase 11 완료와 v0.3 문서 확정이다. 기준 시험은 `npm run typecheck && npm test && npm run build` 통과다.
+
+- [x] `UnitState.order`(`attack_city` | `destroy_unit`) 타입과 순수 엔진 모듈 `src/core/orders.ts`(`executeUnitOrder`, `runFactionOrderedUnits`)를 구현해, 출진 시 목표 방향 스폰·즉시 임무 수행, 턴 종료 시 미행동 목표 부대 자동 행군, 경로상 조우한 적 부대(장애물) 자동 교전(전법/일반 공격), 목표 달성 시 자동 해제를 지원한다.
+- [x] `MarchModal.tsx`에 출진 목표 선택(수동 지휘 / 거점 공략 / 부대 섬멸) UI를 추가하고, `UnitPanel.tsx`에 현재 목표 배지·목표 변경/해제·즉시 임무 수행 버튼, `store.ts`에 출진 부대 자동 선택을 구현했다.
+- [x] `InkMapCanvas.tsx`에 초상화 이미지 캐시와 Canvas 수묵화 흉상 폴백을 도입해 모든 야전 부대 옆에 주장 초상화 프레임을 렌더링하고, 선택 부대의 목표 지점까지 점선 작전선·목표 표식 및 음영 산봉우리/하천 디테일을 강화했다.
+
+종료 조건은 출진 부대 옆 주장 초상화 렌더링과 거점 공략/부대 섬멸/장애물 자동 교전 전 흐름이 오류 없이 동작하는 것이다.
+
+`npm run typecheck`, `npm test`(11파일 53테스트 통과), `npm run build` 무오류 통과를 확인했다.
+
+Files:
+- `docs/DESIGN.md` (modified)
+- `docs/REQUIREMENTS.md` (modified)
+- `src/core/combat.ts` (modified)
+- `src/core/engine.ts` (modified)
+- `src/core/index.ts` (modified)
+- `src/core/orders.ts` (added)
+- `src/core/types.ts` (modified)
+- `src/ui/canvas/InkMapCanvas.tsx` (modified)
+- `src/ui/components/MarchModal.tsx` (modified)
+- `src/ui/components/UnitPanel.tsx` (modified)
+- `src/ui/store.ts` (modified)
+
+## Phase 13 — v0.3 Test Hardening & Integration Test (완료)
+
+Refs: RQ-17, RQ-18, DC-18, DC-19, M-17, M-18
+
+진입 조건은 Phase 12 완료다. 기준 시험은 신규 목표/장애물 자동 교전 단위·경계 테스트와 실브라우저 E2E 검증 통과다.
+
+- [x] `tests/core/orders.test.ts`에 거점 공략 자동 행군·턴 종료 자동 진군, 경로상 조우한 타국 부대 장애물 자동 교전, 특정 적 부대 추적·섬멸 후 목표 해제, 아군 목표 거부 및 구버전 세이브 `order: null` 마이그레이션 테스트를 추가했다.
+- [x] 실브라우저(`vite preview`, 1440×900)에서 허창 → `수춘 거점 공략` 목표 출진, `조조 부대` 자동 행군·자동 선택, `174% · 병사 군집 뷰`에서 부대 옆 주장 초상화 프레임·점선 작전선·AI 적 부대(`관평`·`조운`) 초상화·2.5D 지형 렌더링 및 턴 2 전환을 종단 검증했다.
+
+종료 조건은 전체 자동 테스트(`npm test`), `docatlas check --strict`, 실브라우저 E2E 통과와 푸시다.
+
+Files:
+- `docs/IMPLEMENT.md` (modified)
+- `docs/MANUAL_TEST_CHECKLIST.md` (modified)
+- `handsoff.md` (modified)
+- `tests/core/combat.test.ts` (modified)
+- `tests/core/orders.test.ts` (added)
+
+## Phase 14 — v0.4 Three.js 3D 수묵 산수 지형 & HD-2D 전장 렌더러 (완료)
+
+Refs: RQ-19, DC-20, M-19
+
+진입 조건은 Phase 13 완료와 v0.4 문서 확정이다. 기준 시험은 `npm run typecheck && npm test && npm run build` 통과다.
+
+- [x] `three`, `@types/three`를 설치하고 `src/ui/canvas/terrain3d.ts`에 연속 3D 하이트맵 샘플러(산맥 능선 fBm·계곡·하천 침식·도로/도시 평탄화), 수묵 산수 버텍스 컬러 메쉬, 애니메이션 수면 셰이더, `InstancedMesh` 3D 소나무 숲, 발전도별(Lv1~3) 3D 성곽·관문·개발 구획 시설 빌더를 구현했다.
+- [x] `src/ui/canvas/InkMap3DCanvas.tsx`에 팬/줌/회전 3D 카메라, 레이캐스팅 헥스 피킹, 지형 밀착 헥스 격자·이동 범위·ZOC·작전선, HD-2D 부대 병사 군집·주장 초상화 빌보드 스프라이트, 3D 행군/돌격/화염 파티클·피해 팝업·컷인 배너를 구현했다.
+- [x] `src/App.tsx`와 `src/ui/canvas/InkMapCanvas.tsx`에 기본 3D 수묵 산수 렌더러 및 `3D 산수화 / 2D 평면` 즉시 전환(WebGL 미지원 시 자동 폴백)을 연동했다.
+
+종료 조건은 `src/core/` 무변경 상태에서 3D 지형·성곽·부대·초상화·작전선·상호작용이 타입 오류 및 빌드 오류 없이 동작하는 것이다.
+
+`npm run typecheck`, `npm test`(11파일 53테스트 통과), `npm run build` 무오류 통과를 확인했다.
+
+Files:
+- `docs/DESIGN.md` (modified)
+- `docs/REQUIREMENTS.md` (modified)
+- `package-lock.json` (modified)
+- `package.json` (modified)
+- `src/App.tsx` (modified)
+- `src/ui/canvas/InkMap3DCanvas.tsx` (added)
+- `src/ui/canvas/InkMapCanvas.tsx` (modified)
+- `src/ui/canvas/terrain3d.ts` (added)
+
+## Phase 15 — v0.4 Test Hardening & 3D Integration Test (완료)
+
+Refs: RQ-19, DC-20, M-19
+
+진입 조건은 Phase 14 완료다. 기준 시험은 전체 단위 테스트(`npm test`), 저작권/엔진 경계 검증, 실브라우저 WebGL 3D E2E 통과다.
+
+- [x] `tests/core/hardening.test.ts` 및 전체 스위트(`npm test`, 11파일 53테스트)로 `src/core/`의 DOM/Three.js 무의존성과 기존 기능 회귀 없음을 확인했다.
+- [x] 실브라우저(`vite preview`, 1440×900)에서 3D 수묵 산수 지형(연속 산맥 굴곡·계곡 하천·3D 소나무 숲 그림자·3D 성곽), 카메라 확대(`129%~157%`)/회전, 허창 → `수춘 거점 공략` 목표 출진(3D 기병 군집·주장 초상화 빌보드·3D 점선 작전선), `3D ↔ 2D` 전환을 종단 검증하고 문서·체크리스트를 동기화했다.
+
+종료 조건은 M-19 검증 완료(M4 실기 항목은 미검증 표기), `docatlas check --strict` 통과 및 최종 푸시다.
+
+Files:
+- `docs/IMPLEMENT.md` (modified)
+- `docs/MANUAL_TEST_CHECKLIST.md` (modified)
+- `handsoff.md` (modified)
+
+## Phase 16 — v0.5 턴 조작 개편: 직접 명령 우선, 나머지는 자동 진행 (완료)
+
+Refs: RQ-20, RQ-21, DC-21, DC-22, M-20
+
+진입 조건은 사용자의 조작 방식 결정과 규칙서 1장 작성이다. 기준 시험은 `npm run typecheck && npm test && npm run build` 통과다.
+
+- [x] `UnitState.moveOrigin`, `undo_move`, 턴당 이동 한 번 제한을 넣고 출진 직후의 자동 행군을 없앴다.
+- [x] [진행] 때 직접 명령하지 않은 부대만 목표를 따르게 하고, 목표에 아군 거점 입성과 지정한 칸 이동을 더했다.
+- [x] 자동 행군이 여러 턴의 실제 이동 비용을 따라가게 하고, 멈출 칸과 교전 여부를 미리 계산하는 함수를 추가했다.
+- [x] 화면에서 `턴 종료`를 `진행`으로 바꾸고 부대 상태 집계, 지도에서 목표 정하기, 이동 취소, 멈출 칸 표시를 2D와 3D 지도에 넣었다.
+
+종료 조건은 규칙서 RL-101~RL-112가 시험이나 실브라우저로 확인되는 것이다.
+
+Files:
+- `docs/RULES.md` (added)
+- `docs/REQUIREMENTS.md` (modified)
+- `docs/DESIGN.md` (modified)
+- `src/core/types.ts` (modified)
+- `src/core/hex.ts` (modified)
+- `src/core/combat.ts` (modified)
+- `src/core/domestic.ts` (modified)
+- `src/core/orders.ts` (modified)
+- `src/core/engine.ts` (modified)
+- `src/ui/labels.ts` (added)
+- `src/ui/store.ts` (modified)
+- `src/App.tsx` (modified)
+- `src/ui/components/TopBar.tsx` (modified)
+- `src/ui/components/UnitPanel.tsx` (modified)
+- `src/ui/components/MarchModal.tsx` (modified)
+- `src/ui/canvas/InkMapCanvas.tsx` (modified)
+- `src/ui/canvas/InkMap3DCanvas.tsx` (modified)
+
+## Phase 17 — v0.5 Test Hardening & Integration Test (완료)
+
+Refs: RQ-20, DC-21, M-20
+
+진입 조건은 Phase 16 완료다. 기준 시험은 전체 자동 시험과 실브라우저 조작 확인이다.
+
+- [x] `tests/core/turn-control.test.ts`에 직접 명령 우선, 목표 유지, 이동 취소, 부대 집계, 미리보기 일치, 도시 30개 구간 길 찾기 시험 12건을 추가했다.
+- [x] 계약이 바뀐 시험 두 건(출진 즉시 행군, 한 턴에 나눠 이동)을 새 규칙에 맞게 고쳤다.
+- [x] 실브라우저(1440×900)의 2D와 3D 지도에서 출진, 이동, 이동 취소, 지도에서 목표 정하기, 진행을 차례로 확인했다.
+- [x] 시드 3개로 AI끼리 48차례를 진행해 이전 버전과 결과가 같음을 확인했다.
+
+종료 조건은 전체 시험과 `docatlas check --strict` 통과 및 푸시다.
+
+Files:
+- `tests/core/turn-control.test.ts` (added)
+- `tests/core/orders.test.ts` (modified)
+- `tests/core/v02-core.test.ts` (modified)
+- `docs/IMPLEMENT.md` (modified)
+- `docs/MANUAL_TEST_CHECKLIST.md` (modified)
+- `handsoff.md` (modified)
+- `README.md` (modified)
+- `AGENTS.md` (modified)
+
+## Phase 18 — 웹판 시험: 장수의 기질과 대응 태세 (완료, 재미 확인은 Phase 20으로 옮김)
+
+Refs: RQ-20, RQ-24, RQ-29, DC-21, DC-28, DC-32, M-24, M-29
+
+진입 조건은 규칙서 9장 확정이다. 새 엔진을 만들기 전에 기질이 정말 재미있는지 웹판에서 싸게 확인한다.
+
+- [x] 장수 48명에게 기질을 하나씩 정해 `src/data/`에 넣고 화면에 표시한다.
+- [x] 대응 태세 세 가지와 약점, 기질에 따른 기본 태세, 싸워서 적장의 기질을 알아내는 규칙을 넣는다.
+- [x] 적이나 아군이 무너질 때, 공격을 버틸 때, 전법이 통할 때 기질에 따라 기력이 오르내리게 한다.
+- [x] 공격 미리보기와 AI가 예상 태세만 쓰게 하고, 부대 창에서 태세를 정하게 한다.
+- [x] 자동 부대의 쫓기, 지키기, 물러나기, 멈추기 판단에 기질을 반영한다.
+- [x] 진행하기 전에 부대마다 무엇을 왜 할지 한 줄로 보여 준다.
+- [x] 기질마다 판단이 다른지, 직접 명령이 그대로 지켜지는지, 미리보기가 결과와 같은지 시험한다.
+
+종료 조건은 사용자가 직접 해 보고 기질과 대응 태세를 그대로 갈지, 고칠지 정하는 것이다.
+
+기존 시험 65개에 새 시험 20개를 더해 85개가 통과했다. 규칙이 바뀐 시험 3개는 새 규칙에 맞게 고쳤다. AI끼리 시드 24개로 50턴씩 진행해 이전과 비교했다. 조조가 가장 앞선 판은 20판에서 18판으로 줄었고, 거점을 빼앗는 횟수는 약 24% 늘었다.
+
+Files:
+- `docs/RULES.md` (modified)
+- `docs/REQUIREMENTS.md` (modified)
+- `docs/DESIGN.md` (modified)
+- `docs/IMPLEMENT.md` (modified)
+- `docs/MANUAL_TEST_CHECKLIST.md` (modified)
+- `handsoff.md` (modified)
+- `src/data/dispositions.json` (added)
+- `src/data/officers.json` (modified)
+- `src/data/index.ts` (modified)
+- `src/core/disposition.ts` (added)
+- `src/core/stance.ts` (added)
+- `src/core/types.ts` (modified)
+- `src/core/index.ts` (modified)
+- `src/core/combat.ts` (modified)
+- `src/core/orders.ts` (modified)
+- `src/core/domestic.ts` (modified)
+- `src/core/engine.ts` (modified)
+- `src/core/ai.ts` (modified)
+- `src/App.tsx` (modified)
+- `src/ui/styles.css` (modified)
+- `src/ui/components/AttackPreviewLines.tsx` (added)
+- `src/ui/components/UnitPanel.tsx` (modified)
+- `src/ui/components/MarchModal.tsx` (modified)
+- `src/ui/canvas/InkMapCanvas.tsx` (modified)
+- `src/ui/canvas/InkMap3DCanvas.tsx` (modified)
+- `tests/core/disposition.test.ts` (added)
+- `tests/core/combat.test.ts` (modified)
+- `tests/core/orders.test.ts` (modified)
+- `tests/core/hardening.test.ts` (modified)
+
+## Phase 18-1 — 장수 48명 초상화 완성 (완료)
+
+Refs: RQ-16, DC-17, M-16
+
+진입 조건은 이미지 생성 도구를 쓸 수 있는 것이다. 임시 흉상으로 보이던 36명의 얼굴을 채운다.
+
+- [x] 기존 12장과 같은 화풍(한지 바탕, 먹선, 옅은 채색, 가슴 위 구도)으로 36명의 초상화를 만든다. 프롬프트에 기존 게임, 영화, 실존 인물을 본뜨지 말라고 적는다.
+- [x] 384×384로 줄여 넣고 `src/data/officers.json`에 연결한다.
+- [x] 모든 장수에게 초상화 파일이 있는지 자동 시험으로 확인한다.
+
+종료 조건은 48명 모두 깨지지 않은 초상화로 보이는 것이다.
+
+생성 도구는 Google Gemini이며, 새 그림에는 오른쪽 아래에 도구가 넣은 작은 표시가 있다. Steam에 낼 때 AI 생성 그림을 썼다고 밝혀야 하는지 확인한다.
+
+Files:
+- `docs/IMPLEMENT.md` (modified)
+- `docs/DESIGN.md` (modified)
+- `docs/RULES.md` (modified)
+- `docs/MANUAL_TEST_CHECKLIST.md` (modified)
+- `handsoff.md` (modified)
+- `src/data/officers.json` (modified)
+- `tests/core/hardening.test.ts` (modified)
+- `public/assets/portraits/cao_hong.jpg` (added)
+- `public/assets/portraits/cao_ren.jpg` (added)
+- `public/assets/portraits/cao_xing.jpg` (added)
+- `public/assets/portraits/chen_deng.jpg` (added)
+- `public/assets/portraits/chen_gui.jpg` (added)
+- `public/assets/portraits/chen_ji.jpg` (added)
+- `public/assets/portraits/chen_lan.jpg` (added)
+- `public/assets/portraits/cheng_yu.jpg` (added)
+- `public/assets/portraits/dian_wei.jpg` (added)
+- `public/assets/portraits/gao_shun.jpg` (added)
+- `public/assets/portraits/guan_ping.jpg` (added)
+- `public/assets/portraits/han_yun.jpg` (added)
+- `public/assets/portraits/hao_meng.jpg` (added)
+- `public/assets/portraits/hou_cheng.jpg` (added)
+- `public/assets/portraits/ji_ling.jpg` (added)
+- `public/assets/portraits/jian_yong.jpg` (added)
+- `public/assets/portraits/lei_bo.jpg` (added)
+- `public/assets/portraits/li_dian.jpg` (added)
+- `public/assets/portraits/li_feng.jpg` (added)
+- `public/assets/portraits/liu_pi.jpg` (added)
+- `public/assets/portraits/liu_xun.jpg` (added)
+- `public/assets/portraits/mi_zhu.jpg` (added)
+- `public/assets/portraits/qiao_rui.jpg` (added)
+- `public/assets/portraits/song_xian.jpg` (added)
+- `public/assets/portraits/sun_qian.jpg` (added)
+- `public/assets/portraits/wei_xu.jpg` (added)
+- `public/assets/portraits/xiahou_yuan.jpg` (added)
+- `public/assets/portraits/xu_chu.jpg` (added)
+- `public/assets/portraits/xun_you.jpg` (added)
+- `public/assets/portraits/yan_xiang.jpg` (added)
+- `public/assets/portraits/yang_hong.jpg` (added)
+- `public/assets/portraits/yu_jin.jpg` (added)
+- `public/assets/portraits/yue_jin.jpg` (added)
+- `public/assets/portraits/zang_ba.jpg` (added)
+- `public/assets/portraits/zhang_xun.jpg` (added)
+- `public/assets/portraits/zhou_cang.jpg` (added)
