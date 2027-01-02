@@ -11,6 +11,17 @@ namespace Sam11.Core
         public Facility Facility { get; internal set; }
         /// <summary>다 지어졌는지. 짓는 중이면 거짓</summary>
         public bool Built { get; internal set; }
+        /// <summary>장수를 빼서 멈춘 공사 (규칙서 RL-519). 없으면 null</summary>
+        public Halt Halt { get; internal set; }
+    }
+
+    /// <summary>멈춘 공사에 남은 것</summary>
+    public sealed class Halt
+    {
+        /// <summary>끝나면 서는 시설</summary>
+        public Facility Into { get; internal set; }
+        /// <summary>남은 일의 양</summary>
+        public double Left { get; internal set; }
     }
 
     public sealed class NationCity
@@ -47,8 +58,14 @@ namespace Sam11.Core
         public string CityId { get; internal set; }
         /// <summary>일하는 땅. 도시 전체의 일이면 null</summary>
         public int? Plot { get; internal set; }
-        /// <summary>시설을 짓는 일이면 null</summary>
+        /// <summary>시설을 짓거나 키우는 일이면 null</summary>
         public Job Job { get; internal set; }
+        /// <summary>짓거나 키우는 일이 끝나면 서는 시설. 다른 일이면 null</summary>
+        public Facility Into { get; internal set; }
+        /// <summary>이번 턴에 맡긴 일이라, 취소하면 금을 모두 돌려받는다 (규칙서 RL-513).</summary>
+        public bool Fresh { get; internal set; }
+        /// <summary>이 일에 쓴 금</summary>
+        public int Gold { get; internal set; }
         public IReadOnlyList<Steward> Hands { get; internal set; }
         /// <summary>장수가 그 도시에 닿기까지 남은 턴</summary>
         public int Travel { get; internal set; }
@@ -56,6 +73,8 @@ namespace Sam11.Core
         public int Amount { get; internal set; }
 
         internal double Left, Pace;
+        /// <summary>멈춘 공사를 이어서 하는 일이면 그 공사</summary>
+        internal Halt From;
 
         public int TurnsLeft => Travel + (int)Math.Ceiling(Left / Pace - 1e-9);
     }
@@ -109,7 +128,7 @@ namespace Sam11.Core
         public bool Lasts;
     }
 
-    public enum CivicEventKind { Built, Done, Pay, Harvest, Bandits, Hunger }
+    public enum CivicEventKind { Built, Grown, Done, Pay, Harvest, Bandits, Hunger }
 
     public sealed class CivicEvent
     {
@@ -188,10 +207,10 @@ namespace Sam11.Core
         public Undertaking TaskAt(string cityId, int? plot) => _tasks.FirstOrDefault(t => t.CityId == cityId && t.Plot == plot);
 
         /// <summary>그 땅에 지을 수 있는 시설</summary>
-        public IEnumerable<Facility> Choices(Site site) => Rules.Facilities.Where(f => f.Land.Contains(site.Plot.Land));
+        public IEnumerable<Facility> Choices(Site site) => Rules.Facilities.Where(f => f.Base == null && f.Land.Contains(site.Plot.Land));
 
         /// <summary>그 시설에서 맡길 수 있는 일</summary>
-        public IEnumerable<Job> JobsOf(Facility facility) => Rules.Jobs.Where(j => j.Facility == facility);
+        public IEnumerable<Job> JobsOf(Facility facility) => Rules.Jobs.Where(j => j.Facility == facility.Kind);
 
         // ── 수입 ─────────────────────────────
 
@@ -204,7 +223,7 @@ namespace Sam11.Core
             Stewards.Where(s => (moved != null && moved.Contains(s) ? to : s.CityId) == city.Id).Select(s => s.Officer.Trait.Params.Find(key)?.AsDouble ?? 1).DefaultIfEmpty(1).Max();
 
         private double Bonus(Site site, Facility facility, NationCity city, Func<Site, Facility> at) =>
-            1 + Rules.Links.Where(l => l.Facility == facility && site.Plot.Neighbors.Any(n => at(city.Sites[n]) == l.With)).Sum(l => l.Bonus);
+            1 + Rules.Links.Where(l => l.Facility == facility.Kind && site.Plot.Neighbors.Any(n => at(city.Sites[n])?.Kind == l.With)).Sum(l => l.Bonus);
 
         private int GoldOf(NationCity city, Func<Site, Facility> at, IReadOnlyCollection<Steward> moved = null, string to = null) =>
             Round(OrderShare(city) * TraitFactor(city, "goldFoodYieldMultiplier", moved, to)
@@ -216,6 +235,9 @@ namespace Sam11.Core
                 .Sum(s => at(s).Harvest * Bonus(s, at(s), city, at) * (s.Plot.Land == LandKind.Waterside ? Rules.RiversideHarvest : 1))));
 
         private static Facility Standing(Site site) => site.Built ? site.Facility : null;
+
+        /// <summary>하고 있는 공사가 모두 끝난 모습. 장수가 빠져 멈춘 공사는 치지 않는다.</summary>
+        private Func<Site, Facility> Coming(NationCity city) => site => TaskAt(city.Id, site.Plot.Index)?.Into ?? Standing(site);
 
         private static int Round(double value) => (int)Math.Floor(value + .5);
 
@@ -245,13 +267,13 @@ namespace Sam11.Core
             if (!site.Built) return made;
             foreach (Link link in Rules.Links)
             {
-                if (link.Facility == site.Facility)
+                if (link.Facility == site.Facility.Kind)
                 {
-                    int partner = site.Plot.Neighbors.Where(n => Standing(city.Sites[n]) == link.With).DefaultIfEmpty(-1).First();
+                    int partner = site.Plot.Neighbors.Where(n => Standing(city.Sites[n])?.Kind == link.With).DefaultIfEmpty(-1).First();
                     if (partner >= 0) made.Add(new LinkMade { Link = link, Plot = site.Plot.Index, Partner = partner });
                 }
-                if (link.With == site.Facility)
-                    made.AddRange(site.Plot.Neighbors.Where(n => Standing(city.Sites[n]) == link.Facility).Select(n => new LinkMade { Link = link, Plot = n, Partner = site.Plot.Index }));
+                if (link.With == site.Facility.Kind)
+                    made.AddRange(site.Plot.Neighbors.Where(n => Standing(city.Sites[n])?.Kind == link.Facility).Select(n => new LinkMade { Link = link, Plot = n, Partner = site.Plot.Index }));
             }
             return made;
         }
@@ -264,8 +286,8 @@ namespace Sam11.Core
             NationCity city = City(cityId);
             Site site = city.Sites[plot];
             Facility facility = Find(facilityId);
-            Facility Now(Site s) => s.Facility;
-            Facility Then(Site s) => s == site ? facility : s.Facility;
+            Func<Site, Facility> coming = Coming(city);
+            Facility Now(Site s) => coming(s)?.Kind;
             var links = new List<LinkMade>();
             foreach (Link link in Rules.Links)
             {
@@ -275,16 +297,89 @@ namespace Sam11.Core
                     links.AddRange(site.Plot.Neighbors.Where(n => Now(city.Sites[n]) == link.Facility && city.Sites[n].Plot.Neighbors.All(m => Now(city.Sites[m]) != link.With))
                         .Select(n => new LinkMade { Link = link, Plot = n, Partner = plot }));
             }
+            CivicPlan plan = PlanWork(city, site, facility, facility.Gold, facility.Work, officerIds,
+                site.Facility != null ? "이미 시설이 있습니다." : !facility.Land.Contains(site.Plot.Land) ? $"{Korean.Topic(facility.Name)} 이 땅에 지을 수 없습니다." : null);
+            plan.Links = links;
+            return plan;
+        }
+
+        /// <summary>짓기, 키우기, 이어서 하기에 함께 쓰는 계산</summary>
+        /// <param name="wrong">장수와 금을 따지기 전에 이미 안 되는 이유</param>
+        private CivicPlan PlanWork(NationCity city, Site site, Facility into, int gold, double work, IReadOnlyList<string> officerIds, string wrong)
+        {
+            Func<Site, Facility> now = Coming(city);
+            Facility Then(Site s) => s == site ? into : now(s);
             List<Steward> hands = Hands(officerIds);
-            bool travels = hands.Any(h => h.CityId != cityId);
+            bool travels = Travels(city, hands);
             return new CivicPlan
             {
-                Error = site.Facility != null ? "이미 시설이 있습니다." : !facility.Land.Contains(site.Plot.Land) ? $"{Korean.Topic(facility.Name)} 이 땅에 지을 수 없습니다."
-                    : hands.Count > Rules.MostHands ? $"장수는 {Rules.MostHands}명까지 맡길 수 있습니다." : Trouble(city, facility.Gold, hands),
-                Gold = facility.Gold, Travels = travels, Turns = hands.Count == 0 ? 0 : (travels ? 1 : 0) + (int)Math.Ceiling(facility.Work / Pace(hands) - 1e-9),
-                MonthlyGold = GoldOf(city, Then, hands, cityId) - GoldOf(city, Now), Harvest = HarvestOf(city, Then, hands, cityId) - HarvestOf(city, Now), Links = links,
-                Left = Leaving(hands, cityId),
+                Error = wrong ?? (hands.Count > Rules.MostHands ? $"장수는 {Rules.MostHands}명까지 맡길 수 있습니다." : Trouble(city, gold, hands)),
+                Gold = gold, Travels = travels, Turns = hands.Count == 0 ? 0 : (travels ? 1 : 0) + (int)Math.Ceiling(work / Pace(hands) - 1e-9),
+                MonthlyGold = GoldOf(city, Then, hands, city.Id) - GoldOf(city, now), Harvest = HarvestOf(city, Then, hands, city.Id) - HarvestOf(city, now),
+                Left = Leaving(hands, city.Id),
             };
+        }
+
+        /// <summary>다른 도시에서 오느라 한 턴이 더 드는지. 역참이 있으면 들지 않는다 (규칙서 RL-510).</summary>
+        private static bool Travels(NationCity city, IEnumerable<Steward> hands) => hands.Any(h => h.CityId != city.Id) && !city.Sites.Any(s => Standing(s)?.Welcomes == true);
+
+        /// <summary>키우려면 이웃에 있어야 하는 시설. 하나만 있으면 된다.</summary>
+        public IEnumerable<Facility> Partners(Facility facility) => Rules.Links.Where(l => l.Facility == facility.Kind).Select(l => l.With);
+
+        /// <summary>지금 키울 수 없는 까닭 (규칙서 RL-518). 장수와 금은 따지지 않는다. 키울 수 있으면 null</summary>
+        public string Ungrowable(NationCity city, Site site)
+        {
+            Facility grown = Standing(site)?.Grown;
+            if (grown == null) return "키울 수 없는 시설입니다.";
+            if (TaskAt(city.Id, site.Plot.Index) != null || site.Halt != null) return "이미 키우고 있습니다.";
+            List<Facility> partners = Partners(grown).ToList();
+            if (!site.Plot.Neighbors.Any(n => partners.Contains(Standing(city.Sites[n])?.Kind)))
+                return $"이웃한 땅에 {Korean.Subject(Korean.Or(partners.Select(p => p.Name)))} 있어야 합니다.";
+            return city.Order < Rules.GrowOrder ? $"치안이 {Rules.GrowOrder} 이상이어야 합니다. 지금은 {city.Order}입니다." : null;
+        }
+
+        /// <summary>시설을 키우면 드는 것과 늘어나는 수입 (규칙서 RL-518)</summary>
+        public CivicPlan PlanGrow(string cityId, int plot, IReadOnlyList<string> officerIds)
+        {
+            NationCity city = City(cityId);
+            Site site = city.Sites[plot];
+            Facility grown = Standing(site)?.Grown;
+            string wrong = Ungrowable(city, site);
+            return grown == null ? new CivicPlan { Error = wrong } : PlanWork(city, site, grown, grown.Gold, grown.Work, officerIds, wrong);
+        }
+
+        /// <returns>맡길 수 없으면 그 이유, 맡겼으면 null</returns>
+        public string Grow(string cityId, int plot, IReadOnlyList<string> officerIds)
+        {
+            CivicPlan plan = PlanGrow(cityId, plot, officerIds);
+            Facility grown = City(cityId).Sites[plot].Facility?.Grown;
+            return plan.Error ?? Begin(City(cityId), plan, Work(plot, grown, grown.Work, officerIds));
+        }
+
+        /// <summary>멈춘 공사를 이어서 하면 드는 것과 늘어나는 수입 (규칙서 RL-519). 금은 들지 않는다.</summary>
+        public CivicPlan PlanResume(string cityId, int plot, IReadOnlyList<string> officerIds)
+        {
+            NationCity city = City(cityId);
+            Site site = city.Sites[plot];
+            return site.Halt == null ? new CivicPlan { Error = "멈춘 공사가 없습니다." } : PlanWork(city, site, site.Halt.Into, 0, site.Halt.Left, officerIds, null);
+        }
+
+        /// <returns>맡길 수 없으면 그 이유, 맡겼으면 null</returns>
+        public string Resume(string cityId, int plot, IReadOnlyList<string> officerIds)
+        {
+            CivicPlan plan = PlanResume(cityId, plot, officerIds);
+            if (plan.Error != null) return plan.Error;
+            Site site = City(cityId).Sites[plot];
+            Undertaking task = Work(plot, site.Halt.Into, site.Halt.Left, officerIds);
+            task.From = site.Halt;
+            site.Halt = null;
+            return Begin(City(cityId), plan, task);
+        }
+
+        private Undertaking Work(int plot, Facility into, double left, IReadOnlyList<string> officerIds)
+        {
+            List<Steward> hands = Hands(officerIds).OrderByDescending(h => h.Officer.Stats.Politics).ToList();
+            return new Undertaking { Plot = plot, Into = into, Hands = hands, Left = left, Pace = Pace(hands) };
         }
 
         private List<(NationCity, int, int)> Leaving(IReadOnlyCollection<Steward> hands, string to) => hands.Where(h => h.CityId != to).Select(h => City(h.CityId)).Distinct()
@@ -303,11 +398,8 @@ namespace Sam11.Core
         {
             CivicPlan plan = PlanBuild(cityId, plot, facilityId, officerIds);
             if (plan.Error != null) return plan.Error;
-            NationCity city = City(cityId);
-            city.Sites[plot].Facility = Find(facilityId);
-            List<Steward> hands = Hands(officerIds).OrderByDescending(h => h.Officer.Stats.Politics).ToList();
-            Begin(city, plan, new Undertaking { Plot = plot, Hands = hands, Left = Find(facilityId).Work, Pace = Pace(hands) });
-            return null;
+            Facility facility = City(cityId).Sites[plot].Facility = Find(facilityId);
+            return Begin(City(cityId), plan, Work(plot, facility, facility.Work, officerIds));
         }
 
         /// <summary>열흘에 하는 일의 양. 정치가 가장 높은 장수가 다 보태고 나머지는 거든다 (규칙서 RL-509).</summary>
@@ -323,7 +415,7 @@ namespace Sam11.Core
             Job job = Rules.Jobs.First(j => j.Id == jobId);
             Site site = plot.HasValue ? city.Sites[plot.Value] : null;
             List<Steward> hands = Hands(officerId == null ? new string[0] : new[] { officerId });
-            bool travels = hands.Any(h => h.CityId != cityId), ready = job.Facility == (site == null ? null : Standing(site));
+            bool travels = Travels(city, hands), ready = job.Facility == (site == null ? null : Standing(site)?.Kind);
             double amount = job.Amount * (hands.Count == 0 ? 1 : .5 + Civics.Of(job.Talent, hands[0].Officer.Stats) / 100.0);
             if (site != null && ready) amount *= Bonus(site, job.Facility, city, Standing);
             if (job.Yield == Yield.Troops) amount *= OrderShare(city) * TraitFactor(city, "recruitMultiplier", hands, cityId);
@@ -343,26 +435,33 @@ namespace Sam11.Core
             CivicPlan plan = PlanJob(cityId, plot, jobId, officerId);
             if (plan.Error != null) return plan.Error;
             Job job = Rules.Jobs.First(j => j.Id == jobId);
-            Begin(City(cityId), plan, new Undertaking { Plot = plot, Job = job, Hands = Hands(new[] { officerId }), Left = job.Turns, Pace = 1 });
-            return null;
+            return Begin(City(cityId), plan, new Undertaking { Plot = plot, Job = job, Hands = Hands(new[] { officerId }), Left = job.Turns, Pace = 1 });
         }
 
         // ── 장수 자동 고르기 (규칙서 RL-517) ─────────────────────────────
 
         /// <summary>그 시설을 지을 장수를 도시에 남은 할 일에 맞춰 고른다.</summary>
-        public Advice AdviseBuild(string cityId, int plot, string facilityId)
+        public Advice AdviseBuild(string cityId, int plot, string facilityId) => AdviseWork(City(cityId), plot, Find(facilityId).Gold, Find(facilityId).Work, "짓습니다");
+
+        /// <summary>그 시설을 키울 장수를 고른다.</summary>
+        public Advice AdviseGrow(string cityId, int plot) =>
+            City(cityId).Sites[plot].Facility?.Grown is Facility grown ? AdviseWork(City(cityId), plot, grown.Gold, grown.Work, "키웁니다") : new Advice();
+
+        /// <summary>멈춘 공사를 이어서 할 장수를 고른다.</summary>
+        public Advice AdviseResume(string cityId, int plot) =>
+            City(cityId).Sites[plot].Halt is Halt halt ? AdviseWork(City(cityId), plot, 0, halt.Left, "일합니다") : new Advice();
+
+        private Advice AdviseWork(NationCity city, int plot, int gold, double work, string verb)
         {
-            NationCity city = City(cityId);
-            Facility facility = Find(facilityId);
-            List<Steward> idle = Idle(cityId);
+            List<Steward> idle = Idle(city.Id);
             if (idle.Count == 0) return Borrow(city, Talent.Politics);
-            int left = city.Gold - facility.Gold;
+            int left = city.Gold - gold;
             Steward guard = Guard(city, idle, left);
             List<Steward> free = idle.Where(s => s != guard).ToList();
             int others = Waiting(city, plot, left - (guard == null ? 0 : Patrol.Gold));
             // 금이 모자라 아직 지을 수 없으면 한 명만 골라 걸리는 턴을 보여 준다.
             int most = left < 0 ? 1 : Math.Max(1, Math.Min(Rules.MostHands, free.Count - others));
-            int Turns(IEnumerable<Steward> hands) => (int)Math.Ceiling(facility.Work / Pace(hands) - 1e-9);
+            int Turns(IEnumerable<Steward> hands) => (int)Math.Ceiling(work / Pace(hands) - 1e-9);
             List<Steward> chosen = Groups(free, most).OrderBy(Turns).ThenBy(g => g.Count).ThenBy(g => g.Sum(s => s.Officer.Stats.Politics)).First();
             List<Steward> rest = free.Except(chosen).OrderByDescending(s => s.Officer.Stats.Politics).ToList();
             string who = Names(chosen), why;
@@ -371,7 +470,7 @@ namespace Sam11.Core
             else
             {
                 if (chosen.Count > 1)
-                    why = $"{(others > 0 ? "할 일보다 장수가 많아" : "지금 할 수 있는 다른 일이 없어")} {Korean.Subject(who)} 함께 짓습니다. 혼자보다 {free.Min(s => Turns(new[] { s })) - Turns(chosen)}턴 빠릅니다.";
+                    why = $"{(others > 0 ? "할 일보다 장수가 많아" : "지금 할 수 있는 다른 일이 없어")} {Korean.Subject(who)} 함께 {verb}. 혼자보다 {free.Min(s => Turns(new[] { s })) - Turns(chosen)}턴 빠릅니다.";
                 else if (rest.Count == 0) why = $"{Korean.Subject(who)} 혼자 맡습니다.";
                 else if (rest.FirstOrDefault(s => s.Officer.Stats.Politics > chosen[0].Officer.Stats.Politics && Turns(new[] { s }) == Turns(chosen)) is Steward able)
                     why = $"{Korean.Subject(who)} 맡아도 같은 턴에 끝나서, 정치가 더 높은 {Korean.Object(able.Officer.Name)} 아껴 둡니다.";
@@ -425,8 +524,9 @@ namespace Sam11.Core
         private int Waiting(NationCity city, int plot, int gold)
         {
             int count = 0;
-            IEnumerable<int> costs = city.Sites.Where(s => s.Plot.Index != plot).Select(s => s.Facility == null ? Choices(s).Min(f => f.Gold)
-                : s.Built && TaskAt(city.Id, s.Plot.Index) == null ? JobsOf(s.Facility).Select(j => j.Gold).DefaultIfEmpty(-1).Min() : -1).Where(c => c >= 0);
+            int Cost(Site s) => s.Facility == null ? Choices(s).Min(f => f.Gold) : TaskAt(city.Id, s.Plot.Index) != null ? -1 : s.Halt != null ? 0
+                : s.Facility.Grown != null ? Ungrowable(city, s) == null ? s.Facility.Grown.Gold : -1 : JobsOf(s.Facility).Select(j => j.Gold).DefaultIfEmpty(-1).Min();
+            IEnumerable<int> costs = city.Sites.Where(s => s.Plot.Index != plot).Select(Cost).Where(c => c >= 0);
             foreach (int cost in costs.OrderBy(c => c))
             {
                 gold -= cost;
@@ -456,17 +556,20 @@ namespace Sam11.Core
         {
             Steward one = Best(Stewards.Where(s => s.Task == null && Idle(s.CityId).Count > 1 && Leaving(new[] { s }, city.Id).Count == 0), talent);
             return one == null ? new Advice { Reason = Stewards.Any(s => s.Task == null) ? $"{city.Name}에 쉬는 장수가 없습니다. 다른 도시에서 부르려면 직접 고르세요." : null }
-                : new Advice { OfficerIds = new[] { one.Officer.Id }, Reason = $"{city.Name}에 쉬는 장수가 없어 {City(one.CityId).Name}에 있는 {Korean.Object(one.Officer.Name)} 부릅니다. 오는 데 한 턴이 더 걸립니다." };
+                : new Advice { OfficerIds = new[] { one.Officer.Id }, Reason = $"{city.Name}에 쉬는 장수가 없어 {City(one.CityId).Name}에 있는 {Korean.Object(one.Officer.Name)} 부릅니다. {(Travels(city, new[] { one }) ? "오는 데 한 턴이 더 걸립니다." : "역참이 있어 바로 일을 시작합니다.")}" };
         }
 
-        private void Begin(NationCity city, CivicPlan plan, Undertaking task)
+        private string Begin(NationCity city, CivicPlan plan, Undertaking task)
         {
             city.Gold -= plan.Gold;
+            task.Gold = plan.Gold;
+            task.Fresh = true;
             task.CityId = city.Id;
             task.Travel = plan.Travels ? 1 : 0;
             task.Amount = plan.Amount;
             foreach (Steward hand in task.Hands) hand.Task = task;
             _tasks.Add(task);
+            return null;
         }
 
         private List<Steward> Hands(IEnumerable<string> officerIds) => officerIds.Distinct().Select(id => Stewards.First(s => s.Officer.Id == id)).ToList();
@@ -475,12 +578,27 @@ namespace Sam11.Core
             : hands.FirstOrDefault(h => h.Task != null) is Steward busy ? $"{Korean.Topic(busy.Officer.Name)} 다른 일을 하고 있습니다."
             : city.Gold < gold ? $"금이 {gold - city.Gold:N0} 모자랍니다." : null;
 
-        /// <summary>하던 일을 그만둔다. 짓던 시설은 사라지고 금은 돌아오지 않는다 (규칙서 RL-513).</summary>
+        /// <summary>
+        /// 하던 일을 그만둔다 (규칙서 RL-513). 이번 턴에 맡긴 일이면 금을 돌려받고 맡기기 전으로 돌아간다.
+        /// 그 뒤에는 금이 돌아오지 않는다. 짓던 시설은 사라지고, 키우던 시설은 그대로 남는다.
+        /// </summary>
         public void Stop(Undertaking task)
         {
             if (!_tasks.Remove(task)) return;
             foreach (Steward hand in task.Hands) hand.Task = null;
-            if (task.Job == null) City(task.CityId).Sites[task.Plot.Value].Facility = null;
+            if (task.Fresh) City(task.CityId).Gold += task.Gold;
+            if (task.Into == null) return;
+            Site site = City(task.CityId).Sites[task.Plot.Value];
+            if (task.Fresh && task.From != null) site.Halt = task.From;
+            else if (!site.Built) site.Facility = null;
+        }
+
+        /// <summary>짓거나 키우는 일에서 장수만 뺀다. 한 만큼은 땅에 남는다 (규칙서 RL-519).</summary>
+        public void Withdraw(Undertaking task)
+        {
+            if (task.Into == null || !_tasks.Remove(task)) return;
+            foreach (Steward hand in task.Hands) hand.Task = null;
+            City(task.CityId).Sites[task.Plot.Value].Halt = new Halt { Into = task.Into, Left = task.Left };
         }
 
         /// <summary>지은 시설을 허문다. 그 시설에 맡긴 일도 그만둔다.</summary>
@@ -491,6 +609,7 @@ namespace Sam11.Core
             Site site = City(cityId).Sites[plot];
             site.Facility = null;
             site.Built = false;
+            site.Halt = null;
         }
 
         // ── 열흘 ─────────────────────────────
@@ -524,10 +643,11 @@ namespace Sam11.Core
 
         private void Work(Undertaking task, List<CivicEvent> events)
         {
+            task.Fresh = false;
+            foreach (Steward hand in task.Hands) hand.CityId = task.CityId;
             if (task.Travel > 0)
             {
                 task.Travel--;
-                if (task.Travel == 0) foreach (Steward hand in task.Hands) hand.CityId = task.CityId;
                 return;
             }
             task.Left -= task.Pace;
@@ -539,7 +659,15 @@ namespace Sam11.Core
             if (task.Job == null)
             {
                 Site site = city.Sites[task.Plot.Value];
+                string from = site.Facility.Name;
+                bool grown = site.Facility != task.Into;
+                site.Facility = task.Into;
                 site.Built = true;
+                if (grown)
+                {
+                    events.Add(new CivicEvent { Kind = CivicEventKind.Grown, CityId = city.Id, Plot = task.Plot, Text = $"{Korean.Subject(who)} {city.Name}의 {Korean.Object(from)} {Korean.Toward(task.Into.Name)} 키웠습니다." });
+                    return;
+                }
                 events.Add(new CivicEvent { Kind = CivicEventKind.Built, CityId = city.Id, Plot = task.Plot, Text = $"{Korean.Subject(who)} {city.Name}에 {Korean.Object(site.Facility.Name)} 다 지었습니다." });
                 return;
             }

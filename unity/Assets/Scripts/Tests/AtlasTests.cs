@@ -248,7 +248,7 @@ namespace Sam11.View.Tests
             string Read(string name) => File.ReadAllText(Path.Combine(Application.streamingAssetsPath, "Data", name));
             GameData data = GameData.Load(Read, "battle-puyang.json");
             var nation = new Nation(Read, _map, data.Officers, 1);
-            foreach (string name in nation.Rules.Facilities.Select(f => f.Id).Concat(new[] { "paddy", "work", "quay" }))
+            foreach (string name in nation.Rules.Facilities.Select(f => f.Id).Concat(new[] { "paddy", "great_paddy", "work", "quay" }))
                 Assert.IsNotNull(Resources.Load<GameObject>("Models/site_" + name), name);
             var root = new GameObject("시설 시험");
             try

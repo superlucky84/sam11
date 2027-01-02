@@ -84,7 +84,7 @@ namespace Sam11.View
 
         /// <summary>그 땅에 보일 모델의 이름. 빈 땅이면 null</summary>
         public static string ModelOf(Site site) => site.Facility == null ? null : !site.Built ? "work"
-            : site.Facility.Id == "farm" && site.Plot.Land == LandKind.Waterside ? "paddy" : site.Facility.Id;
+            : site.Plot.Land == LandKind.Waterside && site.Facility.Kind.Id == "farm" ? site.Facility.Base == null ? "paddy" : "great_paddy" : site.Facility.Id;
 
         public void Light(int plot, Glow glow)
         {

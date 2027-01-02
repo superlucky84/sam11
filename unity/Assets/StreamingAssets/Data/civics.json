@@ -1,5 +1,6 @@
 {
   "work": { "helper": 0.35, "most": 3 },
+  "grow": { "order": 75 },
   "land": { "riversideHarvest": 1.2 },
   "city": { "monthlyGold": 250, "harvest": 1200 },
   "army": { "troopsPerFood": 40, "desertion": 0.1, "hungerOrder": 8 },
@@ -9,15 +10,19 @@
     { "id": "farm", "name": "농장", "summary": "석 달마다 병량을 거둡니다. 강가에서는 더 많이 거둡니다.", "land": ["field", "waterside"], "gold": 400, "work": 150, "harvest": 1600 },
     { "id": "granary", "name": "곡창", "summary": "이웃한 농장의 수확을 늘립니다.", "land": ["field", "foothill"], "gold": 300, "work": 110 },
     { "id": "dock", "name": "나루", "summary": "달마다 금이 조금 들어오고, 이웃한 시장의 금을 늘립니다.", "land": ["waterside"], "gold": 500, "work": 200, "monthlyGold": 60 },
+    { "id": "station", "name": "역참", "summary": "이웃한 시장의 금을 늘리고, 다른 도시에서 부른 장수가 바로 일을 시작합니다.", "land": ["field"], "gold": 400, "work": 150, "welcomes": true },
     { "id": "barracks", "name": "병영", "summary": "병사를 모읍니다. 이웃한 농장에서 병사가 농사를 돕습니다.", "land": ["field", "foothill"], "gold": 500, "work": 200 },
     { "id": "smithy", "name": "대장간", "summary": "창, 극, 노를 만듭니다.", "land": ["field", "foothill"], "gold": 500, "work": 200 },
     { "id": "mine", "name": "광산", "summary": "달마다 금이 조금 들어오고, 이웃한 대장간이 무기를 더 만듭니다.", "land": ["foothill"], "gold": 600, "work": 260, "monthlyGold": 60 },
-    { "id": "stable", "name": "마구간", "summary": "군마를 기릅니다.", "land": ["field"], "gold": 600, "work": 200 }
+    { "id": "stable", "name": "마구간", "summary": "군마를 기릅니다.", "land": ["field"], "gold": 600, "work": 200 },
+    { "id": "great_market", "base": "market", "name": "큰 시장", "summary": "시장 둘 몫의 금이 달마다 들어옵니다.", "land": [], "gold": 700, "work": 260, "monthlyGold": 260 },
+    { "id": "great_farm", "base": "farm", "name": "큰 농장", "summary": "농장 둘 몫의 병량을 석 달마다 거둡니다.", "land": [], "gold": 500, "work": 190, "harvest": 3200 }
   ],
   "links": [
     { "name": "곳간", "facility": "farm", "with": "granary", "bonus": 0.3 },
     { "name": "둔전", "facility": "farm", "with": "barracks", "bonus": 0.2 },
     { "name": "뱃길", "facility": "market", "with": "dock", "bonus": 0.3 },
+    { "name": "길손", "facility": "market", "with": "station", "bonus": 0.3 },
     { "name": "쇳돌", "facility": "smithy", "with": "mine", "bonus": 0.5 },
     { "name": "말먹이", "facility": "stable", "with": "farm", "bonus": 0.3 }
   ],

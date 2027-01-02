@@ -48,6 +48,15 @@ namespace Sam11.Core
         public double Work;
         public double MonthlyGold;
         public double Harvest;
+        /// <summary>키운 시설이면 키우기 전의 시설 (규칙서 RL-518). 아니면 null</summary>
+        public Facility Base;
+        /// <summary>키우면 되는 시설. 더 키울 수 없으면 null</summary>
+        public Facility Grown;
+        /// <summary>다른 도시에서 부른 장수가 오는 턴 없이 일을 시작한다 (규칙서 RL-510).</summary>
+        public bool Welcomes;
+
+        /// <summary>이어짐과 일에서 같은 것으로 치는 시설. 키워도 시장은 시장이다.</summary>
+        public Facility Kind => Base ?? this;
     }
 
     /// <summary>이웃한 두 시설의 이어짐 (규칙서 RL-504). Facility가 With와 이웃하면 Bonus만큼 나아진다.</summary>
@@ -82,6 +91,8 @@ namespace Sam11.Core
         public double Helper;
         /// <summary>함께 지을 수 있는 장수의 수</summary>
         public int MostHands;
+        /// <summary>시설을 키우기 시작하는 데 필요한 치안</summary>
+        public int GrowOrder;
         public double RiversideHarvest;
         /// <summary>시설이 없어도 도시에 들어오는 금과 병량</summary>
         public double CityGold, CityHarvest;
@@ -105,11 +116,18 @@ namespace Sam11.Core
                 Id = f["id"].AsString, Name = f["name"].AsString, Summary = f["summary"].AsString,
                 Land = f["land"].Items.Select(GameData.ReadEnum<LandKind>).ToList(), Gold = f["gold"].AsInt, Work = f["work"].AsDouble,
                 MonthlyGold = f.Find("monthlyGold")?.AsDouble ?? 0, Harvest = f.Find("harvest")?.AsDouble ?? 0,
+                Welcomes = f.Find("welcomes")?.AsBool ?? false,
             }).ToList();
             Facility Of(JsonValue id) => facilities.FirstOrDefault(f => f.Id == id.AsString) ?? throw new FormatException($"모르는 시설 {id.AsString}");
+            foreach (JsonValue f in json["facilities"].Items.Where(f => f.Find("base") != null))
+            {
+                Facility grown = Of(f["id"]), from = Of(f["base"]);
+                grown.Base = from;
+                from.Grown = grown;
+            }
             return new Civics
             {
-                Helper = json["work"]["helper"].AsDouble, MostHands = json["work"]["most"].AsInt,
+                Helper = json["work"]["helper"].AsDouble, MostHands = json["work"]["most"].AsInt, GrowOrder = json["grow"]["order"].AsInt,
                 RiversideHarvest = json["land"]["riversideHarvest"].AsDouble,
                 CityGold = city["monthlyGold"].AsDouble, CityHarvest = city["harvest"].AsDouble,
                 TroopsPerFood = army["troopsPerFood"].AsDouble, Desertion = army["desertion"].AsDouble, HungerOrder = army["hungerOrder"].AsInt,

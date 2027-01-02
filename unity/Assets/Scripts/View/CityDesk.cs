@@ -163,13 +163,15 @@ namespace Sam11.View
             Suggest();
         }
 
-        /// <summary>고른 시설이나 일을 맡을 장수를 자동으로 고른다. 직접 고른 장수는 건드리지 않는다.</summary>
+        /// <summary>고른 시설이나 일, 이 땅의 멈춘 공사나 키우기를 맡을 장수를 자동으로 고른다. 직접 고른 장수는 건드리지 않는다.</summary>
         private void Suggest()
         {
             if (!_auto) return;
             _hands.Clear();
             _why = null;
-            Advice advice = _job != null ? _nation.AdviseJob(_city, _job) : _facility != null ? _nation.AdviseBuild(_city, _plot.Value, _facility) : null;
+            Site site = _plot.HasValue ? City.Sites[_plot.Value] : null;
+            Advice advice = _job != null ? _nation.AdviseJob(_city, _job) : _facility != null ? _nation.AdviseBuild(_city, _plot.Value, _facility)
+                : site?.Halt != null ? _nation.AdviseResume(_city, _plot.Value) : site != null && _nation.Ungrowable(City, site) == null ? _nation.AdviseGrow(_city, _plot.Value) : null;
             if (advice == null) return;
             _hands.AddRange(advice.OfficerIds);
             _why = advice.Reason;
@@ -251,9 +253,12 @@ namespace Sam11.View
 
         private string What(Undertaking task)
         {
-            string what = task.Job?.Name ?? _nation.City(task.CityId).Sites[task.Plot.Value].Facility.Name + " 짓기";
+            string what = task.Job?.Name ?? What(_nation.City(task.CityId).Sites[task.Plot.Value]);
             return task.Travel > 0 ? what + " (가는 중)" : what;
         }
+
+        /// <summary>그 땅에서 하는 공사. 다 지은 시설이면 키우는 것이다.</summary>
+        private static string What(Site site) => site.Facility.Name + (site.Built ? " 키우기" : " 짓기");
 
         private IEnumerable<Entry> Cities() => _nation.Cities.Select(c =>
         {
@@ -271,6 +276,8 @@ namespace Sam11.View
             _modes.Clear();
             var rows = _nation.Tasks.Select(t => (t.Hands[0].Officer.Name + (t.Hands.Count > 1 ? $" 외 {t.Hands.Count - 1}" : ""),
                 $"{_nation.City(t.CityId).Name} {What(t)} · {t.TurnsLeft}턴", Hud.Green, (Action)(() => Pick(t.CityId, t.Plot, true)))).ToList();
+            foreach (NationCity city in _nation.Cities)
+                rows.AddRange(city.Sites.Where(s => s.Halt != null).Select(s => ("멈춘 공사", $"{city.Name} {What(s)}", Hud.Red, (Action)(() => Pick(city.Id, s.Plot.Index, true)))));
             List<Steward> idle = _nation.Stewards.Where(s => s.Task == null).ToList();
             if (idle.Count > 0) rows.Add(("쉬는 중", Names(idle), Hud.Gold, () => Pick(idle[0].CityId, null, true)));
             Hud.Rows(_rows, $"나라 살림 · {Words.Of(_nation.Date)}", rows);
@@ -354,6 +361,7 @@ namespace Sam11.View
             if (patrol != null)
             {
                 card.Forecast.Add($"{Korean.Subject(patrol.Hands[0].Officer.Name)} 순찰하고 있습니다. 치안 +{patrol.Amount}");
+                card.Rows.Add(Quit(patrol, "순찰 그만두기"));
                 return card;
             }
             card.Lists.Add(Hands(Talent.Might, false, "순찰 보낼 장수"));
@@ -370,7 +378,7 @@ namespace Sam11.View
 
         private Choice Start(string what, CivicPlan plan, Func<string> act) => new Choice
         {
-            Text = plan.Turns > 0 ? $"{what} (금 {plan.Gold:N0}, {plan.Turns}턴)" : what, Strong = true, Blocked = plan.Error, Do = () => Do(act()),
+            Text = plan.Turns > 0 ? plan.Gold > 0 ? $"{what} (금 {plan.Gold:N0}, {plan.Turns}턴)" : $"{what} ({plan.Turns}턴)" : what, Strong = true, Blocked = plan.Error, Do = () => Do(act()),
         };
 
         /// <summary>빈 땅. 시설마다 이 자리에 지으면 늘어나는 것을 견주어 고른다.</summary>
@@ -399,19 +407,25 @@ namespace Sam11.View
             if (_facility == null) return card;
             Facility chosen = _nation.Find(_facility);
             CivicPlan plan = _nation.PlanBuild(city.Id, at, _facility, _hands);
-            Ledger now = _nation.LedgerOf(city);
-            card.Lists.Add(Hands(Talent.Politics, true));
-            card.Widths = new[] { 118f, 76, 76, 76 };
-            card.Table.Add(new[] { "", "지금", "지은 뒤", "" });
-            card.Table.Add(new[] { "금", $"{city.Gold:N0}", $"{city.Gold - plan.Gold:N0}", $"−{plan.Gold:N0}" });
-            if (plan.MonthlyGold != 0) card.Table.Add(new[] { "달마다 금", $"{now.MonthlyGold:N0}", $"{now.MonthlyGold + plan.MonthlyGold:N0}", $"+{plan.MonthlyGold:N0}" });
-            if (plan.Harvest != 0) card.Table.Add(new[] { "추수마다 병량", $"{now.Harvest:N0}", $"{now.Harvest + plan.Harvest:N0}", $"+{plan.Harvest:N0}" });
-            card.Forecast.AddRange(Why);
+            Compare(card, city, plan, "지은 뒤");
             card.Forecast.Add(chosen.Summary);
             card.Forecast.AddRange(plan.Links.Select(l => Say(city, l, at, chosen)).Distinct());
             card.Forecast.AddRange(Gone(plan));
             card.Rows.Add((null, new List<Choice> { Start("짓기", plan, () => _nation.Build(city.Id, at, _facility, _hands)) }));
             return card;
+        }
+
+        /// <summary>공사를 맡길 장수와, 공사가 끝나면 달라지는 금과 수입</summary>
+        private void Compare(Card card, NationCity city, CivicPlan plan, string after)
+        {
+            Ledger now = _nation.LedgerOf(city);
+            card.Lists.Add(Hands(Talent.Politics, true));
+            card.Widths = new[] { 118f, 76, 76, 76 };
+            card.Table.Add(new[] { "", "지금", after, "" });
+            if (plan.Gold > 0) card.Table.Add(new[] { "금", $"{city.Gold:N0}", $"{city.Gold - plan.Gold:N0}", $"−{plan.Gold:N0}" });
+            if (plan.MonthlyGold != 0) card.Table.Add(new[] { "달마다 금", $"{now.MonthlyGold:N0}", $"{now.MonthlyGold + plan.MonthlyGold:N0}", $"+{plan.MonthlyGold:N0}" });
+            if (plan.Harvest != 0) card.Table.Add(new[] { "추수마다 병량", $"{now.Harvest:N0}", $"{now.Harvest + plan.Harvest:N0}", $"+{plan.Harvest:N0}" });
+            card.Forecast.AddRange(Why);
         }
 
         /// <summary>그 자리에 지으면 얻는 것을 한 줄로</summary>
@@ -420,7 +434,7 @@ namespace Sam11.View
             var parts = new List<string>();
             if (plan.MonthlyGold > 0) parts.Add($"달마다 금 +{plan.MonthlyGold:N0}");
             if (plan.Harvest > 0) parts.Add($"추수 +{plan.Harvest:N0}");
-            if (parts.Count == 0) parts.Add(facility.Id == "granary" ? "이웃한 농장이 없음" : facility.Id == "barracks" ? "병사를 모음" : facility.Id == "smithy" ? "창·극·노" : facility.Id == "stable" ? "군마" : "");
+            if (parts.Count == 0) parts.Add(facility.Id == "granary" ? "이웃한 농장이 없음" : facility.Id == "station" ? "부른 장수가 바로 일함" : facility.Id == "barracks" ? "병사를 모음" : facility.Id == "smithy" ? "창·극·노" : facility.Id == "stable" ? "군마" : "");
             parts.AddRange(plan.Links.Select(l => l.Link.Name).Distinct());
             return string.Join(" · ", parts);
         }
@@ -440,8 +454,12 @@ namespace Sam11.View
             var card = new Card { Title = $"{city.Name}의 {site.Facility.Name}", Accent = site.Built ? Hud.Gold : Hud.Green, Lines = { $"{Words.Of(site.Plot.Land)} · {site.Facility.Summary}" } };
             if (!site.Built)
             {
-                card.Lines.Add($"{Korean.Subject(Names(task.Hands))} 짓고 있습니다. {task.TurnsLeft}턴 남았습니다." + (task.Travel > 0 ? " 아직 오는 중입니다." : ""));
-                card.Rows.Add(Undo("그만 짓기", "쓴 금은 돌아오지 않습니다.", () => _nation.Stop(task)));
+                if (task != null) AtWork(card, task, "짓고", "그만 짓기");
+                else
+                {
+                    Resume(card, city, site, "이어서 짓기", "지은 뒤");
+                    card.Rows.Add(Undo("허물기", "쓴 금은 돌아오지 않습니다.", () => _nation.Demolish(city.Id, at)));
+                }
                 return card;
             }
             (int gold, int harvest) = _nation.Worth(city.Id, at);
@@ -449,12 +467,19 @@ namespace Sam11.View
             if (harvest > 0) card.Lines.Add($"도시의 수확 가운데 {Korean.Object(harvest.ToString("N0"))} 보탭니다.");
             foreach (string line in _nation.LinksAt(city, site).Select(l => Say(city, l, at, site.Facility)).Distinct()) card.Lines.Add("→ " + line);
             List<Job> jobs = _nation.JobsOf(site.Facility).ToList();
+            if (task?.Into != null)
+            {
+                AtWork(card, task, $"{Korean.Toward(task.Into.Name)} 키우고", "그만 키우기");
+                return card;
+            }
             if (task != null)
             {
                 card.Forecast.Add($"{Korean.Subject(task.Hands[0].Officer.Name)} {Korean.Object(task.Job.Name)} 맡았습니다. {task.TurnsLeft}턴 뒤 {Words.Of(task.Job.Yield)} +{task.Amount:N0}");
-                card.Rows.Add(Undo("그만두기", "쓴 금은 돌아오지 않습니다.", () => _nation.Stop(task)));
+                card.Rows.Add(Quit(task, "그만두기"));
                 return card;
             }
+            if (site.Halt != null) Resume(card, city, site, "이어서 키우기", "키운 뒤");
+            else if (site.Facility.Grown != null) Grow(card, city, site);
             if (jobs.Count > 1)
                 card.Lists.Add(("무엇을 시킬까요", jobs.Select(j => new Entry
                 {
@@ -478,6 +503,64 @@ namespace Sam11.View
             }
             card.Rows.Add(Undo("허물기", "쓴 금은 돌아오지 않습니다." + (harvest > 0 ? $" 수확이 {harvest:N0} 줄어듭니다." : "") + (gold > 0 ? $" 금 수입이 {gold:N0} 줄어듭니다." : ""), () => _nation.Demolish(city.Id, at)));
             return card;
+        }
+
+        /// <summary>그 자리에서 더 크게 키우기 (규칙서 RL-518). 조건이 모자라면 무엇이 모자란지만 보인다.</summary>
+        private void Grow(Card card, NationCity city, Site site)
+        {
+            int at = site.Plot.Index;
+            Facility grown = site.Facility.Grown;
+            string what = $"{Korean.Toward(grown.Name)} 키우기";
+            CivicPlan plan = _nation.PlanGrow(city.Id, at, _hands);
+            if (_nation.Ungrowable(city, site) == null)
+            {
+                Compare(card, city, plan, "키운 뒤");
+                card.Forecast.Add("키우는 동안에도 수입은 그대로 들어옵니다.");
+                card.Forecast.AddRange(Gone(plan));
+                card.Rows.Add((null, new List<Choice> { Start(what, plan, () => _nation.Grow(city.Id, at, _hands)) }));
+                return;
+            }
+            string Need(bool met, string need) => (met ? "○ " : "× ") + need;
+            card.Forecast.Add($"{Korean.Toward(grown.Name)} 키우면 두 배를 거둡니다. 금 {Korean.Subject(grown.Gold.ToString("N0"))} 들고, 아래가 모두 갖춰져야 합니다.");
+            card.Forecast.Add(Need(_nation.LinksAt(city, site).Any(l => l.Plot == at), $"이웃한 땅에 {Korean.Or(_nation.Partners(grown).Select(f => f.Name))}"));
+            card.Forecast.Add(Need(city.Order >= _nation.Rules.GrowOrder, $"치안 {_nation.Rules.GrowOrder} 이상 (지금 {city.Order})"));
+            card.Rows.Add((null, new List<Choice> { new Choice { Text = what, Strong = true, Blocked = "" } }));
+        }
+
+        /// <summary>장수를 빼서 멈춘 공사를 잇기 (규칙서 RL-519)</summary>
+        private void Resume(Card card, NationCity city, Site site, string what, string after)
+        {
+            int at = site.Plot.Index;
+            CivicPlan plan = _nation.PlanResume(city.Id, at, _hands);
+            card.Lines.Add("장수를 빼서 공사가 멈췄습니다. 한 만큼은 남아 있고, 이어서 하면 금이 들지 않습니다.");
+            Compare(card, city, plan, after);
+            card.Forecast.AddRange(Gone(plan));
+            card.Rows.Add((null, new List<Choice> { Start(what, plan, () => _nation.Resume(city.Id, at, _hands)) }));
+        }
+
+        /// <summary>하고 있는 공사</summary>
+        private void AtWork(Card card, Undertaking task, string doing, string quit)
+        {
+            card.Lines.Add($"{Korean.Subject(Names(task.Hands))} {doing} 있습니다. {task.TurnsLeft}턴 남았습니다." + (task.Travel > 0 ? " 아직 오는 중입니다." : ""));
+            if (!task.Fresh && !_sure) card.Forecast.Add("장수를 빼면 공사가 멈춥니다. 한 만큼은 남아, 나중에 금 없이 이어서 할 수 있습니다.");
+            card.Rows.Add(Quit(task, quit));
+        }
+
+        /// <summary>맡긴 일 물리기 (규칙서 RL-513). 이번 턴에 맡겼으면 금을 돌려받고, 그 뒤에는 장수만 빼거나 그만둔다.</summary>
+        private (string, List<Choice>) Quit(Undertaking task, string what)
+        {
+            Choice Now(string text, Action act) => new Choice
+            {
+                Text = text, Do = () =>
+                {
+                    act();
+                    Do(null);
+                },
+            };
+            if (task.Fresh) return (null, new List<Choice> { Now($"취소 (금 {task.Gold:N0} 돌려받음)", () => _nation.Stop(task)) });
+            (string about, List<Choice> choices) = Undo(what, "쓴 금은 돌아오지 않습니다.", () => _nation.Stop(task));
+            if (!_sure && task.Into != null) choices.Insert(0, Now("장수 빼기", () => _nation.Withdraw(task)));
+            return (about, choices);
         }
 
         private static int Held(NationCity city, Yield yield) =>
@@ -526,7 +609,7 @@ namespace Sam11.View
             {
                 Vector3 at = _estates[city.Id].At(site.Plot.Index) + Vector3.back * 17;
                 Undertaking task = _nation.TaskAt(city.Id, site.Plot.Index);
-                Add(city.Id, site.Plot.Index, at, site.Facility.Name + (task == null ? "" : $" {task.TurnsLeft}턴"), !site.Built ? Hud.Green : task != null ? Hud.Gold : Hud.Paper, 11);
+                Add(city.Id, site.Plot.Index, at, (task?.Into ?? site.Facility).Name + (task != null ? $" {task.TurnsLeft}턴" : site.Halt == null ? "" : site.Built ? " · 키우기 멈춤" : " 멈춤"), site.Halt != null ? Hud.Red : !site.Built ? Hud.Green : task != null ? Hud.Gold : Hud.Paper, 11);
                 foreach (LinkMade link in _nation.LinksAt(city, site).Where(l => l.Plot == site.Plot.Index))
                     Add(city.Id, -1, (_estates[city.Id].At(link.Plot) + _estates[city.Id].At(link.Partner)) / 2, link.Link.Name, Hud.Green, 10);
             }

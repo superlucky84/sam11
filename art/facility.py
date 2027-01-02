@@ -360,6 +360,134 @@ def horses(seed):
     return m
 
 
+def station(seed):
+    """역참: 길손이 묵는 객사와 갈아탈 말, 소식을 알리는 망루와 말뚝 울타리"""
+    m = City(seed)
+    pad(m, YARD)
+    m.next()                                # 문에서 마당을 지나는 길
+    m.sheet([[(x, y, .058) for x in (-.24, 0, .24)] for y in np.linspace(-1.70, .36, 8)], STREET)
+    m.next()
+    m.box((0, .92, .06), (1.72, .84, .10), STONE)
+    pavilion(m, (0, .92, .11), .74, 2, TILE, REDWOOD, h=.34, deep=.72)
+    for s in (-1, 1):                       # 객사의 두 날개
+        m.next()
+        cottage(m, (s * .74, .92, .11), .66, .44, .27, .22)
+        cottage(m, (s * 1.34, .18, 0), .92, .36, .25, .20, -s * math.pi / 2)
+    m.next()                                # 말을 매는 헛간
+    for i in range(5):
+        m.tube((-1.28 + .22 * i, -.84, 0), (-1.28 + .22 * i, -.84, .22), .018, .016, DARKWOOD, 4, False)
+    m.box((-.84, -.50, .12), (.98, .03, .24), DARKWOOD)
+    gable(m, (-.84, -.67, .23), .98, .34, .15, THATCH, 0, DARKWOOD, .06, THATCH)
+    for x, y, rz in ((-1.14, -.72, 1.5), (-.80, -.74, 1.7), (-.50, -.70, 1.4), (-.44, -1.10, .3), (.02, -.56, 1.5)):
+        horse(m, x, y, rz)
+    tower(m, 1.06, -.66, .32, .78, Style(DARKWOOD, battlement='none'), top='thatch')
+    flag(m, 1.06, -.66, 1.72, .30)
+    cart(m, .40, -.26, 1.9), cart(m, .56, -1.14, .4)
+    crates(m, .62, .22, 6), crates(m, -.64, .26, 5), crates(m, .30, -1.30, 4)
+    m.next()                                # 우물
+    m.tube((-.42, -.08, 0), (-.42, -.08, .13), .11, .11, STONE, 8)
+    for x in (-.52, -.32):
+        m.tube((x, -.08, 0), (x, -.08, .32), .012, .012, DARKWOOD, 4, False)
+    gable(m, (-.42, -.08, .30), .24, .18, .08, THATCH, 0, DARKWOOD, .03, THATCH)
+    m.next()                                # 길가의 문
+    for x in (-.32, .32):
+        m.tube((x, -1.62, 0), (x, -1.62, .46), .030, .026, REDWOOD, 6)
+    m.box((0, -1.62, .43), (.80, .05, .06), REDWOOD)
+    gable(m, (0, -1.62, .46), .78, .12, .10, TILE)
+    fence(m, [(-.36, -1.62), (-1.50, -.96), (-1.62, .72)], closed=False), fence(m, [(.36, -1.62), (1.50, -.96), (1.62, .72)], closed=False)
+    for x, y in ((-1.30, 1.06), (1.30, 1.06), (-.06, 1.62)):
+        m.next(), tree(m, x, y, 0, 1.15)
+    return m
+
+
+def great_market(seed):
+    """큰 시장: 세 층 시루를 두 층 상점이 둘러싸고, 천막이 줄지어 선다"""
+    m = City(seed)
+    pad(m, STREET, .95)
+    m.next()
+    m.box((0, .22, .09), (1.16, 1.16, .16), STONE, taper=.06)
+    m.box((0, -.46, .05), (.44, .26, .08), STONE)
+    pavilion(m, (0, .22, .17), .86, 3, TILE, REDWOOD, h=.42)
+    for s in (-1, 1):
+        for y in (-.48, .22, .92):          # 거리를 보는 두 층 상점
+            m.next()
+            hall(m, (s * 1.50, y, 0), .58, .36, .27, .14, TILE, REDWOOD, -s * math.pi / 2, .10, .06, .020, 3, .5)
+            hall(m, (s * 1.50, y, .34), .50, .30, .22, .20, TILE, PLASTER, -s * math.pi / 2, .11, .08, .020, 3, .5)
+        for i in range(4):                  # 두 줄의 천막
+            stall(m, s * .44, -.66 - .27 * i)
+            stall(m, s * .84, -.60 - .27 * i) if i < 3 else None
+        stall(m, s * 1.00, .02), stall(m, s * 1.00, .44), stall(m, s * 1.00, .84)
+        m.next()
+        cottage(m, (s * .78, 1.36, 0), .62, .36, .30, .22)
+        flag(m, s * .68, -.22, 1.05, .26), flag(m, s * .68, .86, 1.05, .26), flag(m, s * .52, -1.58, .85, .24)
+    m.next()
+    hall(m, (0, 1.58, 0), .62, .34, .30, .26, TILE, REDWOOD, 0, .11, .08, .020, 3, .5)
+    m.next()                                # 세 칸 패루
+    for x, h in ((-.50, .46), (-.20, .62), (.20, .62), (.50, .46)):
+        m.tube((x, -1.70, 0), (x, -1.70, h), .030, .026, REDWOOD, 6)
+    m.box((0, -1.70, .57), (.50, .06, .08), REDWOOD), gable(m, (0, -1.70, .62), .50, .14, .13, TILE)
+    for s in (-1, 1):
+        m.box((s * .36, -1.70, .42), (.34, .05, .06), REDWOOD), gable(m, (s * .37, -1.70, .46), .30, .12, .10, TILE)
+    crates(m, .30, 1.10, 7), crates(m, -.34, 1.12, 7), crates(m, 1.14, -.92, 6), crates(m, -1.14, -.94, 6)
+    cart(m, .05, -.82, 1.6), cart(m, -.08, -1.26, 1.4), cart(m, -.62, .98, .3), cart(m, .66, .44, 1.8)
+    for x, y in ((-1.16, 1.28), (1.16, 1.28)):
+        m.next(), tree(m, x, y, 0, 1.0)
+    return m
+
+
+def great_farm(seed, wet=False):
+    """큰 농장: 빈틈없는 밭 가운데에 안채와 곳간, 높은 물레방아나 타작마당"""
+    m = City(seed)
+    m.kind = 'willow' if wet else 'round'
+    r = m.r
+    for y in (-1.50, -1.02, -.54, -.06, .42, .90, 1.38):
+        w = half(abs(y) + .22) - .02
+        x = -w
+        while x < w - .2:
+            d = min(r.uniform(.56, .86), w - x)
+            if w - x - d < .30:
+                d = w - x
+            inside = abs(x + d / 2) < .80 and -.20 < y < 1.0
+            if not inside:
+                field(m, x + d / 2, y, d - .08, .40, 0, r.choice((PADDY, PADDY, CROP)) if wet else CROP)
+            x += d
+    m.next()
+    m.sheet([[(px, py, .056) for px in np.linspace(-.74, .74, 6)] for py in np.linspace(-.24, 1.10, 6)], YARD)
+    m.next()                                # 안채와 두 행랑
+    m.box((0, .82, .05), (.84, .48, .08), STONE)
+    hall(m, (0, .82, .08), .70, .36, .32, .30, TILE, PLASTER, 0, .13, .09, .022, 4, .6)
+    cottage(m, (-.58, .52, 0), .52, .28, .24, .20, math.pi / 2, PLASTER, THATCH, THATCH)
+    silo(m, .46, .34, .21, .48), silo(m, .62, .84, .19, .44)
+    for x, y, s in ((-.20, .30, 1.1), (.02, .38, .9), (-.34, .04, .8)):
+        m.next()
+        m.tube((x, y, 0), (x, y, .20 * s), .13 * s, .11 * s, THATCH, 9, False)
+        m.tube((x, y, .20 * s), (x, y, .36 * s), .14 * s, .015, THATCH, 9, False)
+    cart(m, .12, .04, .4), cart(m, .50, -.06, 2.7)
+    m.next()
+    fence(m, [(-.78, -.24), (-.78, 1.10), (.78, 1.10), (.78, -.24)], closed=False)
+    if wet:                                 # 물길과 큰 물레방아
+        m.next()
+        m.sheet([[(-.02 + k * .07 + .04 * math.sin(y * 3), y, .062) for k in (1, -1)] for y in np.linspace(-.26, -1.70, 12)], WATER)
+        m.next()
+        at = (.22, -.66, .30)
+        for i in range(14):
+            a = i * math.pi / 7
+            p = (at[0], at[1] + .30 * math.cos(a), at[2] + .30 * math.sin(a))
+            m.tube(at, p, .010, .010, DARKWOOD, 3, False)
+            m.box(p, (.15, .06, .014), DARKWOOD)
+        cottage(m, (.52, -.66, 0), .40, .34, .26, .22, 0, MUD, THATCH, THATCH)
+    else:                                   # 타작마당
+        m.next()
+        m.tube((0, -.62, .03), (0, -.62, .075), .30, .30, YARD, 18)
+        for i in range(7):
+            a = i * .9
+            m.tube((.20 * math.cos(a), -.62 + .20 * math.sin(a), .07), (.20 * math.cos(a), -.62 + .20 * math.sin(a), .16), .055, .012, THATCH, 6, False)
+    flag(m, -.66, -.22, .85, .22)
+    for x, y in ((-1.68, .26), (1.68, -.28), (-.96, 1.18), (.98, 1.16), (-.94, -1.20), (.98, -1.22)):
+        m.next(), tree(m, x, y, 0, 1.15, m.kind)
+    return m
+
+
 def work(seed):
     """짓는 중인 터: 뼈대와 비계, 목재와 천막"""
     m = City(seed)
@@ -399,6 +527,7 @@ def work(seed):
 SITES = {
     'market': lambda: market(1), 'farm': lambda: farm(2), 'paddy': lambda: farm(3, True), 'granary': lambda: granary(4), 'dock': lambda: dock(5), 'quay': lambda: quay(6),
     'barracks': lambda: barracks(7), 'smithy': lambda: smithy(8), 'mine': lambda: mine(9), 'stable': lambda: horses(10), 'work': lambda: work(11),
+    'station': lambda: station(12), 'great_market': lambda: great_market(13), 'great_farm': lambda: great_farm(14), 'great_paddy': lambda: great_farm(15, True),
 }
 
 

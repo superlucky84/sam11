@@ -615,7 +615,7 @@ Files:
 
 ## Phase 20 — Unity 첫 전투판: 규칙과 화면을 함께 (진행 중)
 
-Refs: RQ-20, RQ-21, RQ-22, RQ-24, RQ-25, RQ-27, RQ-29, RQ-30, RQ-31, RQ-32, RQ-33, RQ-34, RQ-35, RQ-36, RQ-37, DC-21, DC-22, DC-23, DC-24, DC-25, DC-27, DC-28, DC-30, DC-32, DC-33, DC-34, DC-35, DC-36, DC-37, DC-38, DC-39, DC-40, DC-41, DC-42, DC-43, DC-44, DC-45, M-21, M-22, M-24, M-25, M-27, M-29, M-30, M-31, M-32, M-33, M-34, M-35, M-36, M-37, M-38
+Refs: RQ-20, RQ-21, RQ-22, RQ-24, RQ-25, RQ-27, RQ-29, RQ-30, RQ-31, RQ-32, RQ-33, RQ-34, RQ-35, RQ-36, RQ-37, DC-21, DC-22, DC-23, DC-24, DC-25, DC-27, DC-28, DC-30, DC-32, DC-33, DC-34, DC-35, DC-36, DC-37, DC-38, DC-39, DC-40, DC-41, DC-42, DC-43, DC-44, DC-45, M-21, M-22, M-24, M-25, M-27, M-29, M-30, M-31, M-32, M-33, M-34, M-35, M-36, M-37, M-38, M-39
 
 진입 조건은 Phase 19 완료다. 엔진을 다 만든 뒤 화면을 붙이지 않고, 작은 전투 하나를 규칙과 화면까지 함께 만들어 일찍 해 본다.
 
@@ -630,6 +630,7 @@ Refs: RQ-20, RQ-21, RQ-22, RQ-24, RQ-25, RQ-27, RQ-29, RQ-30, RQ-31, RQ-32, RQ-3
 - [x] Phase 20-8: 전국 지도에서 내 도시의 땅에 시설을 짓는다. 땅의 종류, 시설의 이어짐, 수입과 병량, 병사와 무기, 치안을 엔진에 만들고, 시설 모델과 명령 화면을 붙인다(RL-501~516, RQ-36, DC-44).
 - [x] Phase 20-9: 일을 맡을 장수를 도시 상황에 맞게 자동으로 고른다. 사용자가 시설과 일을 정하면 사람 수와 장수를 골라 까닭과 함께 보여 주고, 직접 바꿀 수 있게 한다(RL-517, RQ-36).
 - [x] Phase 20-10: 전국 지도의 정보창을 왼쪽으로 옮기고, 끌어서 옮기기와 접기를 넣는다. 오른쪽 위의 기록을 한 줄로 접을 수 있게 한다(RQ-37, DC-45).
+- [x] Phase 20-11: 시장과 농장을 그 자리에서 키운다. 들판에 짓는 시장의 짝으로 역참을 더하고, 맡긴 일을 취소하거나 장수만 빼는 단추를 넣는다(RL-505, RL-513, RL-518, RL-519).
 - [ ] 지형이 만드는 전법, 계략, 불, 성의 사격을 데이터 파일 기반으로 구현한다.
 - [ ] 병과 숙련과 진화(규칙서 15장)를 기병과 노병에서 시험한다. 노병의 단계별 효과는 만들기 전에 규칙서에 먼저 적는다.
 - [ ] 둑, 언 강, 진창, 불탄 숲을 칸의 상태로 구현한다.
@@ -1433,13 +1434,49 @@ Files:
 - `unity/Assets/Scripts/View/Pane.cs` (added)
 - `unity/Assets/Scripts/View/Pane.cs.meta` (added)
 
+### Phase 20-11 결과 (2027-01-02)
+
+농장에는 곡창이 있는데 시장에는 짝이 없고, 시장을 키우는 재미도 없다는 사용자 의견을 받았다. 같은 시설을 합치는 방식(RL-505)은 그대로 쓰지 않고, 시설을 눌러 그 자리에서 키우기로 했다.
+
+- **역참**: 들판에 짓는 시장의 짝이다. 금이 30% 늘고(길손), 다른 도시에서 부른 장수가 오는 턴 없이 일을 시작한다. 강이 없는 도시의 시장에도 짝이 생겼다.
+- **키우기**: 시장과 농장을 누르면 [큰 시장으로 키우기], [큰 농장으로 키우기]가 나온다. 짝과 이웃하고 치안이 75 이상이어야 한다. 모자라면 무엇이 모자란지 ○와 ×로 보인다. 키우는 동안에도 수입이 들어오고, 다 키우면 두 배를 거둔다. 모델도 큰 것(세 층 누각과 두 층 상점, 안채와 곳간)으로 바뀐다.
+- **일 물리기**: 이번 턴에 맡긴 일은 [취소]로 금을 모두 돌려받는다. 그 뒤에는 [장수 빼기]로 한 만큼을 남기고 장수만 빼거나, 전처럼 그만둔다. 멈춘 공사는 [진행] 칸에 빨갛게 남고, 금 없이 이어서 한다. 순찰도 취소할 수 있다.
+- **확인**: 명령줄 시험 105개, Unity 시험 147개 통과. 새 시험은 키우는 조건, 키우는 동안과 뒤의 수입, 취소와 환불, 장수 빼기와 잇기, 역참의 효과를 따진다. M4 앱에서 역참을 지어 허창의 시장을 키우고(미리 본 금 +182), 병영과 이웃한 농장을 키우고, 짓던 역참을 멈췄다 잇고, 순찰을 취소하는 것을 눈으로 보았다.
+- **미검증**: 키우는 값(시장 금 700, 농장 금 500)과 치안 75가 알맞은지는 사용자 확인 대기. 강가의 큰 논은 모델과 시험으로만 보았고 앱 화면으로는 보지 않았다.
+- **알려진 점**: 빌드가 한 번 Unity의 Burst 컴파일러 안에서 꺼졌다(Bus error). 다시 하니 됐다. 이때 `ProjectSettings.asset`의 `preloadedAssets`가 바뀐 채 남으니 되돌려야 한다.
+
+Files:
+- `art/facility.py` (modified)
+- `docs/DESIGN.md` (modified)
+- `docs/IMPLEMENT.md` (modified)
+- `docs/MANUAL_TEST_CHECKLIST.md` (modified)
+- `docs/REQUIREMENTS.md` (modified)
+- `docs/RULES.md` (modified)
+- `handsoff.md` (modified)
+- `unity/Assets/Art/Resources/Models/site_great_farm.fbx` (added)
+- `unity/Assets/Art/Resources/Models/site_great_farm.fbx.meta` (added)
+- `unity/Assets/Art/Resources/Models/site_great_market.fbx` (added)
+- `unity/Assets/Art/Resources/Models/site_great_market.fbx.meta` (added)
+- `unity/Assets/Art/Resources/Models/site_great_paddy.fbx` (added)
+- `unity/Assets/Art/Resources/Models/site_great_paddy.fbx.meta` (added)
+- `unity/Assets/Art/Resources/Models/site_station.fbx` (added)
+- `unity/Assets/Art/Resources/Models/site_station.fbx.meta` (added)
+- `unity/Assets/Scripts/Tests/AtlasTests.cs` (modified)
+- `unity/Assets/Scripts/View/CityDesk.cs` (modified)
+- `unity/Assets/Scripts/View/Estate.cs` (modified)
+- `unity/Assets/StreamingAssets/Data/civics.json` (modified)
+- `unity/Packages/com.sam11.core/Runtime/Civics.cs` (modified)
+- `unity/Packages/com.sam11.core/Runtime/Korean.cs` (modified)
+- `unity/Packages/com.sam11.core/Runtime/Nation.cs` (modified)
+- `unity/Packages/com.sam11.core/Tests/NationTests.cs` (modified)
+
 ## Phase 21 — C# 규칙 엔진 2: 거점·내정·인물·작전·외교·AI (예정)
 
-Refs: RQ-21, RQ-25, RQ-26, RQ-28, RQ-30, DC-22, DC-24, DC-27, DC-29, DC-31, DC-33, M-21, M-25, M-26, M-28, M-30
+Refs: RQ-21, RQ-25, RQ-26, RQ-28, RQ-30, RQ-38, DC-22, DC-24, DC-27, DC-29, DC-31, DC-33, M-21, M-25, M-26, M-28, M-30, M-40
 
 진입 조건은 Phase 20 완료와 규칙서 4~6장 대조 완료다.
 
-- [ ] 도시·관문의 소유와 병력을 구현하고, Phase 20-8의 나라 살림을 AI 세력까지 넓힌다. 성에서 부대를 꾸려 내보내고, 빼앗은 도시의 살림을 이어받는다.
+- [ ] 도시·관문·항구의 소유와 병력, 성벽과 길목의 싸움(RQ-38)을 구현하고, Phase 20-8의 나라 살림을 AI 세력까지 넓힌다. 성에서 부대를 꾸려 내보내고, 빼앗은 도시의 살림을 이어받는다.
 - [ ] 충성과 등용, 포로, 관직을 구현한다.
 - [ ] Phase 20의 시험 결과에 따라 병과 진화를 창병, 극병, 검병과 이름난 장수의 4단계까지 넓힌다.
 - [ ] 장수 작전 세 가지와 부대에서 빠진 장수의 능력 계산을 구현한다.

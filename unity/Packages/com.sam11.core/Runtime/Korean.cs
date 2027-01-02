@@ -1,3 +1,6 @@
+using System.Collections.Generic;
+using System.Linq;
+
 namespace Sam11.Core
 {
     /// <summary>이름의 받침에 맞는 조사를 붙인다.</summary>
@@ -7,6 +10,9 @@ namespace Sam11.Core
         public static string Subject(string word) => word + (Final(word) > 0 ? "이" : "가");
         public static string Topic(string word) => word + (Final(word) > 0 ? "은" : "는");
         public static string Toward(string word) => word + (Final(word) > 0 && Final(word) != 8 ? "으로" : "로");
+
+        /// <summary>"나루나 역참"처럼 여럿 가운데 하나</summary>
+        public static string Or(IEnumerable<string> words) => words.Aggregate((a, b) => a + (Final(a) > 0 ? "이나 " : "나 ") + b);
 
         private static int Final(string word)
         {

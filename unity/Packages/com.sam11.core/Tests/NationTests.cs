@@ -348,12 +348,13 @@ namespace Sam11.Core.Tests
         }
 
         [Test]
-        public void 허물거나_그만두면_땅이_비고_금은_돌아오지_않는다()
+        public void 진행한_뒤에_허물거나_그만두면_땅이_비고_금은_돌아오지_않는다()
         {
             Nation nation = New();
             NationCity city = nation.City("xuchang");
             Site empty = city.Sites.First(s => s.Facility == null && s.Plot.Land == LandKind.Field);
             Assert.IsNull(nation.Build("xuchang", empty.Plot.Index, "farm", new[] { "cao_hong" }));
+            nation.Pass();
             int gold = city.Gold;
             nation.Stop(nation.TaskAt("xuchang", empty.Plot.Index));
             Assert.IsNull(empty.Facility);
@@ -362,6 +363,171 @@ namespace Sam11.Core.Tests
             nation.Demolish("xuchang", market.Plot.Index);
             Assert.IsNull(market.Facility);
             Assert.AreEqual(gold, city.Gold);
+        }
+
+        [Test]
+        public void 이번_턴에_맡긴_일을_취소하면_금을_돌려받고_없던_일이_된다()
+        {
+            Nation nation = New();
+            NationCity city = nation.City("xuchang");
+            int gold = city.Gold, plot = Field(nation, "xuchang"), barracks = city.Sites.First(s => s.Facility?.Id == "barracks").Plot.Index;
+            Assert.IsNull(nation.Build("xuchang", plot, "market", new[] { "cao_hong" }));
+            Assert.IsTrue(nation.TaskAt("xuchang", plot).Fresh);
+            nation.Stop(nation.TaskAt("xuchang", plot));
+            Assert.IsNull(city.Sites[plot].Facility);
+            Assert.AreEqual(gold, city.Gold);
+            Assert.IsNull(nation.Begin("xuchang", null, "patrol", "cao_hong"));
+            Assert.IsNull(nation.Begin("xuchang", barracks, "recruit", "xun_yu"));
+            Assert.IsTrue(city.Gold < gold);
+            nation.Stop(nation.TaskAt("xuchang", null));
+            nation.Stop(nation.TaskAt("xuchang", barracks));
+            Assert.AreEqual(gold, city.Gold);
+            Assert.AreEqual(0, nation.Tasks.Count);
+            Assert.AreEqual("barracks", city.Sites[barracks].Facility.Id);
+        }
+
+        [Test]
+        public void 장수만_빼면_한_만큼_남고_금_없이_이어서_짓는다()
+        {
+            Nation nation = Empty();
+            NationCity city = nation.City("xuchang");
+            int income = nation.LedgerOf(city).MonthlyGold, order = city.Order;
+            Assert.IsNull(nation.Build("xuchang", 0, "market", new[] { "cao_hong" }));
+            nation.Pass();
+            nation.Pass();
+            int gold = city.Gold;
+            nation.Withdraw(nation.TaskAt("xuchang", 0));
+            Assert.IsNull(nation.Stewards.First(s => s.Officer.Id == "cao_hong").Task);
+            Site site = city.Sites[0];
+            Assert.AreEqual("market", site.Halt.Into.Id);
+            Assert.IsFalse(site.Built);
+            city.Order = order;
+            Assert.AreEqual(income, nation.LedgerOf(city).MonthlyGold, "멈춘 공사는 수입이 없다");
+            Assert.IsNotNull(nation.PlanBuild("xuchang", 0, "farm", new[] { "xun_yu" }).Error, "멈춘 공사가 있는 땅");
+
+            // 처음부터 지으면 세 턴이지만 두 턴 치를 해 두었다.
+            CivicPlan plan = nation.PlanResume("xuchang", 0, new[] { "xun_yu" });
+            Assert.AreEqual(0, plan.Gold);
+            Assert.AreEqual(2, plan.Turns);
+            Assert.IsTrue(plan.MonthlyGold > 0);
+            Assert.AreEqual(1, nation.AdviseResume("xuchang", 0).OfficerIds.Count);
+            // 잇기로 한 턴에 취소하면 멈춘 공사로 돌아간다.
+            Assert.IsNull(nation.Resume("xuchang", 0, new[] { "xun_yu" }));
+            Assert.IsNull(site.Halt);
+            nation.Stop(nation.TaskAt("xuchang", 0));
+            Assert.AreEqual(2, nation.PlanResume("xuchang", 0, new[] { "xun_yu" }).Turns);
+            Assert.AreEqual(gold, city.Gold);
+            Assert.IsNull(nation.Resume("xuchang", 0, new[] { "xun_yu" }));
+            nation.Pass();
+            Assert.IsTrue(nation.Pass().Any(e => e.Kind == CivicEventKind.Built));
+            Assert.IsTrue(site.Built);
+            Assert.IsNull(site.Halt);
+        }
+
+        // ── 키우기 ─────────────────────────────
+
+        /// <summary>이웃한 두 들판에 시설을 하나씩 지은 허창</summary>
+        private static (Nation Nation, NationCity City, int Plot, int Beside) Pair(string facility, string partner)
+        {
+            Nation nation = Empty();
+            NationCity city = nation.City("xuchang");
+            city.Gold = 100000;
+            Site site = city.Sites.First(s => s.Plot.Land == LandKind.Field && s.Plot.Neighbors.Any(n => city.Sites[n].Plot.Land == LandKind.Field));
+            int beside = site.Plot.Neighbors.First(n => city.Sites[n].Plot.Land == LandKind.Field);
+            Put(nation, "xuchang", site.Plot.Index, facility);
+            if (partner != null) Put(nation, "xuchang", beside, partner);
+            city.Order = 90;
+            return (nation, city, site.Plot.Index, beside);
+        }
+
+        [Test]
+        public void 시장과_농장만_짝과_이웃하고_치안이_높을_때_키운다()
+        {
+            (Nation nation, NationCity city, int plot, int beside) = Pair("market", null);
+            string[] hand = { "xun_yu" };
+            StringAssert.Contains("나루나 역참이 있어야", nation.PlanGrow("xuchang", plot, hand).Error);
+            Put(nation, "xuchang", beside, "station");
+            city.Order = nation.Rules.GrowOrder - 1;
+            StringAssert.Contains("치안", nation.PlanGrow("xuchang", plot, hand).Error);
+            city.Order = nation.Rules.GrowOrder;
+            Assert.IsNull(nation.PlanGrow("xuchang", plot, hand).Error);
+            Assert.IsNotNull(nation.PlanGrow("xuchang", plot, Nobody).Error, "장수가 없다");
+            Assert.IsNotNull(nation.PlanGrow("xuchang", beside, hand).Error, "역참은 키우지 않는다");
+            Assert.IsNotNull(nation.Grow("xuchang", beside, hand));
+            // 키운 시설은 빈 땅에 바로 지을 수 없다.
+            Assert.IsFalse(city.Sites.SelectMany(nation.Choices).Any(f => f.Base != null));
+            (nation, _, plot, _) = Pair("farm", "barracks");
+            Assert.IsNull(nation.PlanGrow("xuchang", plot, hand).Error, "병영도 농장의 짝이다");
+        }
+
+        [Test]
+        public void 키우는_동안에도_일하고_다_키우면_두_배를_거둔다()
+        {
+            foreach ((string facility, string partner, string grown) in new[] { ("market", "station", "great_market"), ("farm", "granary", "great_farm") })
+            {
+                (Nation nation, NationCity city, int plot, _) = Pair(facility, partner);
+                (int gold, int harvest) = nation.Worth("xuchang", plot);
+                Ledger before = nation.LedgerOf(city);
+                CivicPlan plan = nation.PlanGrow("xuchang", plot, new[] { "xun_yu" });
+                Assert.IsNull(nation.Grow("xuchang", plot, new[] { "xun_yu" }));
+                Assert.IsNotNull(nation.PlanGrow("xuchang", plot, new[] { "cao_hong" }).Error, "이미 키우는 중");
+                nation.Pass();
+                city.Order = 90;
+                Assert.AreEqual(before.MonthlyGold, nation.LedgerOf(city).MonthlyGold);
+                Assert.AreEqual(before.Harvest, nation.LedgerOf(city).Harvest);
+                for (int i = 2; i < plan.Turns; i++) Assert.IsFalse(nation.Pass().Any(e => e.Kind == CivicEventKind.Grown));
+                Assert.AreEqual(plot, nation.Pass().Single(e => e.Kind == CivicEventKind.Grown).Plot.Value);
+                city.Order = 90;
+                Site site = city.Sites[plot];
+                Assert.AreEqual(grown, site.Facility.Id);
+                Assert.AreEqual(1, nation.LinksAt(city, site).Count, "키워도 이어진다");
+                Assert.AreEqual(before.MonthlyGold + plan.MonthlyGold, nation.LedgerOf(city).MonthlyGold);
+                Assert.AreEqual(before.Harvest + plan.Harvest, nation.LedgerOf(city).Harvest);
+                (int more, int reaped) = nation.Worth("xuchang", plot);
+                Assert.IsTrue(Math.Abs(more - gold * 2) <= 1 && Math.Abs(reaped - harvest * 2) <= 1, $"{gold}→{more}, {harvest}→{reaped}");
+                Assert.IsNotNull(nation.PlanGrow("xuchang", plot, new[] { "xun_yu" }).Error, "한 번만 키운다");
+            }
+        }
+
+        [Test]
+        public void 키우기를_그만두거나_장수를_빼도_시설은_그대로다()
+        {
+            (Nation nation, NationCity city, int plot, _) = Pair("market", "station");
+            int gold = city.Gold;
+            Assert.IsNull(nation.Grow("xuchang", plot, new[] { "xun_yu" }));
+            nation.Stop(nation.TaskAt("xuchang", plot));
+            Assert.AreEqual(gold, city.Gold);
+            Assert.IsNull(nation.Grow("xuchang", plot, new[] { "xun_yu" }));
+            nation.Pass();
+            nation.Withdraw(nation.TaskAt("xuchang", plot));
+            Site site = city.Sites[plot];
+            Assert.IsTrue(site.Built && site.Facility.Id == "market" && site.Halt.Into.Id == "great_market");
+            Assert.IsNotNull(nation.PlanGrow("xuchang", plot, new[] { "xun_yu" }).Error, "멈춘 공사를 이어야 한다");
+            // 조건은 시작할 때만 본다.
+            city.Order = 30;
+            Assert.IsNull(nation.Resume("xuchang", plot, new[] { "xun_yu" }));
+            nation.Pass();
+            nation.Stop(nation.TaskAt("xuchang", plot));
+            Assert.IsTrue(site.Built && site.Facility.Id == "market" && site.Halt == null);
+        }
+
+        [Test]
+        public void 역참이_있으면_다른_도시의_장수가_바로_일한다()
+        {
+            (Nation nation, NationCity city, _, int beside) = Pair("market", "station");
+            int plot = Field(nation, "xuchang");
+            CivicPlan plan = nation.PlanBuild("xuchang", plot, "granary", new[] { "xun_you" });
+            Assert.IsFalse(plan.Travels);
+            Assert.AreEqual(2, plan.Turns);
+            Assert.IsNull(nation.Build("xuchang", plot, "granary", new[] { "xun_you" }));
+            Steward steward = nation.Stewards.First(s => s.Officer.Id == "xun_you");
+            Assert.AreEqual("chenliu", steward.CityId, "이번 턴에는 아직 취소할 수 있다");
+            nation.Pass();
+            Assert.AreEqual("xuchang", steward.CityId);
+            nation.Pass();
+            Assert.IsTrue(city.Sites[plot].Built);
+            nation.Demolish("xuchang", beside);
+            Assert.IsTrue(nation.PlanBuild("xuchang", beside, "farm", new[] { "dian_wei" }).Travels);
         }
 
         // ── 일 ─────────────────────────────
