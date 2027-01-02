@@ -65,7 +65,12 @@ namespace Sam11.View
             rig.Home = Field.Center(Hex.FromOffset(10, 8));
             Vector3 a = Field.Center(Hex.FromOffset(0, _scenario.Map.Height - 1)), b = Field.Center(Hex.FromOffset(_scenario.Map.Width - 1, 0));
             rig.Limit = Rect.MinMaxRect(a.x, a.z, b.x, b.z);
-            Transform castle = _scenario.Cities.Select(city => BuildCastle(city, art)).ToList()[0];
+            Castle castle = null;
+            foreach (City city in _scenario.Cities)
+            {
+                var built = new Castle(world.Cities.First(c => c.Id == city.Id), Field.Center(city.Coord) + Vector3.up * .35f, art, transform);
+                castle ??= built;
+            }
 
             Hud = new Hud(document, _scenario.Name, amount => rig.Zoom(amount), () => Atlas.Toggle());
             var domain = new Domain(world);
@@ -76,19 +81,6 @@ namespace Sam11.View
             Hud.Log("내 부대를 누르고 파란 칸이나 적을 누르세요. 명령하지 않은 부대는 맡긴 일을 합니다.", Hud.Dim);
             Hud.Log("끌기 이동, 휠·두 손가락 확대, 오른쪽 끌기 회전, Tab 다음 부대, Enter 진행", Hud.Dim);
             rig.Look(rig.Home, -14, 122, true);
-        }
-
-        private Transform BuildCastle(City city, Art art)
-        {
-            Vector3 at = Field.Center(city.Coord);
-            at.y = .35f;
-            var castle = new GameObject(city.Name);
-            castle.transform.SetParent(transform, false);
-            // 모델의 정문은 모델의 오른쪽에 있다. 남쪽을 보게 돌린다.
-            castle.transform.SetPositionAndRotation(at, Quaternion.Euler(0, 90, 0));
-            castle.AddComponent<MeshFilter>().sharedMesh = art.Mesh("castle");
-            castle.AddComponent<MeshRenderer>().sharedMaterial = art.Building;
-            return castle.transform;
         }
 
         private void Update()

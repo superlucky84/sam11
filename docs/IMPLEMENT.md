@@ -615,7 +615,7 @@ Files:
 
 ## Phase 20 — Unity 첫 전투판: 규칙과 화면을 함께 (진행 중)
 
-Refs: RQ-20, RQ-21, RQ-22, RQ-24, RQ-25, RQ-27, RQ-29, RQ-30, RQ-31, RQ-32, RQ-33, RQ-34, DC-21, DC-22, DC-23, DC-24, DC-25, DC-27, DC-28, DC-30, DC-32, DC-33, DC-34, DC-35, DC-36, DC-37, DC-38, DC-39, DC-40, DC-41, DC-42, M-21, M-22, M-24, M-25, M-27, M-29, M-30, M-31, M-32, M-33, M-34
+Refs: RQ-20, RQ-21, RQ-22, RQ-24, RQ-25, RQ-27, RQ-29, RQ-30, RQ-31, RQ-32, RQ-33, RQ-34, RQ-35, DC-21, DC-22, DC-23, DC-24, DC-25, DC-27, DC-28, DC-30, DC-32, DC-33, DC-34, DC-35, DC-36, DC-37, DC-38, DC-39, DC-40, DC-41, DC-42, DC-43, M-21, M-22, M-24, M-25, M-27, M-29, M-30, M-31, M-32, M-33, M-34, M-35
 
 진입 조건은 Phase 19 완료다. 엔진을 다 만든 뒤 화면을 붙이지 않고, 작은 전투 하나를 규칙과 화면까지 함께 만들어 일찍 해 본다.
 
@@ -626,6 +626,7 @@ Refs: RQ-20, RQ-21, RQ-22, RQ-24, RQ-25, RQ-27, RQ-29, RQ-30, RQ-31, RQ-32, RQ-3
 - [x] Phase 20-4: 명중률을 넣고, 공격받을 때마다 확률을 보고 대응을 고르게 한다. 정신력을 써서 집중한다(RL-209~214, RL-217~219, DC-37, DC-38).
 - [x] Phase 20-5: 병과 기본 전법 다섯과 장수 전법 넷, 쉬기를 데이터 파일 기반으로 넣고 맡긴 부대와 AI도 쓰게 한다. 대응을 고르는 세 방식(내가 선택, 장수가 알아서, 자동 선택)을 넣는다. 굳게 지키기는 맞을 확률 대신 피해 감소율로 바꾸고, 왼쪽에 부대와 거점 목록을 둔다. 혼란·묶임·틈·집중은 움직이는 표식으로 보여 준다(RL-203~205, RL-220~225, RQ-32, RQ-33, DC-39~DC-41).
 - [x] Phase 20-6: 대응 방식에서 자동 선택을 뺀다. 전장에서 축소하면 이어지는 전국 지도를 만들어, 나라마다 지배하는 땅을 색으로 보여 준다(RL-224, RL-802~805, RQ-34, DC-40, DC-42).
+- [x] Phase 20-7: 도시마다 다른 성을 만든다. 지역 양식 여섯과 이름난 도시의 건물, 성 밖의 밭·마을·나루를 블렌더 코드로 만들고, 전국 지도에서 성을 크게 보여 준다(RQ-35, DC-43).
 - [ ] 지형이 만드는 전법, 계략, 불, 성의 사격을 데이터 파일 기반으로 구현한다.
 - [ ] 병과 숙련과 진화(규칙서 15장)를 기병과 노병에서 시험한다. 노병의 단계별 효과는 만들기 전에 규칙서에 먼저 적는다.
 - [ ] 둑, 언 강, 진창, 불탄 숲을 칸의 상태로 구현한다.
@@ -1146,6 +1147,140 @@ Files:
 - `unity/Packages/com.sam11.core/Tests/BattleTests.cs` (modified)
 - `unity/Packages/com.sam11.core/Tests/WorldMapTests.cs` (added)
 - `unity/Packages/com.sam11.core/Tests/WorldMapTests.cs.meta` (added)
+
+### Phase 20-7 결과 (2027-01-02)
+
+확대했을 때 성이 작아 답답하다는 사용자 의견을 받아, 성을 크게 하고 도시마다 다르게 만들었다.
+
+| 양식 | 모습 | 도시 |
+|---|---|---|
+| 도읍 | 황금 기와의 궁, 세 칸 성문, 해자 | 낙양, 장안, 허창 |
+| 평원 | 벽돌 성벽, 가운데 관아와 기와집 골목, 해자, 밀밭 | 업, 하비, 성도, 복양과 그 밖 |
+| 물가 | 흰 성벽, 성 안의 물길과 다리, 성 밖의 나루와 배, 논 | 말릉, 강하, 강릉과 그 밖 |
+| 산성 | 바위를 둘러 세 겹으로 쌓은 둥근 성벽, 소나무 숲 | 한중, 파동, 강주와 그 밖 |
+| 변경 | 누런 흙성, 옹성, 흙집과 마구간, 봉수대, 둥근 천막 | 무위, 천수, 금성과 그 밖 |
+| 남방 | 붉은 흙벽과 나무 울타리, 초가, 야자나무, 논 | 교지, 남해와 그 밖 |
+
+- **그 도시만의 건물**: 업은 나란히 선 높은 누대, 하비는 탑을 얹은 절, 성도와 말릉은 높은 누각이 있다. 모두 기록을 본떠 간추린 모습이며 실제 배치를 대조하지 않았다.
+- **참고 그림**: 그림 생성 도구로 양식마다 한 장씩 뽑아 눈으로만 보았다. 파일로 받지 않았고 저장소에도 넣지 않았다. 모델은 모두 `art/city.py`가 만든다. `art/build.sh city_ out_`으로 다시 만든다(약 22초, 41개, 합계 약 25MB).
+- **크기**: 전국 지도의 성을 3.3배 이상으로 그린다. 420m에서 보면 화면 세로의 절반쯤을 차지한다. 전장의 성은 1배이고, 620~1150m로 멀어지는 동안 다른 성과 같은 크기가 된다.
+- **성 밖**: 밭, 마을, 길, 나무를 땅의 높이에 맞춰 놓고, 물에 걸치거나 강 건너에 놓이는 것은 뺀다. 나루는 물가에만, 배는 물 위에만 둔다. 물가의 성이라도 곁에 강이 없으면(오, 여강, 회계) 나루 대신 길과 논을 둔다.
+- **자리**: 강에 걸치던 도시는 강둑으로 물리고, 물가의 성은 정문이 강을 보게 돌렸다(`WorldMap.Settle`, `Castle.Facing`). 업은 전장의 산과 겹쳐 서북쪽으로 조금 옮겼다. 성 둘레의 땅을 고르고 가까운 산을 낮췄다.
+- **나라 색**: 성을 볼 때 땅의 색이 그대로 보이도록 900m부터 2300m 사이에서 서서히 입힌다(전에는 430~1100m).
+- **화면을 보고 고친 것**: 앞 단계부터 전장 서남쪽에서 산이 황하를 덮어 강이 끊겨 있었다. 강이 지나는 곳은 덮지 않게 했다. 뒤집힌 작은 지붕, 검게 보이던 밭과 해자, 판자처럼 보이던 벽돌, 산 그늘에 묻히던 무위도 고쳤다.
+- **확인**: 명령줄 시험 70개, Unity 시험 101개 통과. M4 앱에서 42개 도시 모두와 34~1950m의 여러 거리, 끝까지 축소한 지도를 눈으로 보았다. 예외 없음. 새 시험은 도시마다 모델이 있는지, 성터가 평평한지, 성 밖의 것이 물에 걸치거나 땅에서 벗어나지 않는지 따진다.
+- **속도** (M4, 1440×900, 다른 앱이 켜진 채, 앞 단계 빌드와 번갈아 두 번씩): 전장 전체 51·51 FPS(앞 단계 53·51), 전장의 성 바로 앞 55·55(62·59), 1700m 52·53(58·54), 끝까지 축소 48·48(46·45).
+- **미검증**: 성의 크기와 모습이 마음에 드는지는 사용자 확인 대기. 앱 시작 시간, Windows.
+- **알려진 점**: 전장의 땅과 강이 만나는 모서리에 작은 계단이 남아 있다. 성에 딸린 밭과 마을은 그림일 뿐이고 내정과 이어져 있지 않다.
+
+Files:
+- `art/build.py` (modified)
+- `art/build.sh` (modified)
+- `art/castle.py` (modified)
+- `art/city.py` (added)
+- `docs/DESIGN.md` (modified)
+- `docs/IMPLEMENT.md` (modified)
+- `docs/MANUAL_TEST_CHECKLIST.md` (modified)
+- `docs/REQUIREMENTS.md` (modified)
+- `handsoff.md` (modified)
+- `unity/Assets/Art/Resources/Models/castle.fbx` (deleted)
+- `unity/Assets/Art/Resources/Models/castle.fbx.meta` (deleted)
+- `unity/Assets/Art/Resources/Models/city_capital_1.fbx` (added)
+- `unity/Assets/Art/Resources/Models/city_capital_1.fbx.meta` (added)
+- `unity/Assets/Art/Resources/Models/city_capital_1_far.fbx` (added)
+- `unity/Assets/Art/Resources/Models/city_capital_1_far.fbx.meta` (added)
+- `unity/Assets/Art/Resources/Models/city_capital_2.fbx` (added)
+- `unity/Assets/Art/Resources/Models/city_capital_2.fbx.meta` (added)
+- `unity/Assets/Art/Resources/Models/city_capital_2_far.fbx` (added)
+- `unity/Assets/Art/Resources/Models/city_capital_2_far.fbx.meta` (added)
+- `unity/Assets/Art/Resources/Models/city_capital_3.fbx` (added)
+- `unity/Assets/Art/Resources/Models/city_capital_3.fbx.meta` (added)
+- `unity/Assets/Art/Resources/Models/city_capital_3_far.fbx` (added)
+- `unity/Assets/Art/Resources/Models/city_capital_3_far.fbx.meta` (added)
+- `unity/Assets/Art/Resources/Models/city_frontier_1.fbx` (added)
+- `unity/Assets/Art/Resources/Models/city_frontier_1.fbx.meta` (added)
+- `unity/Assets/Art/Resources/Models/city_frontier_1_far.fbx` (added)
+- `unity/Assets/Art/Resources/Models/city_frontier_1_far.fbx.meta` (added)
+- `unity/Assets/Art/Resources/Models/city_frontier_2.fbx` (added)
+- `unity/Assets/Art/Resources/Models/city_frontier_2.fbx.meta` (added)
+- `unity/Assets/Art/Resources/Models/city_frontier_2_far.fbx` (added)
+- `unity/Assets/Art/Resources/Models/city_frontier_2_far.fbx.meta` (added)
+- `unity/Assets/Art/Resources/Models/city_mountain_1.fbx` (added)
+- `unity/Assets/Art/Resources/Models/city_mountain_1.fbx.meta` (added)
+- `unity/Assets/Art/Resources/Models/city_mountain_1_far.fbx` (added)
+- `unity/Assets/Art/Resources/Models/city_mountain_1_far.fbx.meta` (added)
+- `unity/Assets/Art/Resources/Models/city_mountain_2.fbx` (added)
+- `unity/Assets/Art/Resources/Models/city_mountain_2.fbx.meta` (added)
+- `unity/Assets/Art/Resources/Models/city_mountain_2_far.fbx` (added)
+- `unity/Assets/Art/Resources/Models/city_mountain_2_far.fbx.meta` (added)
+- `unity/Assets/Art/Resources/Models/city_plain_1.fbx` (added)
+- `unity/Assets/Art/Resources/Models/city_plain_1.fbx.meta` (added)
+- `unity/Assets/Art/Resources/Models/city_plain_1_far.fbx` (added)
+- `unity/Assets/Art/Resources/Models/city_plain_1_far.fbx.meta` (added)
+- `unity/Assets/Art/Resources/Models/city_plain_2.fbx` (added)
+- `unity/Assets/Art/Resources/Models/city_plain_2.fbx.meta` (added)
+- `unity/Assets/Art/Resources/Models/city_plain_2_far.fbx` (added)
+- `unity/Assets/Art/Resources/Models/city_plain_2_far.fbx.meta` (added)
+- `unity/Assets/Art/Resources/Models/city_plain_chengdu.fbx` (added)
+- `unity/Assets/Art/Resources/Models/city_plain_chengdu.fbx.meta` (added)
+- `unity/Assets/Art/Resources/Models/city_plain_chengdu_far.fbx` (added)
+- `unity/Assets/Art/Resources/Models/city_plain_chengdu_far.fbx.meta` (added)
+- `unity/Assets/Art/Resources/Models/city_plain_xiapi.fbx` (added)
+- `unity/Assets/Art/Resources/Models/city_plain_xiapi.fbx.meta` (added)
+- `unity/Assets/Art/Resources/Models/city_plain_xiapi_far.fbx` (added)
+- `unity/Assets/Art/Resources/Models/city_plain_xiapi_far.fbx.meta` (added)
+- `unity/Assets/Art/Resources/Models/city_plain_ye.fbx` (added)
+- `unity/Assets/Art/Resources/Models/city_plain_ye.fbx.meta` (added)
+- `unity/Assets/Art/Resources/Models/city_plain_ye_far.fbx` (added)
+- `unity/Assets/Art/Resources/Models/city_plain_ye_far.fbx.meta` (added)
+- `unity/Assets/Art/Resources/Models/city_river_1.fbx` (added)
+- `unity/Assets/Art/Resources/Models/city_river_1.fbx.meta` (added)
+- `unity/Assets/Art/Resources/Models/city_river_1_far.fbx` (added)
+- `unity/Assets/Art/Resources/Models/city_river_1_far.fbx.meta` (added)
+- `unity/Assets/Art/Resources/Models/city_river_2.fbx` (added)
+- `unity/Assets/Art/Resources/Models/city_river_2.fbx.meta` (added)
+- `unity/Assets/Art/Resources/Models/city_river_2_far.fbx` (added)
+- `unity/Assets/Art/Resources/Models/city_river_2_far.fbx.meta` (added)
+- `unity/Assets/Art/Resources/Models/city_river_moling.fbx` (added)
+- `unity/Assets/Art/Resources/Models/city_river_moling.fbx.meta` (added)
+- `unity/Assets/Art/Resources/Models/city_river_moling_far.fbx` (added)
+- `unity/Assets/Art/Resources/Models/city_river_moling_far.fbx.meta` (added)
+- `unity/Assets/Art/Resources/Models/city_south_1.fbx` (added)
+- `unity/Assets/Art/Resources/Models/city_south_1.fbx.meta` (added)
+- `unity/Assets/Art/Resources/Models/city_south_1_far.fbx` (added)
+- `unity/Assets/Art/Resources/Models/city_south_1_far.fbx.meta` (added)
+- `unity/Assets/Art/Resources/Models/city_south_2.fbx` (added)
+- `unity/Assets/Art/Resources/Models/city_south_2.fbx.meta` (added)
+- `unity/Assets/Art/Resources/Models/city_south_2_far.fbx` (added)
+- `unity/Assets/Art/Resources/Models/city_south_2_far.fbx.meta` (added)
+- `unity/Assets/Art/Resources/Models/out_capital.fbx` (added)
+- `unity/Assets/Art/Resources/Models/out_capital.fbx.meta` (added)
+- `unity/Assets/Art/Resources/Models/out_delta.fbx` (added)
+- `unity/Assets/Art/Resources/Models/out_delta.fbx.meta` (added)
+- `unity/Assets/Art/Resources/Models/out_frontier.fbx` (added)
+- `unity/Assets/Art/Resources/Models/out_frontier.fbx.meta` (added)
+- `unity/Assets/Art/Resources/Models/out_mountain.fbx` (added)
+- `unity/Assets/Art/Resources/Models/out_mountain.fbx.meta` (added)
+- `unity/Assets/Art/Resources/Models/out_plain.fbx` (added)
+- `unity/Assets/Art/Resources/Models/out_plain.fbx.meta` (added)
+- `unity/Assets/Art/Resources/Models/out_river.fbx` (added)
+- `unity/Assets/Art/Resources/Models/out_river.fbx.meta` (added)
+- `unity/Assets/Art/Resources/Models/out_south.fbx` (added)
+- `unity/Assets/Art/Resources/Models/out_south.fbx.meta` (added)
+- `unity/Assets/Art/Resources/Shaders/Building.shader` (modified)
+- `unity/Assets/Scripts/Editor/ModelImport.cs` (modified)
+- `unity/Assets/Scripts/Tests/AtlasTests.cs` (modified)
+- `unity/Assets/Scripts/View/Atlas.cs` (modified)
+- `unity/Assets/Scripts/View/Battlefield.cs` (modified)
+- `unity/Assets/Scripts/View/CameraRig.cs` (modified)
+- `unity/Assets/Scripts/View/Castle.cs` (added)
+- `unity/Assets/Scripts/View/Castle.cs.meta` (added)
+- `unity/Assets/Scripts/View/Continent.cs` (modified)
+- `unity/Assets/Scripts/View/DevCapture.cs` (modified)
+- `unity/Assets/Scripts/View/Mood.cs` (modified)
+- `unity/Assets/StreamingAssets/Data/world-196.json` (modified)
+- `unity/Packages/com.sam11.core/Runtime/WorldMap.cs` (modified)
+- `unity/Packages/com.sam11.core/Tests/WorldMapTests.cs` (modified)
 
 ## Phase 21 — C# 규칙 엔진 2: 거점·내정·인물·작전·외교·AI (예정)
 

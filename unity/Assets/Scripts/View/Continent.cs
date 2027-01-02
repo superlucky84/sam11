@@ -89,7 +89,7 @@ namespace Sam11.View
             using NativeArray<Line> rivers = Lines(map.Rivers, _ => 160), ridges = Lines(map.Ridges, r => (float)r.HalfWidth * 2.6f + 60);
             using var all = new NativeArray<float2>(points.ToArray(), Allocator.TempJob);
             using var lakes = new NativeArray<float3>(map.Lakes.Select(l => new float3(Flat(l.At), (float)l.Radius)).ToArray(), Allocator.TempJob);
-            using var cities = new NativeArray<float2>(map.Cities.Where(c => c != home).Select(c => Flat(c.At)).ToArray(), Allocator.TempJob);
+            using var cities = new NativeArray<float3>(map.Cities.Where(c => c != home).Select(c => new float3(Flat(c.At), Yard(c))).ToArray(), Allocator.TempJob);
             using var coast = new NativeArray<float>(_shore, Allocator.TempJob);
             using var height = new NativeArray<float>(_height.Length, Allocator.TempJob, NativeArrayOptions.UninitializedMemory);
             using var mask = new NativeArray<Color>(_height.Length, Allocator.TempJob, NativeArrayOptions.UninitializedMemory);
@@ -102,8 +102,11 @@ namespace Sam11.View
             height.CopyTo(_height);
             mask.CopyTo(_mask);
             extra.CopyTo(_extra);
-            Join();
+            Join(map.Cities.Where(c => c != home).Select(c => (new Vector2((float)c.At.X, (float)c.At.Z) + _shift, Yard(c))).ToList());
         }
+
+        /// <summary>성을 짓느라 평평하게 고른 땅의 반지름. 산성 둘레에는 산을 가까이 남긴다.</summary>
+        private static float Yard(WorldCity city) => city.Style == "mountain" ? 95 : 125;
 
         private static float2 Flat(WorldPoint p) => new float2((float)p.X, (float)p.Z);
 
@@ -196,7 +199,9 @@ namespace Sam11.View
         {
             public int Width, ShoreWidth;
             public float2 Corner, Home;
-            [ReadOnly] public NativeArray<float2> Points, Cities;
+            [ReadOnly] public NativeArray<float2> Points;
+            /// <summary>도시의 자리와, 성을 짓느라 평평하게 고른 땅의 반지름</summary>
+            [ReadOnly] public NativeArray<float3> Cities;
             [ReadOnly] public NativeArray<Line> Rivers, Ridges;
             [ReadOnly] public NativeArray<float3> Lakes;
             [ReadOnly] public NativeArray<float> Shore;
@@ -242,24 +247,31 @@ namespace Sam11.View
                 float rough = Ridge(warp * .0052f + 1.7f, 5), hilly = math.max(south * .8f, west) * Smooth(-.15f, .35f, Fbm(p * .0028f + 77, 3));
                 float mountain = hilly * .45f;
                 height += hilly * (5 + 34 * rough);
+                // 성 가까이의 산은 낮춘다. 그러지 않으면 늦은 오후의 긴 그늘에 성이 묻힌다.
+                float low = 1;
+                foreach (float3 c in Cities) low = math.min(low, math.lerp(c.z < 100 ? .5f : .2f, 1, Smooth(160, 620, math.distance(c.xy, p))));
                 foreach (Line ridge in Ridges)
                 {
                     float d = Distance(warp, ridge) / ridge.HalfWidth;
                     if (d > 2.6f) continue;
                     float rise = math.exp(-d * d * .95f) - .0016f;
-                    height += ridge.Height * rise * (.26f + 1.15f * rough);
+                    height += low * ridge.Height * rise * (.26f + 1.15f * rough);
                     mountain = math.max(mountain, Smooth(.10f, .55f, rise));
                 }
 
-                float city = 1e6f;
-                foreach (float2 c in Cities) city = math.min(city, math.distance(c, p));
-                float plain = Smooth(130, 55, city);
+                float plain = 0, calm = 1;
+                foreach (float3 c in Cities)
+                {
+                    float city = math.distance(c.xy, p);
+                    plain = math.max(plain, Smooth(c.z * 1.75f, c.z, city));
+                    calm = math.min(calm, Smooth(130, 340, city));
+                }
                 height = math.lerp(height, 1.2f, plain);
                 mountain *= 1 - plain;
 
-                // 강은 굽이치되, 전장의 강과 이어지는 곳에서는 제자리로 흐른다.
-                float bend = Smooth(420, 900, math.distance(p, Home));
-                float2 meander = p + (9 + 9 * bend) * new float2(Fbm(p * .011f + 5, 2), Fbm(p * .011f + 47, 2)) + 42 * bend * new float2(Fbm(p * .0034f + 13, 2), Fbm(p * .0034f + 61, 2));
+                // 강은 굽이치되, 전장의 강과 이어지는 곳이나 성 옆에서는 제자리로 흐른다.
+                float bend = Smooth(420, 900, math.distance(p, Home)) * calm;
+                float2 meander = p + (9 + 9 * bend) * calm * new float2(Fbm(p * .011f + 5, 2), Fbm(p * .011f + 47, 2)) + 42 * bend * new float2(Fbm(p * .0034f + 13, 2), Fbm(p * .0034f + 61, 2));
                 float sand = 0;
                 foreach (Line river in Rivers)
                 {
@@ -282,8 +294,30 @@ namespace Sam11.View
             }
         }
 
+        /// <summary>강과 그 둘레. 물이면 1이고 물에서 90m 떨어지면 0이다.</summary>
+        private float[] Wet(int x0, int x1, int z0, int z1)
+        {
+            const int reach = 9;
+            int width = x1 - x0 + 1;
+            var wet = new float[width * (z1 - z0 + 1)];
+            for (int z = z0; z <= z1; z++)
+            for (int x = x0; x <= x1; x++)
+            {
+                if (_height[z * _nx + x] > Ground.WaterLevel) continue;
+                for (int dz = -reach; dz <= reach; dz++)
+                for (int dx = -reach; dx <= reach; dx++)
+                {
+                    int i = x + dx - x0, j = z + dz - z0;
+                    if (i < 0 || j < 0 || i >= width || j > z1 - z0) continue;
+                    wet[j * width + i] = Mathf.Max(wet[j * width + i], Smooth(reach, 2, Mathf.Sqrt(dx * dx + dz * dz)));
+                }
+            }
+            return wet;
+        }
+
         /// <summary>전장과 만나는 곳을 전장의 높이와 재질에 맞추고, 가까이서 쓸 땅은 전장의 자세한 땅 아래로 내려서 숨긴다.</summary>
-        private void Join()
+        /// <param name="yards">이웃 성의 자리와, 성을 짓느라 평평하게 고른 땅의 반지름</param>
+        private void Join(IReadOnlyList<(Vector2 At, float Radius)> yards)
         {
             Rect f = _field.Area;
             int x0 = Mathf.FloorToInt((f.xMin - Seam - Area.xMin) / Cell), x1 = Mathf.CeilToInt((f.xMax + Seam - Area.xMin) / Cell);
@@ -291,6 +325,7 @@ namespace Sam11.View
             // 가장자리에서 거울처럼 되비추면 높이가 이어지면서도 가장자리의 모양이 바깥으로 길게 늘어나지 않는다.
             float Mirror(float v, float min, float max) => v < min ? 2 * min - v : v > max ? 2 * max - v : v;
             _sunk = (float[])_height.Clone();
+            float[] wet = Wet(x0, x1, z0, z1);
             for (int z = z0; z <= z1; z++)
             for (int x = x0; x <= x1; x++)
             {
@@ -298,7 +333,11 @@ namespace Sam11.View
                 var at = new Vector2(Area.xMin + x * Cell, Area.yMin + z * Cell);
                 var inside = new Vector2(Mirror(at.x, f.xMin, f.xMax), Mirror(at.y, f.yMin, f.yMax));
                 var edge = new Vector2(Mathf.Clamp(at.x, f.xMin, f.xMax), Mathf.Clamp(at.y, f.yMin, f.yMax));
-                float near = 1 - Smooth(0, Seam, Vector2.Distance(at, edge));
+                float away = Vector2.Distance(at, edge), near = 1 - Smooth(0, Seam, away);
+                // 전장의 산을 되비춘 것이 이웃 성이나 강을 덮지 않게 한다. 전장에 맞닿은 곳은 그대로 맞춘다.
+                float flow = wet[(z - z0) * (x1 - x0 + 1) + x - x0], open = flow;
+                foreach ((Vector2 city, float yard) in yards) open = Mathf.Max(open, Smooth(yard * 1.75f, yard, Vector2.Distance(at, city)));
+                near = Mathf.Min(near, Mathf.Max(1 - open, 1 - Smooth(0, Mathf.Lerp(70, 16, flow), away)));
                 _height[k] = Mathf.Lerp(_height[k], _field.Height(inside.x, inside.y), near);
                 _mask[k] = Color.Lerp(_mask[k], _field.Mask(inside.x, inside.y), near);
                 _extra[k] *= 1 - near;

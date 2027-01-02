@@ -12,8 +12,9 @@ namespace Sam11.View
         public const float Farthest = 12000;
         /// <summary>이보다 멀면 전투 화면 대신 전국 지도다.</summary>
         public const float Wide = 620;
-        /// <summary>전장 밖은 땅이 거칠고 싸울 부대도 없으므로, 전국 지도를 벗어날 만큼 가까이 가지 않는다.</summary>
-        private const float Nearest = 16, Outside = 660;
+        /// <summary>전장 밖은 땅이 거칠고 싸울 부대도 없으므로, 성 하나가 화면을 채울 만큼까지만 가까이 간다.</summary>
+        public const float Outside = 320;
+        private const float Nearest = 16;
 
         public Continent Ground;
         /// <summary>전장</summary>
@@ -26,6 +27,12 @@ namespace Sam11.View
         public Vector3 Home;
 
         public float Distance => _distance;
+
+        /// <summary>전투가 아니라 전국을 보고 있는지. 멀리 물러났거나, 전장이 아닌 곳을 본다.</summary>
+        public bool Away => _distance > Wide || !InField(_focus, 60 + _distance * .25f);
+
+        private bool InField(Vector3 p, float margin) =>
+            new Rect(Limit.x - margin, Limit.y - margin, Limit.width + margin * 2, Limit.height + margin * 2).Contains(new Vector2(p.x, p.z));
 
         private Camera _eye;
         /// <summary>다른 부품이 Awake에서 먼저 부를 수 있어 처음 쓸 때 찾는다.</summary>
@@ -109,8 +116,7 @@ namespace Sam11.View
                 _heldAt = at.Value;
             }
             Vector3 aim = _held ?? _goal;
-            bool inField = new Rect(Limit.x - 60, Limit.y - 60, Limit.width + 120, Limit.height + 120).Contains(new Vector2(aim.x, aim.z));
-            _goalDistance = Mathf.Clamp(_goalDistance * Mathf.Exp(-amount), inField ? Nearest : Mathf.Min(Outside, _goalDistance), Farthest);
+            _goalDistance = Mathf.Clamp(_goalDistance * Mathf.Exp(-amount), InField(aim, 60) ? Nearest : Mathf.Min(Outside, _goalDistance), Farthest);
         }
 
         private void Update()

@@ -111,7 +111,8 @@ namespace Sam11.View.Tests
                 _rig.Zoom(.2f, at);
                 Wait(.1f);
             }
-            Assert.That(_rig.Distance, Is.InRange(CameraRig.Wide, 680));
+            Assert.That(_rig.Distance, Is.InRange(CameraRig.Outside * .98f, CameraRig.Outside * 1.05f));
+            Assert.IsTrue(_rig.Away, "전장이 아닌 곳은 가까이 봐도 전국 지도다");
             Assert.AreEqual(chengdu, _domain.At(_land.ToMap(_eye.transform.position + _eye.transform.forward * _rig.Distance)));
         }
 
@@ -147,6 +148,73 @@ namespace Sam11.View.Tests
                 }
             }
             Assert.Less(_land.Place(_map.Project(123, 34)).y, View.Ground.WaterLevel);
+        }
+
+        [Test]
+        public void 성터는_평평해서_성이_묻히거나_뜨지_않는다()
+        {
+            var bad = new List<string>();
+            foreach (WorldCity city in _map.Cities.Where(c => c.Id != "puyang"))
+            {
+                Vector3 at = _land.Place(city.At);
+                float over = 0, under = 0, half = Castle.Radius * Castle.Grown;
+                for (float x = -half; x <= half; x += 6)
+                for (float z = -half; z <= half; z += 6)
+                {
+                    if (x * x + z * z > half * half) continue;
+                    float off = _land.Height(at.x + x, at.z + z) - at.y;
+                    over = Mathf.Max(over, off);
+                    under = Mathf.Max(under, -off);
+                }
+                // 성 안의 바닥은 땅에서 반 미터쯤 떠 있고, 성벽은 땅속으로 4m 넘게 내려간다. 강둑에서는 땅이 조금 낮다.
+                if (over > .45f || under > 2) bad.Add($"{city.Name} 위로 {over:0.0}m, 아래로 {under:0.0}m");
+            }
+            Assert.IsEmpty(bad, string.Join(", ", bad));
+        }
+
+        [Test]
+        public void 도시마다_성이_서고_성_밖은_땅을_따라간다()
+        {
+            var root = new GameObject("성 시험");
+            try
+            {
+                var art = new Art();
+                foreach (WorldCity city in _map.Cities)
+                {
+                    Assert.IsNotNull(Resources.Load<GameObject>("Models/city_" + city.Castle), city.Name);
+                    Assert.IsNotNull(Resources.Load<GameObject>($"Models/city_{city.Castle}_far"), city.Name);
+                    if (city.Id == "puyang") continue;
+                    _ = new Castle(_map, city, _land, art, root.transform);
+                    Transform around = root.transform.Find(city.Name).Find("성 밖");
+                    Mesh mesh = around.GetComponent<MeshFilter>().sharedMesh;
+                    var codes = new List<Vector2>();
+                    mesh.GetUVs(1, codes);
+                    Vector3[] points = mesh.vertices;
+                    var boats = new HashSet<int>();
+                    var land = new HashSet<int>();
+                    foreach (int i in mesh.triangles)
+                    {
+                        int patch = Mathf.RoundToInt(codes[i].y);
+                        Vector3 p = around.TransformPoint(points[i]);
+                        float ground = _land.Height(p.x, p.z);
+                        if (patch >= 600) boats.Add(patch);
+                        if (patch >= 500) continue;
+                        land.Add(patch);
+                        Assert.Greater(ground, View.Ground.WaterLevel, $"{city.Name}: 물에 걸친 것이 있다");
+                        // 바위(재질 19)는 절반을 묻고, 나머지는 기둥과 벽의 밑동만 묻는다. 가장 높은 것은 봉수대다.
+                        Assert.That(p.y - ground, Is.InRange(Mathf.RoundToInt(codes[i].x) == 19 ? -11f : -5f, 25f), $"{city.Name} 재질 {codes[i].x}");
+                    }
+                    Assert.Greater(land.Count, 20, $"{city.Name}: 성 밖이 비었다");
+                    string outskirts = Castle.Outskirts(_map, city);
+                    if (outskirts == "river") Assert.Greater(boats.Count, 2, $"{city.Name}: 배가 없다");
+                    else Assert.IsEmpty(boats, $"{city.Name}: 강이 없는데 배가 있다");
+                    if (outskirts == "delta") Assert.Greater(mesh.bounds.max.x, 30, $"{city.Name}: 정문 앞이 비었다");
+                }
+            }
+            finally
+            {
+                Object.DestroyImmediate(root);
+            }
         }
 
         [Test]

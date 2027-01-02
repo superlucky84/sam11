@@ -18,13 +18,16 @@ namespace Sam11.Core
 
         public double DistanceTo(WorldPoint other) => Math.Sqrt((X - other.X) * (X - other.X) + (Z - other.Z) * (Z - other.Z));
 
-        /// <summary>선분 a-b에서 이 점에 가장 가까운 곳까지의 거리</summary>
-        public double DistanceTo(WorldPoint a, WorldPoint b)
+        /// <summary>선분 a-b에서 이 점에 가장 가까운 곳</summary>
+        public WorldPoint NearestOn(WorldPoint a, WorldPoint b)
         {
             double dx = b.X - a.X, dz = b.Z - a.Z, length = dx * dx + dz * dz;
             double t = length == 0 ? 0 : Math.Min(1, Math.Max(0, ((X - a.X) * dx + (Z - a.Z) * dz) / length));
-            return DistanceTo(new WorldPoint(a.X + t * dx, a.Z + t * dz));
+            return new WorldPoint(a.X + t * dx, a.Z + t * dz);
         }
+
+        /// <summary>선분 a-b까지의 거리</summary>
+        public double DistanceTo(WorldPoint a, WorldPoint b) => DistanceTo(NearestOn(a, b));
 
         public double DistanceTo(IReadOnlyList<WorldPoint> line)
         {
@@ -52,7 +55,12 @@ namespace Sam11.Core
         public string Name;
         public string Hanja;
         public string FactionId;
+        /// <summary>성의 모습. 앞부분은 지역 양식이고 뒷부분은 번호나 도시 이름이다 (예: plain_1, river_moling).</summary>
+        public string Castle;
         public WorldPoint At;
+
+        /// <summary>성의 지역 양식 (capital, plain, river, mountain, frontier, south)</summary>
+        public string Style => Castle.Split('_')[0];
     }
 
     /// <summary>강이나 산줄기처럼 선을 따라 이어지는 땅</summary>
@@ -136,7 +144,7 @@ namespace Sam11.Core
             }).ToList();
             map.Cities = json["cities"].Items.Select(c => new WorldCity
             {
-                Id = c["id"].AsString, Name = c["name"].AsString, Hanja = c["hanja"].AsString, FactionId = c["factionId"].AsString, At = At(c["at"]),
+                Id = c["id"].AsString, Name = c["name"].AsString, Hanja = c["hanja"].AsString, FactionId = c["factionId"].AsString, Castle = c["castle"].AsString, At = At(c["at"]),
             }).ToList();
             map.Coasts = json["coasts"].Items.Select(c => Curve(c.Items.Select(At).ToList(), true)).ToList();
             map.Rivers = json["rivers"].Items.Select(Band).ToList();
@@ -145,8 +153,57 @@ namespace Sam11.Core
             {
                 Name = l["name"].AsString, Radius = l["radius"].AsDouble, At = At(l["at"]),
             }).ToList();
+            foreach (WorldCity city in map.Cities) map.Settle(city);
             map.Check();
             return map;
+        }
+
+        /// <summary>강둑에서 성의 가운데까지의 거리. 물가의 성은 나루가 물에 닿게 바짝 붙는다.</summary>
+        public static double BankRoom(WorldCity city) => city.Style == "river" ? 67 : 86;
+
+        /// <summary>강에 걸치는 도시를 강둑 밖으로 물리고, 물가의 성은 가까운 강둑으로 당긴다 (DC-43).</summary>
+        private void Settle(WorldCity city)
+        {
+            double room = BankRoom(city);
+            WorldBand near = Nearest(city.At, out WorldPoint bank);
+            double gap = near == null ? double.MaxValue : city.At.DistanceTo(bank) - near.HalfWidth;
+            if (city.Style == "river" && gap > room && gap < room + 100) city.At = Away(bank, city.At, near.HalfWidth + room);
+            // 두 강이 만나는 곳에서는 한쪽에서 물러서다 다른 쪽에 걸칠 수 있어 되풀이한다.
+            for (int i = 0; i < 12; i++)
+            {
+                near = Nearest(city.At, out bank);
+                if (near == null || city.At.DistanceTo(bank) - near.HalfWidth >= room - .5) return;
+                city.At = Away(bank, city.At, near.HalfWidth + room);
+            }
+        }
+
+        /// <summary>from에서 to 쪽으로 distance만큼 간 곳</summary>
+        private static WorldPoint Away(WorldPoint from, WorldPoint to, double distance)
+        {
+            double k = distance / Math.Max(from.DistanceTo(to), 1e-6);
+            return new WorldPoint(from.X + (to.X - from.X) * k, from.Z + (to.Z - from.Z) * k);
+        }
+
+        /// <summary>강둑이 가장 가까운 강과, 그 강의 가운데 줄기에서 가장 가까운 곳. 멀리에도 강이 없으면 null</summary>
+        public WorldBand Nearest(WorldPoint p, out WorldPoint at)
+        {
+            WorldBand found = null;
+            double least = double.MaxValue;
+            at = p;
+            foreach (WorldBand river in Rivers)
+            {
+                if (!river.MayReach(p, 400)) continue;
+                for (int i = 1; i < river.Points.Count; i++)
+                {
+                    WorldPoint q = p.NearestOn(river.Points[i - 1], river.Points[i]);
+                    double gap = p.DistanceTo(q) - river.HalfWidth;
+                    if (gap >= least) continue;
+                    least = gap;
+                    found = river;
+                    at = q;
+                }
+            }
+            return found;
         }
 
         private void Check()

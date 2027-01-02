@@ -3,7 +3,6 @@ using System.Collections.Generic;
 using System.Linq;
 using Sam11.Core;
 using UnityEngine;
-using UnityEngine.Rendering;
 using UnityEngine.UIElements;
 
 namespace Sam11.View
@@ -29,13 +28,13 @@ namespace Sam11.View
         private readonly CameraRig _rig;
         private readonly VisualElement _layer, _list, _card, _back;
         private readonly List<Sign> _signs = new List<Sign>();
-        private readonly List<Transform> _castles = new List<Transform>();
+        private readonly List<Castle> _castles = new List<Castle>();
         private WorldFaction _chosen;
 
         public bool Wide { get; private set; }
 
         /// <param name="home">전장의 성. 멀어지면 다른 성과 함께 커진다.</param>
-        public Atlas(WorldMap map, Domain domain, Continent land, Realm realm, Hud hud, CameraRig rig, Art art, Transform parent, Transform home, string battleCityId)
+        public Atlas(WorldMap map, Domain domain, Continent land, Realm realm, Hud hud, CameraRig rig, Art art, Transform parent, Castle home, string battleCityId)
         {
             _map = map;
             _domain = domain;
@@ -51,7 +50,7 @@ namespace Sam11.View
             foreach (WorldCity city in map.Cities)
             {
                 WorldFaction faction = map.Factions.First(f => f.Id == city.FactionId);
-                if (city.Id != battleCityId) _castles.Add(Raise(city, art, parent));
+                if (city.Id != battleCityId) _castles.Add(new Castle(map, city, land, art, parent));
                 _signs.Add(CitySign(city, faction, city.Id == battleCityId));
             }
             foreach (KeyValuePair<WorldFaction, (Vector3 At, float Lift)> spot in NameSpots(map, land, realm)) _signs.Add(FactionSign(spot.Key, spot.Value.At, spot.Value.Lift));
@@ -65,18 +64,6 @@ namespace Sam11.View
             Hud.Press(_back, new Choice { Text = "전장으로 (M)", Strong = true, Do = Toggle }).style.fontSize = 16;
             ShowList();
             Show(false);
-        }
-
-        private Transform Raise(WorldCity city, Art art, Transform parent)
-        {
-            var castle = new GameObject(city.Name);
-            castle.transform.SetParent(parent, false);
-            castle.transform.SetPositionAndRotation(_land.Place(city.At), Quaternion.Euler(0, 90, 0));
-            castle.AddComponent<MeshFilter>().sharedMesh = art.Mesh("castle");
-            var renderer = castle.AddComponent<MeshRenderer>();
-            renderer.sharedMaterial = art.Building;
-            renderer.shadowCastingMode = ShadowCastingMode.Off;
-            return castle.transform;
         }
 
         private Sign CitySign(WorldCity city, WorldFaction faction, bool fighting)
@@ -192,6 +179,9 @@ namespace Sam11.View
             else _rig.Fly(_rig.Whole, 0, CameraRig.Farthest);
         }
 
+        /// <summary>그 도시의 자리</summary>
+        public Vector3 Find(string city) => _signs.First(s => s.City?.Name == city).At;
+
         public void ToField(Vector3 focus) => _rig.Fly(focus, -14, 122);
 
         /// <summary>지도에서 누른 곳. 성의 이름을 누르면 그 성, 땅을 누르면 그 땅을 지배하는 나라를 고른다.</summary>
@@ -264,14 +254,15 @@ namespace Sam11.View
         public void Update(Camera camera)
         {
             float distance = _rig.Distance;
-            if (distance > CameraRig.Wide != Wide) Show(!Wide);
-            float grow = Mathf.Clamp(distance / 900, 1, 7);
-            foreach (Transform castle in _castles) castle.localScale = Vector3.one * grow;
+            if (_rig.Away != Wide) Show(!Wide);
+            foreach (Castle castle in _castles) castle.Follow(distance);
             if (!Wide) return;
             float names = Mathf.InverseLerp(900, 1500, distance);
+            // 가까이서는 도시 이름이 성을 가리지 않게 남쪽 성벽 아래로 내린다.
+            Vector3 below = Vector3.back * (Castle.Radius * 1.25f * Castle.Scale(distance) * Mathf.InverseLerp(4200, 1100, distance));
             foreach (Sign sign in _signs)
             {
-                if (!_hud.Follow(camera, sign.Box, sign.At, out _, out Vector2 p)) continue;
+                if (!_hud.Follow(camera, sign.Box, sign.City == null ? sign.At : sign.At + below, out _, out Vector2 p)) continue;
                 sign.Box.style.top = Mathf.Round(p.y - sign.Lift);
                 if (sign.City == null) sign.Box.style.opacity = names;
             }

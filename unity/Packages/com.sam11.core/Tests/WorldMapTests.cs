@@ -19,9 +19,30 @@ namespace Sam11.Core.Tests
             WorldMap map = Read();
             Assert.AreEqual(42, map.Cities.Count);
             Assert.AreEqual(196, map.Year);
-            // 성이 서로 겹치지 않는다. 성 하나는 너비가 40m쯤이다.
+            // 성과 성 밖이 서로 겹치지 않는다. 성 밖까지의 너비는 240m쯤이다.
             foreach (WorldCity a in map.Cities)
-                Assert.IsTrue(map.Cities.Where(b => b != a).All(b => a.At.DistanceTo(b.At) > 200), a.Name);
+                Assert.IsTrue(map.Cities.Where(b => b != a).All(b => a.At.DistanceTo(b.At) > 260), a.Name);
+        }
+
+        [Test]
+        public void 성은_강에_걸치지_않고_물가의_성은_강둑에_붙는다()
+        {
+            WorldMap map = Read();
+            foreach (WorldCity city in map.Cities)
+            {
+                double gap = map.Rivers.Min(r => city.At.DistanceTo(r.Points) - r.HalfWidth);
+                Assert.IsTrue(gap > WorldMap.BankRoom(city) - 1, $"{city.Name}: 강둑까지 {gap:0}m");
+            }
+            foreach (string name in new[] { "말릉", "강하", "강릉", "양양", "장사" })
+            {
+                WorldCity city = City(map, name);
+                Assert.AreEqual("river", city.Style, name);
+                WorldBand river = map.Nearest(city.At, out WorldPoint bank);
+                Assert.IsTrue(city.At.DistanceTo(bank) - river.HalfWidth < 72, $"{name}의 나루가 물에 닿는다");
+            }
+            // 전장의 성은 전장과 맞물려 있으므로 움직이지 않는다.
+            Assert.IsTrue(City(map, "복양").At.DistanceTo(map.Project(115.05, 35.72)) < .01);
+            Assert.IsTrue(map.Cities.Select(c => c.Style).Distinct().Count() == 6, "지역 양식 여섯을 모두 쓴다");
         }
 
         [Test]

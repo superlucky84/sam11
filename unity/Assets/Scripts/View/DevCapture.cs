@@ -72,6 +72,10 @@ namespace Sam11.View
                     _field.Rig.Look(Field.Center(Cell($"{v[0]},{v[1]}")), float.Parse(v[2]), float.Parse(v[3]), true);
                     yield return new WaitForSecondsRealtime(.6f);
                     break;
+                case "city":
+                    _field.Rig.Look(_field.Atlas.Find(with.Split(',')[0]), 0, float.Parse(with.Split(',')[1]), true);
+                    yield return new WaitForSecondsRealtime(.8f);
+                    break;
                 case "unit":
                     yield return Click(OnScreen(_field.Desk.Find(with).Coord));
                     break;

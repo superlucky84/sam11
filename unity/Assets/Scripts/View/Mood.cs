@@ -54,8 +54,10 @@ namespace Sam11.View
         public static void Follow(float distance)
         {
             float far = Mathf.Max(1, distance / 300), wide = Mathf.SmoothStep(0, 1, Mathf.InverseLerp(1, 9, far));
-            Shader.SetGlobalVector("_HazeParams", new Vector4(.0021f / far * (1 - .72f * wide), .022f / far, 130f * far, .93f));
-            Shader.SetGlobalVector("_RealmFade", new Vector4(Mathf.SmoothStep(0, 1, Mathf.InverseLerp(430, 1100, distance)), Mathf.Max(2.5f, distance * .0019f), 0, 0));
+            // 성을 들여다보는 거리에서는 보고 있는 성까지 안개가 끼지 않는다.
+            float clear = Mathf.InverseLerp(130, 340, distance) * Mathf.InverseLerp(4500, 1800, distance);
+            Shader.SetGlobalVector("_HazeParams", new Vector4(.0021f / far * (1 - .72f * wide), .022f / far, Mathf.Lerp(130f * far, distance * 1.05f, clear), .93f));
+            Shader.SetGlobalVector("_RealmFade", new Vector4(Mathf.SmoothStep(0, 1, Mathf.InverseLerp(900, 2300, distance)), Mathf.Max(2.5f, distance * .0019f), 0, 0));
             // 멀리서는 그림자를 다시 그리지 않고 미리 계산해 둔 것을 쓴다 (Continent.Shade).
             Shader.SetGlobalFloat("_FarShadeUse", Mathf.SmoothStep(0, 1, Mathf.InverseLerp(FarShade * .55f, FarShade, distance)));
             if (RenderSettings.sun != null) RenderSettings.sun.shadows = distance > FarShade ? LightShadows.None : LightShadows.Soft;

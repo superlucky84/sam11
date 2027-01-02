@@ -9,6 +9,7 @@ from mathutils import Vector
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import castle
+import city
 import nature
 import soldier
 import textures
@@ -65,10 +66,19 @@ for kind in ('spear', 'halberd', 'bow', 'sword', 'cavalry'):
 if want('rig'):
     with open(os.path.join(OUT, 'rig.json'), 'w', encoding='utf8') as f:
         json.dump(soldier.RIG, f, indent=1)
-for name, make, reach in (('castle', castle.castle, 6.0), ('tent', castle.tent, 2.0), ('palisade', castle.palisade, 1.0), ('banner', nature.banner, 1.0)):
+for name, make, reach in (('tent', castle.tent, 2.0), ('palisade', castle.palisade, 1.0), ('banner', nature.banner, 1.0)):
     if want(name):
         m = make()
         export(name, m, MODELS, shade(m, 32, reach))
+for name in city.CITIES:
+    for suffix, far in (('', False), ('_far', True)):
+        if want(f'city_{name}{suffix}'):
+            m = city.build(name, far)
+            export(f'city_{name}{suffix}', m, MODELS, shade(m, 12 if far else 26, 6.0))
+for style in city.STYLES:
+    if want(f'out_{style}'):
+        m = city.build_out(style)
+        export(f'out_{style}', m, MODELS, shade(m, 20, 5.0))
 for kind, make in (('pine', nature.pine), ('broad', nature.broad)):
     for seed in range(3):
         for lod in range(3):
