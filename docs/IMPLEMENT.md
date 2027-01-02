@@ -615,7 +615,7 @@ Files:
 
 ## Phase 20 — Unity 첫 전투판: 규칙과 화면을 함께 (진행 중)
 
-Refs: RQ-20, RQ-21, RQ-22, RQ-24, RQ-25, RQ-27, RQ-29, RQ-30, RQ-31, RQ-32, RQ-33, RQ-34, RQ-35, RQ-36, RQ-37, DC-21, DC-22, DC-23, DC-24, DC-25, DC-27, DC-28, DC-30, DC-32, DC-33, DC-34, DC-35, DC-36, DC-37, DC-38, DC-39, DC-40, DC-41, DC-42, DC-43, DC-44, DC-45, M-21, M-22, M-24, M-25, M-27, M-29, M-30, M-31, M-32, M-33, M-34, M-35, M-36, M-37, M-38, M-39
+Refs: RQ-20, RQ-21, RQ-22, RQ-24, RQ-25, RQ-27, RQ-29, RQ-30, RQ-31, RQ-32, RQ-33, RQ-34, RQ-35, RQ-36, RQ-37, RQ-38, DC-21, DC-22, DC-23, DC-24, DC-25, DC-27, DC-28, DC-30, DC-32, DC-33, DC-34, DC-35, DC-36, DC-37, DC-38, DC-39, DC-40, DC-41, DC-42, DC-43, DC-44, DC-45, DC-46, M-21, M-22, M-24, M-25, M-27, M-29, M-30, M-31, M-32, M-33, M-34, M-35, M-36, M-37, M-38, M-39, M-40, M-41
 
 진입 조건은 Phase 19 완료다. 엔진을 다 만든 뒤 화면을 붙이지 않고, 작은 전투 하나를 규칙과 화면까지 함께 만들어 일찍 해 본다.
 
@@ -631,7 +631,9 @@ Refs: RQ-20, RQ-21, RQ-22, RQ-24, RQ-25, RQ-27, RQ-29, RQ-30, RQ-31, RQ-32, RQ-3
 - [x] Phase 20-9: 일을 맡을 장수를 도시 상황에 맞게 자동으로 고른다. 사용자가 시설과 일을 정하면 사람 수와 장수를 골라 까닭과 함께 보여 주고, 직접 바꿀 수 있게 한다(RL-517, RQ-36).
 - [x] Phase 20-10: 전국 지도의 정보창을 왼쪽으로 옮기고, 끌어서 옮기기와 접기를 넣는다. 오른쪽 위의 기록을 한 줄로 접을 수 있게 한다(RQ-37, DC-45).
 - [x] Phase 20-11: 시장과 농장을 그 자리에서 키운다. 들판에 짓는 시장의 짝으로 역참을 더하고, 맡긴 일을 취소하거나 장수만 빼는 단추를 넣는다(RL-505, RL-513, RL-518, RL-519).
-- [ ] 지형이 만드는 전법, 계략, 불, 성의 사격을 데이터 파일 기반으로 구현한다.
+- [x] Phase 20-12: 전국 지도에 도시 네 곳(신야, 상용, 안정, 운남), 관문, 항구를 놓고, 그곳으로만 산과 큰 강을 지나는 길을 계산해 그린다(RQ-38, DC-46, RL-806~809).
+- [ ] Phase 20-13: 성이 사거리 안의 적을 쏜다(RL-403). 관문을 두고 싸우는 전장을 만들어, 좁은 길목에서 적은 병력으로 버티는 싸움을 해 본다(RQ-38).
+- [ ] 지형이 만드는 전법, 계략, 불을 데이터 파일 기반으로 구현한다.
 - [ ] 병과 숙련과 진화(규칙서 15장)를 기병과 노병에서 시험한다. 노병의 단계별 효과는 만들기 전에 규칙서에 먼저 적는다.
 - [ ] 둑, 언 강, 진창, 불탄 숲을 칸의 상태로 구현한다.
 - [ ] 같은 시드와 명령의 결과가 같은지, 저장과 복원이 같은지 시험한다.
@@ -1160,12 +1162,12 @@ Files:
 |---|---|---|
 | 도읍 | 황금 기와의 궁, 세 칸 성문, 해자 | 낙양, 장안, 허창 |
 | 평원 | 벽돌 성벽, 가운데 관아와 기와집 골목, 해자, 밀밭 | 업, 하비, 성도, 복양과 그 밖 |
-| 물가 | 흰 성벽, 성 안의 물길과 다리, 성 밖의 나루와 배, 논 | 말릉, 강하, 강릉과 그 밖 |
+| 물가 | 흰 성벽, 성 안의 물길과 다리, 성 밖의 나루와 배, 논 | 건업, 강하, 강릉과 그 밖 |
 | 산성 | 바위를 둘러 세 겹으로 쌓은 둥근 성벽, 소나무 숲 | 한중, 파동, 강주와 그 밖 |
 | 변경 | 누런 흙성, 옹성, 흙집과 마구간, 봉수대, 둥근 천막 | 무위, 천수, 금성과 그 밖 |
 | 남방 | 붉은 흙벽과 나무 울타리, 초가, 야자나무, 논 | 교지, 남해와 그 밖 |
 
-- **그 도시만의 건물**: 업은 나란히 선 높은 누대, 하비는 탑을 얹은 절, 성도와 말릉은 높은 누각이 있다. 모두 기록을 본떠 간추린 모습이며 실제 배치를 대조하지 않았다.
+- **그 도시만의 건물**: 업은 나란히 선 높은 누대, 하비는 탑을 얹은 절, 성도와 건업은 높은 누각이 있다. 모두 기록을 본떠 간추린 모습이며 실제 배치를 대조하지 않았다.
 - **참고 그림**: 그림 생성 도구로 양식마다 한 장씩 뽑아 눈으로만 보았다. 파일로 받지 않았고 저장소에도 넣지 않았다. 모델은 모두 `art/city.py`가 만든다. `art/build.sh city_ out_`으로 다시 만든다(약 22초, 41개, 합계 약 25MB).
 - **크기**: 전국 지도의 성을 3.3배 이상으로 그린다. 420m에서 보면 화면 세로의 절반쯤을 차지한다. 전장의 성은 1배이고, 620~1150m로 멀어지는 동안 다른 성과 같은 크기가 된다.
 - **성 밖**: 밭, 마을, 길, 나무를 땅의 높이에 맞춰 놓고, 물에 걸치거나 강 건너에 놓이는 것은 뺀다. 나루는 물가에만, 배는 물 위에만 둔다. 물가의 성이라도 곁에 강이 없으면(오, 여강, 회계) 나루 대신 길과 논을 둔다.
@@ -1469,6 +1471,70 @@ Files:
 - `unity/Packages/com.sam11.core/Runtime/Korean.cs` (modified)
 - `unity/Packages/com.sam11.core/Runtime/Nation.cs` (modified)
 - `unity/Packages/com.sam11.core/Tests/NationTests.cs` (modified)
+
+### Phase 20-12 결과 (2027-01-02)
+
+성벽, 검각 같은 관문, 항구에서만 벌어지는 싸움이 빠져 있다는 사용자 의견에 따라, 먼저 그 싸움터가 될 지도를 고쳤다. 만드는 동안 진류와 허창이 너무 붙어 위협적이라는 것, 강이 좁아 물 위의 싸움이 답답하겠다는 것, 건업이 안 보인다는 것을 더 들어 함께 반영했다.
+
+- **도시**: 신야, 상용, 안정, 운남을 더해 46곳이다. 말릉은 건업으로 적고, 누르면 그때의 이름을 보여 준다.
+- **넓이**: 지도를 13.0×9.6km에서 15.0×11.3km로 넓혔다. 진류와 허창은 직선 379m에서 755m로 벌어졌고, 둘 사이의 길은 산을 넘는 관도(관문)를 지나 1,030m다. 가장 가까운 두 도시는 360m(남피와 평원)에서 614m(신야와 양양)가 되었다.
+- **강**: 황하는 가운데 줄기가 38m에서 76~112m로, 장강은 48m에서 가운데 줄기 약 150~210m로 넓어졌다. 복양 전장 곁의 황하는 전장에 맞춰 그대로 둔다.
+- **길목**: 관문 20곳과 항구 19곳. 높은 산줄기는 관문이 있는 골짜기로만, 황하와 장강은 항구로만 지난다. 강둑의 성 여섯(강하, 강릉, 건업, 오, 파동, 금성)은 항구 노릇을 한다.
+- **길**: 엔진의 `Passage`가 이웃한 도시 사이의 길 82개를 계산한다. 길목을 누르면 지나는 길이 굵게 드러나고, 막히면 얼마나 돌아가는지 나온다(검각이 막히면 한중에서 자동까지 3.8배). 도시를 누르면 이웃 도시와 거치는 길목이 보인다.
+- **확인**: 명령줄 시험 113개, Unity 시험 156개 통과. 관문의 양옆이 산이나 강으로 막혔는지, 지나는 쪽은 트였는지, 항구 앞에 물이 있는지도 따진다. M4 앱에서 전국 지도와 여러 길목을 눈으로 보았다. 첫 화면까지 약 7초, 전국 지도에서 52~89 FPS(1440×900).
+- **미검증**: 도시 사이의 거리와 강의 너비가 마음에 드는지는 사용자 확인 대기. 관문과 항구의 이름과 자리는 사료와 대조하지 않았다.
+- **알려진 점**: 지금은 지도에 보일 뿐이고, 부대가 길목을 지나며 싸우는 것은 Phase 20-13부터다. 셰이더의 값을 `Properties`에 적지 않으면 같은 셰이더를 쓰는 두 재질이 첫 재질의 값으로 함께 그려진다(고른 길이 강조되지 않던 까닭).
+
+Files:
+- `art/build.py` (modified)
+- `art/post.py` (added)
+- `docs/DESIGN.md` (modified)
+- `docs/IMPLEMENT.md` (modified)
+- `docs/MANUAL_TEST_CHECKLIST.md` (modified)
+- `docs/REQUIREMENTS.md` (modified)
+- `docs/RULES.md` (modified)
+- `handsoff.md` (modified)
+- `unity/Assets/Art/Resources/Models/post_pass_1.fbx` (added)
+- `unity/Assets/Art/Resources/Models/post_pass_1.fbx.meta` (added)
+- `unity/Assets/Art/Resources/Models/post_pass_1_far.fbx` (added)
+- `unity/Assets/Art/Resources/Models/post_pass_1_far.fbx.meta` (added)
+- `unity/Assets/Art/Resources/Models/post_pass_2.fbx` (added)
+- `unity/Assets/Art/Resources/Models/post_pass_2.fbx.meta` (added)
+- `unity/Assets/Art/Resources/Models/post_pass_2_far.fbx` (added)
+- `unity/Assets/Art/Resources/Models/post_pass_2_far.fbx.meta` (added)
+- `unity/Assets/Art/Resources/Models/post_port_1.fbx` (added)
+- `unity/Assets/Art/Resources/Models/post_port_1.fbx.meta` (added)
+- `unity/Assets/Art/Resources/Models/post_port_1_far.fbx` (added)
+- `unity/Assets/Art/Resources/Models/post_port_1_far.fbx.meta` (added)
+- `unity/Assets/Art/Resources/Models/post_port_2.fbx` (added)
+- `unity/Assets/Art/Resources/Models/post_port_2.fbx.meta` (added)
+- `unity/Assets/Art/Resources/Models/post_port_2_far.fbx` (added)
+- `unity/Assets/Art/Resources/Models/post_port_2_far.fbx.meta` (added)
+- `unity/Assets/Art/Resources/Shaders/Road.shader` (added)
+- `unity/Assets/Art/Resources/Shaders/Road.shader.meta` (added)
+- `unity/Assets/Scripts/Tests/AtlasTests.cs` (modified)
+- `unity/Assets/Scripts/View/Atlas.cs` (modified)
+- `unity/Assets/Scripts/View/Battlefield.cs` (modified)
+- `unity/Assets/Scripts/View/CameraRig.cs` (modified)
+- `unity/Assets/Scripts/View/Castle.cs` (modified)
+- `unity/Assets/Scripts/View/Continent.cs` (modified)
+- `unity/Assets/Scripts/View/DevCapture.cs` (modified)
+- `unity/Assets/Scripts/View/Outpost.cs` (added)
+- `unity/Assets/Scripts/View/Outpost.cs.meta` (added)
+- `unity/Assets/Scripts/View/Realm.cs` (modified)
+- `unity/Assets/Scripts/View/Roads.cs` (added)
+- `unity/Assets/Scripts/View/Roads.cs.meta` (added)
+- `unity/Assets/StreamingAssets/Data/world-196.json` (modified)
+- `unity/Packages/com.sam11.core/Runtime/CityLand.cs` (modified)
+- `unity/Packages/com.sam11.core/Runtime/Domain.cs` (modified)
+- `unity/Packages/com.sam11.core/Runtime/Passage.cs` (added)
+- `unity/Packages/com.sam11.core/Runtime/Passage.cs.meta` (added)
+- `unity/Packages/com.sam11.core/Runtime/Survey.cs` (added)
+- `unity/Packages/com.sam11.core/Runtime/Survey.cs.meta` (added)
+- `unity/Packages/com.sam11.core/Runtime/WorldMap.cs` (modified)
+- `unity/Packages/com.sam11.core/Tests/PassageTests.cs` (added)
+- `unity/Packages/com.sam11.core/Tests/PassageTests.cs.meta` (added)
+- `unity/Packages/com.sam11.core/Tests/WorldMapTests.cs` (modified)
 
 ## Phase 21 — C# 규칙 엔진 2: 거점·내정·인물·작전·외교·AI (예정)
 

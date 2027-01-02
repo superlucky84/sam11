@@ -1,0 +1,325 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Threading.Tasks;
+
+namespace Sam11.Core
+{
+    /// <summary>두 곳을 잇는 길</summary>
+    public sealed class Route
+    {
+        /// <summary>드는 힘. 들판을 곧게 간 거리(m)로 적는다.</summary>
+        public double Length;
+        public IReadOnlyList<WorldPoint> Line;
+        /// <summary>지나는 관문과 항구. 차례대로다.</summary>
+        public IReadOnlyList<WorldPost> Posts;
+    }
+
+    /// <summary>이웃한 두 도시를 잇는 길</summary>
+    public sealed class Road
+    {
+        public WorldCity From, To;
+        public Route Route;
+
+        public WorldCity Other(WorldCity city) => city == From ? To : From;
+    }
+
+    /// <summary>
+    /// 전국 지도에서 부대가 다닐 수 있는 곳 (규칙서 RL-806~808, DC-46). 지도를 네모 칸으로 나누고 가장 힘이 덜 드는 길을 찾는다.
+    /// 높은 산줄기는 관문이 있는 골짜기로만, 큰 강은 항구로만 지난다.
+    /// </summary>
+    public sealed class Passage
+    {
+        /// <summary>높은 산줄기에서 넘지 못하는 곳의 너비 (산줄기의 반 너비에 견준 비율)</summary>
+        public const double Core = .85;
+        /// <summary>골짜기의 반 너비</summary>
+        public const double WayHalf = 26;
+        /// <summary>큰 강의 강둑에서 이 안에 선 성은 항구 노릇을 한다.</summary>
+        public const double Harborage = 100;
+        private const double Cell = Survey.Cell, HillCost = 2.2, FordCost = 5, Yard = 46, GateReach = 40;
+        /// <summary>배에 타거나 내리는 데 드는 힘</summary>
+        private const int Boarding = 120;
+        /// <summary>한 걸음에 드는 힘의 한계</summary>
+        private const int MostStep = 400;
+        private static readonly (int X, int Z, int Cost)[] Steps =
+            { (1, 0, 10), (-1, 0, 10), (0, 1, 10), (0, -1, 10), (1, 1, 14), (1, -1, 14), (-1, 1, 14), (-1, -1, 14) };
+
+        private enum Footing : byte { Shut, Land, Water }
+
+        private readonly WorldMap _map;
+        private readonly Survey _survey;
+        private readonly int _width, _depth;
+        private readonly Footing[] _footing;
+        private readonly float[] _effort;
+        /// <summary>배를 타고 내릴 수 있는 칸이면 그 항구(또는 항구 노릇을 하는 성)의 번호 + 1. 아니면 0</summary>
+        private readonly byte[] _harbor;
+        /// <summary>관문이 막고 선 칸이면 그 길목의 번호 + 1</summary>
+        private readonly byte[] _gate;
+
+        /// <summary>이웃한 도시 사이의 길</summary>
+        public IReadOnlyList<Road> Roads { get; }
+
+        public Passage(WorldMap map)
+        {
+            _map = map;
+            Survey land = _survey = map.Survey;
+            _width = land.Width;
+            _depth = land.Depth;
+            _footing = new Footing[_width * _depth];
+            _effort = new float[_footing.Length];
+            _harbor = new byte[_footing.Length];
+            _gate = new byte[_footing.Length];
+            List<(WorldPoint At, double Reach, int Id)> harbors = map.Posts.Select((p, i) => (p, i)).Where(x => x.p.Kind == PostKind.Port).Select(x => (x.p.At, Yard, x.i + 1))
+                .Concat(map.Cities.Select((c, i) => (c, i)).Where(x => IsHarbor(map, x.c)).Select(x => (x.c.At, WorldMap.BankRoom(x.c) + 34, map.Posts.Count + x.i + 1))).ToList();
+            List<(WorldPost Post, int Id)> passes = map.Posts.Select((p, i) => (p, i + 1)).Where(x => x.p.Kind == PostKind.Pass).ToList();
+            Parallel.For(0, _depth, z =>
+            {
+                for (int k = z * _width; k < (z + 1) * _width; k++)
+                {
+                    if (!land.Land[k]) continue;
+                    WorldPoint p = Center(k);
+                    _footing[k] = Look(land, k, p, passes, out _effort[k]);
+                    if (_footing[k] != Footing.Land) continue;
+                    foreach ((WorldPoint at, double reach, int id) in harbors)
+                        if (at.DistanceTo(p) < reach) _harbor[k] = (byte)id;
+                    foreach ((WorldPost post, int id) in passes)
+                        if (post.At.DistanceTo(p) < GateReach) _gate[k] = (byte)id;
+                }
+            });
+            Roads = Pave();
+        }
+
+        /// <summary>큰 강의 강둑에 서서 항구 노릇을 하는 성인지 (규칙서 RL-807)</summary>
+        public static bool IsHarbor(WorldMap map, WorldCity city) => map.Nearest(city.At, out WorldPoint middle, out double half) is WorldBand river && river.Closed && city.At.DistanceTo(middle) - half < Harborage;
+
+        private Footing Look(Survey land, int k, WorldPoint p, List<(WorldPost Post, int Id)> passes, out float effort)
+        {
+            if (land.Bank[k] < 0)
+            {
+                // 얕은 물가를 피해 강의 가운데로 다닌다.
+                effort = 1 + Math.Max(0, 1 + land.Bank[k] / 30);
+                return Footing.Water;
+            }
+            effort = 0;
+            if (_map.Lakes.Any(l => l.At.DistanceTo(p) < l.Radius)) return Footing.Shut;
+            bool way = passes.Any(x => x.Post.At.DistanceTo(p) < 600 && p.DistanceTo(x.Post.Way) < WayHalf);
+            if (!way && land.Walled[k]) return Footing.Shut;
+            effort = (float)(1 + (land.Ford[k] ? FordCost : 0) + (way ? .4 : HillCost * land.Relief[k]));
+            return Footing.Land;
+        }
+
+        private WorldPoint Center(int k) => _survey.Center(k % _width, k / _width);
+
+        private int Index(WorldPoint p) => _survey.Index(p);
+
+        /// <summary>배로 지나는 물인지</summary>
+        public bool ByBoat(WorldPoint p) => _footing[Index(p)] == Footing.Water;
+
+        /// <summary>그 자리를 부대가 지날 수 있는지. 큰 강은 배로 지날 수 있으므로 참이다.</summary>
+        public bool IsOpen(WorldPoint p) => _footing[Index(p)] != Footing.Shut;
+
+        /// <summary>두 도시를 잇는 길. 길이 없으면 null</summary>
+        /// <param name="shut">막힌 길목. 그곳은 지나지 못한다. 없으면 null</param>
+        public Route Between(WorldCity from, WorldCity to, WorldPost shut = null) => Trace(from, to, Spread(from, new[] { to }, int.MaxValue, shut));
+
+        /// <summary>한 도시에서 퍼져 나간 길</summary>
+        private sealed class Reach
+        {
+            /// <summary>칸마다 그곳에 들어선 방향(Steps의 번호 + 1). 닿지 않았으면 0</summary>
+            public byte[] Came;
+            /// <summary>가려는 도시마다 드는 힘. 닿지 않으면 int.MaxValue</summary>
+            public int[] Cost;
+            public IReadOnlyList<WorldCity> To;
+        }
+
+        /// <summary>한 도시에서 여러 도시로 가는 길. 한 번만 퍼뜨려서 모두 찾는다.</summary>
+        /// <param name="most">드는 힘이 이보다 크면 찾지 않는다.</param>
+        private Reach Spread(WorldCity from, IReadOnlyList<WorldCity> to, int most, WorldPost shut)
+        {
+            int start = Index(from.At), closed = shut == null ? -1 : _map.Posts.ToList().IndexOf(shut) + 1;
+            var cost = new int[_footing.Length];
+            var came = new byte[_footing.Length];
+            for (int i = 0; i < cost.Length; i++) cost[i] = int.MaxValue;
+            var goals = new HashSet<int>(to.Select(c => Index(c.At)));
+            // 드는 힘이 정수라 힘마다 줄을 세워 두면 차례로 꺼내는 것만으로 가까운 곳부터 나온다. 한 걸음의 힘은 정해진 크기를 넘지 않아 줄을 돌려 쓴다.
+            var waiting = new List<int>[MostStep + 1];
+            for (int i = 0; i < waiting.Length; i++) waiting[i] = new List<int>();
+            cost[start] = 0;
+            waiting[0].Add(start);
+            int left = 1;
+            for (int total = 0; left > 0 && total <= most && goals.Count > 0; total++)
+            {
+                List<int> now = waiting[total % waiting.Length];
+                for (int i = 0; i < now.Count; i++)
+                {
+                    int at = now[i];
+                    left--;
+                    if (cost[at] != total) continue;
+                    goals.Remove(at);
+                    int x0 = at % _width, z0 = at / _width;
+                    for (int s = 0; s < Steps.Length; s++)
+                    {
+                        int x = x0 + Steps[s].X, z = z0 + Steps[s].Z;
+                        if (x < 0 || z < 0 || x >= _width || z >= _depth) continue;
+                        int next = z * _width + x;
+                        if (_footing[next] == Footing.Shut || cost[next] <= total) continue;
+                        int more = (int)Math.Ceiling(Steps[s].Cost * (_effort[at] + _effort[next]) / 2);
+                        if (_footing[next] != _footing[at])
+                        {
+                            int harbor = _harbor[_footing[next] == Footing.Land ? next : at];
+                            if (harbor == 0 || harbor == closed) continue;
+                            more += Boarding;
+                        }
+                        if (closed > 0 && _gate[next] == closed) continue;
+                        more = Math.Min(more, MostStep);
+                        if (total + more >= cost[next]) continue;
+                        cost[next] = total + more;
+                        came[next] = (byte)(s + 1);
+                        waiting[(total + more) % waiting.Length].Add(next);
+                        left++;
+                    }
+                }
+                now.Clear();
+            }
+            return new Reach { Came = came, To = to, Cost = to.Select(c => goals.Contains(Index(c.At)) ? int.MaxValue : cost[Index(c.At)]).ToArray() };
+        }
+
+        private Route Trace(WorldCity from, WorldCity to, Reach reach)
+        {
+            int cost = reach.Cost[reach.To.ToList().IndexOf(to)];
+            if (cost == int.MaxValue) return null;
+            var cells = new List<int>();
+            for (int k = Index(to.At); ; k -= Steps[reach.Came[k] - 1].Z * _width + Steps[reach.Came[k] - 1].X)
+            {
+                cells.Add(k);
+                if (k == Index(from.At)) break;
+            }
+            cells.Reverse();
+            var posts = new List<WorldPost>();
+            // 길이 꼭 지나는 자리로 나눠, 그 사이만 곧게 편다: 양끝의 도시, 관문의 가운데, 배를 타고 내리는 곳.
+            var pins = new List<(int Cell, WorldPoint At)> { (0, from.At) };
+            void Pin(int id, int cell, WorldPoint at)
+            {
+                WorldPost post = id <= _map.Posts.Count ? _map.Posts[id - 1] : null;
+                if (post != null && !posts.Contains(post)) posts.Add(post);
+                if (cell > pins[pins.Count - 1].Cell && cell < cells.Count - 1) pins.Add((cell, at));
+            }
+            for (int i = 1; i < cells.Count; i++)
+            {
+                int gate = _gate[cells[i]];
+                if (gate > 0 && !posts.Contains(_map.Posts[gate - 1]))
+                {
+                    WorldPoint at = _map.Posts[gate - 1].At;
+                    Pin(gate, Enumerable.Range(i, cells.Count - i).TakeWhile(k => _gate[cells[k]] == gate).OrderBy(k => Center(cells[k]).DistanceTo(at)).First(), at);
+                }
+                if (_footing[cells[i]] == _footing[cells[i - 1]]) continue;
+                int shore = _footing[cells[i]] == Footing.Land ? i : i - 1;
+                int harbor = _harbor[cells[shore]];
+                Pin(harbor, shore, harbor <= _map.Posts.Count ? _map.Posts[harbor - 1].At : Center(cells[shore]));
+            }
+            pins.Add((cells.Count - 1, to.At));
+            var line = new List<WorldPoint> { from.At };
+            for (int i = 1; i < pins.Count; i++) line.AddRange(Straighten(cells, pins[i - 1], pins[i]).Skip(1));
+            return new Route { Length = cost * Cell / 10, Line = Soften(line), Posts = posts };
+        }
+
+        /// <summary>칸을 따라 꺾인 길에서, 곧게 가도 힘이 더 들지 않는 곳을 곧게 편다.</summary>
+        private List<WorldPoint> Straighten(List<int> cells, (int Cell, WorldPoint At) from, (int Cell, WorldPoint At) to)
+        {
+            int count = to.Cell - from.Cell + 1;
+            WorldPoint Spot(int i) => i == 0 ? from.At : i == count - 1 ? to.At : Center(cells[from.Cell + i]);
+            var cost = new double[count];
+            var back = new int[count];
+            for (int i = 1; i < count; i++)
+            {
+                cost[i] = double.MaxValue;
+                for (int j = Math.Max(0, i - 70); j < i; j++)
+                {
+                    double total = cost[j] + Straight(Spot(j), Spot(i), i - j == 1);
+                    if (total >= cost[i]) continue;
+                    cost[i] = total;
+                    back[i] = j;
+                }
+            }
+            var line = new List<WorldPoint>();
+            for (int i = count - 1; ; i = back[i])
+            {
+                line.Add(Spot(i));
+                if (i == 0) break;
+            }
+            line.Reverse();
+            return line;
+        }
+
+        /// <summary>곧게 가는 데 드는 힘. 막힌 곳이나 땅과 물의 경계를 지나면 갈 수 없다.</summary>
+        private double Straight(WorldPoint a, WorldPoint b, bool adjoining)
+        {
+            double length = a.DistanceTo(b), total = 0;
+            int steps = Math.Max(1, (int)Math.Ceiling(length / (Cell / 2)));
+            Footing footing = _footing[Index(WorldPoint.Mix(a, b, .5))];
+            for (int i = 0; i <= steps; i++)
+            {
+                int k = Index(WorldPoint.Mix(a, b, (double)i / steps));
+                if (!adjoining && _footing[k] != footing) return 1e12;
+                total += _effort[k];
+            }
+            return length * total / (steps + 1);
+        }
+
+        /// <summary>곧은 토막으로 이어진 길을 촘촘히 나누고 꺾인 곳을 부드럽게 한다. 양끝은 제자리에 둔다.</summary>
+        private static List<WorldPoint> Soften(List<WorldPoint> bends)
+        {
+            var line = new List<WorldPoint> { bends[0] };
+            for (int i = 1; i < bends.Count; i++)
+            {
+                int parts = Math.Max(1, (int)Math.Round(bends[i - 1].DistanceTo(bends[i]) / Cell));
+                for (int k = 1; k <= parts; k++) line.Add(WorldPoint.Mix(bends[i - 1], bends[i], (double)k / parts));
+            }
+            for (int pass = 0; pass < 8; pass++)
+            {
+                var next = new List<WorldPoint>(line);
+                for (int i = 1; i < line.Count - 1; i++) next[i] = WorldPoint.Mix(line[i], WorldPoint.Mix(line[i - 1], line[i + 1], .5), .5);
+                line = next;
+            }
+            return line;
+        }
+
+        /// <summary>다른 도시를 거치는 길이 곧은 길의 몇 배를 넘어야 두 도시를 바로 잇는지</summary>
+        private const double Detour = 1.36;
+        /// <summary>아무 길도 지나지 않는 길목이 있을 때, 그곳에 길을 내려고 낮춰 보는 배수</summary>
+        private const double SmallDetour = 1.08;
+        /// <summary>이보다 멀면 이웃으로 치지 않는다 (m).</summary>
+        private const double Farthest = 3600;
+
+        /// <summary>
+        /// 이웃한 도시를 잇는다. 다른 도시를 거쳐 가도 거의 돌아가지 않으면 그 도시를 거쳐 가므로 잇지 않는다.
+        /// 그래도 길목마다 그곳을 지나는 길은 적어도 하나 둔다.
+        /// </summary>
+        private List<Road> Pave()
+        {
+            int count = _map.Cities.Count;
+            var reaches = new Reach[count];
+            Parallel.For(0, count, i => reaches[i] = Spread(_map.Cities[i], _map.Cities.Skip(i + 1).ToList(), (int)(Farthest * 10 / Cell), null));
+            double Far(int a, int b) => a == b ? 0 : a > b ? Far(b, a) : reaches[a].Cost[b - a - 1] is int cost && cost < int.MaxValue ? cost * Cell / 10 : double.MaxValue;
+            double Ratio(int a, int b) => Far(a, b) is double far && far == double.MaxValue ? 0
+                : Enumerable.Range(0, count).Where(c => c != a && c != b).Min(c => Far(a, c) + Far(c, b)) / far;
+            List<(int A, int B, double Ratio)> pairs = (from a in Enumerable.Range(0, count) from b in Enumerable.Range(a + 1, count - a - 1)
+                let ratio = Ratio(a, b) where ratio >= SmallDetour orderby ratio descending select (a, b, ratio)).ToList();
+            var roads = new Road[pairs.Count];
+            Parallel.For(0, roads.Length, i =>
+            {
+                WorldCity from = _map.Cities[pairs[i].A], to = _map.Cities[pairs[i].B];
+                roads[i] = new Road { From = from, To = to, Route = Trace(from, to, reaches[pairs[i].A]) };
+            });
+            var served = new HashSet<WorldPost>();
+            var kept = new List<Road>();
+            for (int i = 0; i < roads.Length; i++)
+            {
+                if (pairs[i].Ratio < Detour && roads[i].Route.Posts.All(served.Contains)) continue;
+                kept.Add(roads[i]);
+                served.UnionWith(roads[i].Route.Posts);
+            }
+            return kept;
+        }
+    }
+}

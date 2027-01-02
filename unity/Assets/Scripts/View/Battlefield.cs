@@ -1,6 +1,7 @@
 using System;
 using System.IO;
 using System.Linq;
+using System.Threading.Tasks;
 using Sam11.Core;
 using UnityEngine;
 using UnityEngine.InputSystem;
@@ -55,13 +56,16 @@ namespace Sam11.View
             Art art = _art = new Art();
             _camera = rig.GetComponent<Camera>();
             Mood.Set(sun, art.Sky, volume);
+            WorldMap world = WorldMap.Read(Read("world-196.json"));
+            // 길을 찾는 데 시간이 걸리므로 땅을 만드는 동안 함께 셈한다.
+            Task<Passage> ways = Task.Run(() => new Passage(world));
+            Task<Domain> domain = Task.Run(() => new Domain(world));
             _ground = new Ground(_scenario);
             _ground.Build(transform, art.Ground, art.Water);
             _scatter = new Scatter(_ground, _scenario, art);
             _paint = new HexPaint(_scenario.Map, art.Ground);
             City goal = _scenario.Cities[0];
-            WorldMap world = WorldMap.Read(Read("world-196.json"));
-            _land = new Continent(world, _ground, world.Cities.First(c => c.Id == goal.Id), Field.Center(goal.Coord));
+            _land = new Continent(world, ways.Result, _ground, world.Cities.First(c => c.Id == goal.Id), Field.Center(goal.Coord));
             _land.Build(transform, art.Ground, art.Water);
             rig.Ground = _land;
             rig.World = _land.Area;
@@ -79,8 +83,7 @@ namespace Sam11.View
             Hud = new Hud(document, _scenario.Name, amount => rig.Zoom(amount), () => Atlas.Toggle());
             uint seed = Seed ?? (uint)Environment.TickCount;
             var nation = new Nation(Read, world, data.Officers, seed + 1);
-            var domain = new Domain(world);
-            Atlas = new Atlas(world, domain, _land, new Realm(world, domain, _land), Hud, rig, art, transform, castle, goal.Id, c => nation.City(c.Id)?.Land);
+            Atlas = new Atlas(world, ways.Result, domain.Result, _land, new Realm(world, domain.Result, _land), Hud, rig, art, transform, castle, goal.Id, c => nation.City(c.Id)?.Land);
             Director = new Director(_scenario, _ground, art, Hud, rig, _camera, Density);
             Desk = new CommandDesk(new Battle(data, seed, player), _scenario, player, Hud, _paint, rig, Director,
                 StartCoroutine, () => SceneManager.LoadScene(SceneManager.GetActiveScene().buildIndex), () => Cities.GoHome());

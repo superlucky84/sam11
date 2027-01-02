@@ -18,6 +18,11 @@ namespace Sam11.View
             public float Lift;
             public WorldFaction Faction;
             public WorldCity City;
+            /// <summary>관문이나 항구면 그 길목. 성이나 나라의 이름이면 null</summary>
+            public WorldPost Post;
+            /// <summary>길목의 이름. 멀리서는 감추고 표시만 남긴다.</summary>
+            public Label Name;
+            public VisualElement Mark;
         }
 
         private readonly WorldMap _map;
@@ -30,6 +35,11 @@ namespace Sam11.View
         private readonly Pane _card;
         private readonly List<Sign> _signs = new List<Sign>();
         private readonly List<Castle> _castles = new List<Castle>();
+        private readonly Passage _ways;
+        private readonly Roads _roads;
+        private readonly List<Outpost> _outposts = new List<Outpost>();
+        private readonly List<Sign> _posts = new List<Sign>();
+        private WorldPost _post;
         private WorldFaction _chosen;
         /// <summary>왼쪽 목록. 정보창이 그 아래에 뜬다.</summary>
         internal VisualElement List => _list;
@@ -47,10 +57,11 @@ namespace Sam11.View
 
         /// <param name="home">전장의 성. 멀어지면 다른 성과 함께 커진다.</param>
         /// <param name="lots">시설을 짓는 땅이 있는 도시면 그 땅, 아니면 null</param>
-        public Atlas(WorldMap map, Domain domain, Continent land, Realm realm, Hud hud, CameraRig rig, Art art, Transform parent, Castle home, string battleCityId,
+        public Atlas(WorldMap map, Passage ways, Domain domain, Continent land, Realm realm, Hud hud, CameraRig rig, Art art, Transform parent, Castle home, string battleCityId,
             Func<WorldCity, CityLand> lots)
         {
             _map = map;
+            _ways = ways;
             _domain = domain;
             _land = land;
             _realm = realm;
@@ -60,6 +71,12 @@ namespace Sam11.View
             _layer.pickingMode = PickingMode.Ignore;
             _layer.SendToBack();
 
+            _roads = new Roads(ways, land, parent);
+            foreach (WorldPost post in map.Posts)
+            {
+                _outposts.Add(new Outpost(map, post, land, art, parent));
+                _posts.Add(PostSign(post));
+            }
             _castles.Add(home);
             foreach (WorldCity city in map.Cities)
             {
@@ -104,6 +121,29 @@ namespace Sam11.View
             return new Sign { Box = box, At = _land.Place(city.At), City = city, Faction = faction };
         }
 
+        private Sign PostSign(WorldPost post)
+        {
+            WorldFaction faction = Owner(post);
+            bool pass = post.Kind == PostKind.Pass;
+            VisualElement box = Hud.Box(_layer, 0, 0, null, null);
+            box.pickingMode = PickingMode.Ignore;
+            box.style.flexDirection = FlexDirection.Row;
+            box.style.alignItems = Align.Center;
+            box.style.translate = new Translate(Length.Percent(-50), 6);
+            Label mark = Hud.Text(box, pass ? "關" : "港", 10, Color.white, true);
+            mark.style.unityTextAlign = TextAnchor.MiddleCenter;
+            mark.style.backgroundColor = Color.Lerp(Field.Parse(faction.Color), Color.black, .2f);
+            mark.style.borderTopWidth = mark.style.borderBottomWidth = mark.style.borderLeftWidth = mark.style.borderRightWidth = 1;
+            Color rim = pass ? new Color(1, .86f, .50f, .95f) : new Color(.62f, .86f, 1, .95f);
+            mark.style.borderTopColor = mark.style.borderBottomColor = mark.style.borderLeftColor = mark.style.borderRightColor = rim;
+            Label name = Hud.Text(box, post.Name, 11, pass ? new Color(1, .93f, .74f) : new Color(.82f, .93f, 1), true);
+            name.style.marginLeft = 3;
+            name.style.textShadow = new TextShadow { color = new Color(0, 0, 0, .95f), offset = new Vector2(1, 1), blurRadius = 3 };
+            return new Sign { Box = box, At = _land.Place(post.At), Faction = faction, Post = post, Name = name, Mark = mark };
+        }
+
+        private WorldFaction Owner(WorldPost post) => _map.Factions.First(f => f.Id == post.City.FactionId);
+
         /// <summary>나라 이름의 글자 크기. 큰 나라일수록 크다.</summary>
         public static int NameSize(WorldMap map, WorldFaction faction)
         {
@@ -145,7 +185,7 @@ namespace Sam11.View
             {
                 List<Vector3> castles = map.Cities.Where(c => c.FactionId == faction.Id).Select(c => land.Place(c.At)).ToList();
                 var choices = new List<(Vector3, float)>();
-                foreach (float gap in new[] { 18, -28, 8, 30, -36 }) choices.AddRange(castles.Select(c => (c, gap + Mathf.Sign(gap) * NameRoom(map, faction).y / 2)));
+                foreach (float gap in new[] { 18, -28, 8, 30, -36, 42, -46 }) choices.AddRange(castles.Select(c => (c, gap + Mathf.Sign(gap) * NameRoom(map, faction).y / 2)));
                 // 도시가 하나뿐이면 땅이 좁아, 성 가까이에 자리가 없을 때만 떨어뜨린다.
                 choices.Insert(castles.Count == 1 ? choices.Count : 0, (realm.Heart(faction), 0));
                 return choices;
@@ -201,8 +241,8 @@ namespace Sam11.View
             else _rig.Fly(_rig.Whole, 0, CameraRig.Farthest);
         }
 
-        /// <summary>그 도시의 자리</summary>
-        public Vector3 Find(string city) => _signs.First(s => s.City?.Name == city).At;
+        /// <summary>그 도시나 길목의 자리</summary>
+        public Vector3 Find(string name) => _signs.Concat(_posts).First(s => (s.City?.Name ?? s.Post?.Name) == name).At;
 
         public void ToField(Vector3 focus) => _rig.Fly(focus, -14, 122);
 
@@ -213,14 +253,59 @@ namespace Sam11.View
         /// <summary>지도에서 누른 곳. 성의 이름을 누르면 그 성, 땅을 누르면 그 땅을 지배하는 나라를 고른다.</summary>
         public void Tap(Vector2 panel, Vector3? ground)
         {
+            WorldPost post = PostAt(panel, ground);
+            if (post != null)
+            {
+                Choose(post == _post ? null : post);
+                return;
+            }
             Sign sign = _signs.Where(s => s.Box.resolvedStyle.display != DisplayStyle.None && s.Box.worldBound.Contains(panel)).OrderBy(s => s.City == null).FirstOrDefault();
             WorldCity city = sign?.City ?? (sign == null && ground.HasValue ? _domain.At(_land.ToMap(ground.Value)) : null);
             WorldFaction faction = sign?.Faction ?? _map.Factions.FirstOrDefault(f => f.Id == city?.FactionId);
             Choose(faction == _chosen && city == null ? null : faction, city);
         }
 
+        /// <summary>그 자리에 이름이나 모델이 보이는 길목. 없으면 null</summary>
+        private WorldPost PostAt(Vector2 panel, Vector3? ground)
+        {
+            Sign sign = _posts.FirstOrDefault(s => s.Box.resolvedStyle.display != DisplayStyle.None && s.Box.worldBound.Contains(panel));
+            if (sign != null || !ground.HasValue) return sign?.Post;
+            WorldPoint at = _land.ToMap(ground.Value);
+            return _map.Posts.FirstOrDefault(p => p.At.DistanceTo(at) < 11 * Castle.Scale(_rig.Distance));
+        }
+
+        /// <summary>길목을 골라 어디를 잇는지, 막히면 얼마나 돌아가는지 보여 준다 (RL-808).</summary>
+        private void Choose(WorldPost post)
+        {
+            Choose(null, null);
+            if (post == null) return;
+            _post = post;
+            List<Road> roads = _ways.Roads.Where(r => r.Route.Posts.Contains(post)).OrderBy(r => r.Route.Length).ToList();
+            _roads.Choose(roads);
+            Road main = roads[0];
+            Route around = _ways.Between(main.From, main.To, post);
+            string pair = $"{main.From.Name}에서 {Korean.Toward(main.To.Name)}";
+            var card = new Card
+            {
+                Title = $"{post.Name} ({post.Hanja})", Accent = Field.Parse(Owner(post).Color),
+                Powers = { ("길목", post.Kind == PostKind.Pass ? "관문" : "항구"), ("주인", Owner(post).Name), ("딸린 도시", post.City.Name) },
+                Lines =
+                {
+                    post.Kind == PostKind.Pass ? "높은 산줄기를 넘는 고개입니다. 이곳이 아니면 산을 넘지 못합니다." : "큰 강을 건너는 배가 드나듭니다. 이곳이 아니면 배를 타지 못합니다.",
+                    around == null ? $"막히면 {pair} 갈 길이 없습니다." : $"막히면 {pair} {around.Length / main.Route.Length:0.0}배 먼 길로 돌아가야 합니다.",
+                    "지나는 길: " + string.Join(", ", roads.Select(r => $"{r.From.Name}–{r.To.Name}")),
+                },
+            };
+            _card.Show(card, true);
+        }
+
         public bool Cancel()
         {
+            if (_post != null)
+            {
+                Choose(null, null);
+                return true;
+            }
             if (_chosen == null) return false;
             Choose(null, null);
             return true;
@@ -230,6 +315,8 @@ namespace Sam11.View
         {
             if (faction != _chosen) _realm.Choose(faction);
             _chosen = faction;
+            _post = null;
+            _roads.Choose(_ways.Roads.Where(r => r.From == city || r.To == city));
             ShowList();
             if (faction == null)
             {
@@ -243,7 +330,12 @@ namespace Sam11.View
                 Powers = { ("도시", cities.Count.ToString()), ("지배하는 땅", $"{_realm.Share(faction) * 100:0}%") },
                 Lines = { string.Join(", ", cities) },
             };
-            if (city != null) card.Lines.Insert(0, $"{city.Name}({city.Hanja})의 땅");
+            if (city != null)
+            {
+                card.Lines.Insert(0, $"{city.Name}({city.Hanja})의 땅" + (city.Then == null ? "" : $". 이때의 이름은 {city.Then}입니다."));
+                card.Lines.Add("이웃: " + string.Join(", ", _ways.Roads.Where(r => r.From == city || r.To == city).OrderBy(r => r.Route.Length)
+                    .Select(r => r.Other(city).Name + (r.Route.Posts.Count == 0 ? "" : $"({string.Join("·", r.Route.Posts.Select(p => p.Name))})"))));
+            }
             _card.Show(card, true);
         }
 
@@ -290,6 +382,9 @@ namespace Sam11.View
             }
         }
 
+        /// <summary>이보다 멀면 길목의 이름을 감추고 표시만 남긴다.</summary>
+        private const float PostNames = 5200;
+
         private void Show(bool wide)
         {
             Wide = wide;
@@ -302,7 +397,18 @@ namespace Sam11.View
             float distance = _rig.Distance;
             if (_rig.Away != Wide) Show(!Wide);
             foreach (Castle castle in _castles) castle.Follow(distance);
+            foreach (Outpost outpost in _outposts) outpost.Follow(distance);
+            _roads.Follow(distance);
             if (!Wide) return;
+            bool named = distance < PostNames;
+            foreach (Sign sign in _posts)
+            {
+                if (!_hud.Follow(camera, sign.Box, sign.At + Vector3.back * (34 * Castle.Scale(distance) / Castle.Grown), out _, out Vector2 at)) continue;
+                sign.Box.style.top = Mathf.Round(at.y);
+                sign.Name.style.display = named || sign.Post == _post ? DisplayStyle.Flex : DisplayStyle.None;
+                sign.Mark.style.fontSize = named ? 10 : 1;
+                sign.Mark.style.width = sign.Mark.style.height = named ? 16 : 8;
+            }
             float names = Mathf.InverseLerp(900, 1500, distance);
             // 가까이서는 도시 이름이 성을 가리지 않게 남쪽 성벽 아래로 내린다.
             Vector3 below = Vector3.back * (Castle.Radius * 1.25f * Castle.Scale(distance) * Mathf.InverseLerp(4200, 1100, distance));

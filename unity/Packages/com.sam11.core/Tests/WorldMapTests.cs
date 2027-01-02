@@ -14,14 +14,14 @@ namespace Sam11.Core.Tests
         private static WorldCity City(WorldMap map, string name) => map.Cities.Single(c => c.Name == name);
 
         [Test]
-        public void 전국_지도에는_도시_42곳이_있다()
+        public void 전국_지도에는_도시_46곳이_있고_서로_붙어_있지_않다()
         {
             WorldMap map = Read();
-            Assert.AreEqual(42, map.Cities.Count);
+            Assert.AreEqual(46, map.Cities.Count);
             Assert.AreEqual(196, map.Year);
-            // 성과 성 밖이 서로 겹치지 않는다. 성 밖까지의 너비는 240m쯤이다.
+            // 성 밖까지의 너비가 240m쯤이므로, 이웃한 두 도시 사이에는 적어도 그만큼의 빈 땅이 남는다.
             foreach (WorldCity a in map.Cities)
-                Assert.IsTrue(map.Cities.Where(b => b != a).All(b => a.At.DistanceTo(b.At) > 260), a.Name);
+                Assert.IsTrue(map.Cities.Where(b => b != a).All(b => a.At.DistanceTo(b.At) > 560), a.Name);
         }
 
         [Test]
@@ -30,15 +30,15 @@ namespace Sam11.Core.Tests
             WorldMap map = Read();
             foreach (WorldCity city in map.Cities)
             {
-                double gap = map.Rivers.Min(r => city.At.DistanceTo(r.Points) - r.HalfWidth);
+                double gap = map.Rivers.Min(r => r.Gap(city.At));
                 Assert.IsTrue(gap > WorldMap.BankRoom(city) - 1, $"{city.Name}: 강둑까지 {gap:0}m");
             }
-            foreach (string name in new[] { "말릉", "강하", "강릉", "양양", "장사" })
+            foreach (string name in new[] { "건업", "강하", "강릉", "양양", "장사" })
             {
                 WorldCity city = City(map, name);
                 Assert.AreEqual("river", city.Style, name);
-                WorldBand river = map.Nearest(city.At, out WorldPoint bank);
-                Assert.IsTrue(city.At.DistanceTo(bank) - river.HalfWidth < 72, $"{name}의 나루가 물에 닿는다");
+                WorldBand river = map.Nearest(city.At, out WorldPoint bank, out double half);
+                Assert.IsTrue(river != null && city.At.DistanceTo(bank) - half < 72, $"{name}의 나루가 물에 닿는다");
             }
             // 전장의 성은 전장과 맞물려 있으므로 움직이지 않는다.
             Assert.IsTrue(City(map, "복양").At.DistanceTo(map.Project(115.05, 35.72)) < .01);

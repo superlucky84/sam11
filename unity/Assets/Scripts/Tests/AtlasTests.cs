@@ -13,6 +13,7 @@ namespace Sam11.View.Tests
     {
         private WorldMap _map;
         private Domain _domain;
+        private Passage _ways;
         private Ground _field;
         private Continent _land;
         private GameObject _eye;
@@ -29,10 +30,12 @@ namespace Sam11.View.Tests
             _map = WorldMap.Read(Read("world-196.json"));
             _field = new Ground(scenario);
             long field = clock.ElapsedMilliseconds;
-            _land = new Continent(_map, _field, _map.Cities.First(c => c.Id == goal.Id), Field.Center(goal.Coord));
+            _ways = new Passage(_map);
+            long ways = clock.ElapsedMilliseconds;
+            _land = new Continent(_map, _ways, _field, _map.Cities.First(c => c.Id == goal.Id), Field.Center(goal.Coord));
             long land = clock.ElapsedMilliseconds;
             _domain = new Domain(_map);
-            TestContext.WriteLine($"만드는 시간: 전장 {field}ms, 대륙 {land - field}ms, 지배 구역 {clock.ElapsedMilliseconds - land}ms");
+            TestContext.WriteLine($"만드는 시간: 전장 {field}ms, 길 {ways - field}ms, 대륙 {land - ways}ms, 지배 구역 {clock.ElapsedMilliseconds - land}ms");
 
             _eye = new GameObject("시험 카메라");
             _camera = _eye.AddComponent<Camera>();
@@ -214,6 +217,43 @@ namespace Sam11.View.Tests
             finally
             {
                 Object.DestroyImmediate(root);
+            }
+        }
+
+        [Test]
+        public void 관문은_산이나_강_사이에_끼어_있고_항구는_물을_본다()
+        {
+            var bad = new List<string>();
+            foreach (WorldPost post in _map.Posts)
+            {
+                Assert.NotNull(Resources.Load<GameObject>("Models/post_" + Outpost.Model(_map, post)), post.Name);
+                Assert.NotNull(Resources.Load<GameObject>("Models/post_" + Outpost.Model(_map, post) + "_far"), post.Name);
+                float floor = _land.Place(post.At).y;
+                if (floor < Ground.WaterLevel + .5f) bad.Add($"{post.Name}: 터가 물에 잠겼다 ({floor:0.0}m)");
+                if (post.Kind == PostKind.Port)
+                {
+                    if (!Ahead(post, 0, 20, 110).Any(y => y < Ground.WaterLevel)) bad.Add($"{post.Name}: 앞에 물이 없다");
+                    continue;
+                }
+                foreach (int side in new[] { -90, 90 })
+                {
+                    float[] ground = Ahead(post, side, 30, 260).ToArray();
+                    if (ground.Max() < floor + 25 && ground.Min() > Ground.WaterLevel) bad.Add($"{post.Name}: {(side < 0 ? "왼쪽" : "오른쪽")}이 트여 있다 (가장 높은 곳 {ground.Max() - floor:0}m)");
+                }
+                // 지나는 쪽은 트여 있어야 한다.
+                foreach (int way in new[] { 0, 180 })
+                {
+                    float top = Ahead(post, way, 10, 90).Max() - floor;
+                    if (top > 30) bad.Add($"{post.Name}: 지나는 길이 막혔다 ({top:0}m)");
+                }
+            }
+            CollectionAssert.IsEmpty(bad, string.Join("\n", bad));
+
+            IEnumerable<float> Ahead(WorldPost post, double turn, int from, int to)
+            {
+                double toward = (post.Turn + turn) * Mathf.Deg2Rad;
+                for (int d = from; d <= to; d += 5)
+                    yield return _land.Place(new WorldPoint(post.At.X + System.Math.Sin(toward) * d, post.At.Z + System.Math.Cos(toward) * d)).y;
             }
         }
 

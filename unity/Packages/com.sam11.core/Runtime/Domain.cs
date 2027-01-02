@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using System.Threading.Tasks;
 
 namespace Sam11.Core
 {
@@ -12,45 +11,45 @@ namespace Sam11.Core
     public sealed class Domain
     {
         private const double MountainCost = 3.2, RiverCost = 5;
+        /// <summary>길목의 지배가 도시보다 덜 미치는 거리 (m)</summary>
+        private const double PostLag = 320;
         private static readonly (int X, int Z, int Cost)[] Steps =
             { (1, 0, 10), (-1, 0, 10), (0, 1, 10), (0, -1, 10), (1, 1, 14), (1, -1, 14), (-1, 1, 14), (-1, -1, 14) };
 
         private readonly WorldMap _map;
+        private readonly Survey _survey;
         private readonly int[] _owner;
 
-        public double Cell { get; }
+        public double Cell => Survey.Cell;
         public int Width { get; }
         public int Depth { get; }
 
         /// <param name="reach">들판에서 도시의 지배가 미치는 거리(m). 이보다 먼 땅은 주인이 없다.</param>
-        public Domain(WorldMap map, double cell = 16, double reach = 1400)
+        public Domain(WorldMap map, double reach = 1900)
         {
             _map = map;
-            Cell = cell;
-            Width = (int)Math.Ceiling((map.Max.X - map.Min.X) / cell);
-            Depth = (int)Math.Ceiling((map.Max.Z - map.Min.Z) / cell);
+            Survey land = _survey = map.Survey;
+            Width = land.Width;
+            Depth = land.Depth;
             _owner = new int[Width * Depth];
+            // 바다는 드는 힘이 0으로 남아 지나지 못한다.
             var effort = new double[_owner.Length];
-            // 칸마다 따로 셈하므로 나누어 해도 결과가 같다. 어느 도시에서도 닿지 않는 곳은 셈하지 않는다.
-            Parallel.For(0, Depth, z =>
+            for (int i = 0; i < effort.Length; i++)
             {
-                double[] crossings = map.Crossings(Center(0, z).Z);
-                for (int x = 0; x < Width; x++)
-                {
-                    WorldPoint p = Center(x, z);
-                    _owner[z * Width + x] = -1;
-                    if (WorldMap.IsLand(crossings, p.X) && map.Cities.Any(c => c.At.DistanceTo(p) < reach * 1.05)) effort[z * Width + x] = Effort(p);
-                }
-            });
+                _owner[i] = -1;
+                if (land.Land[i]) effort[i] = 1 + MountainCost * land.Relief[i] + (land.Bank[i] < 0 || land.Ford[i] ? RiverCost : 0);
+            }
 
             // 드는 힘이 정수라 힘마다 줄을 세워 두면 차례로 꺼내는 것만으로 가까운 곳부터 나온다.
-            int limit = (int)(reach / cell * 10);
+            int limit = (int)(reach / Cell * 10);
             var waiting = new List<(int Cell, int City)>[limit + 1];
             void Wait(int at, int city, int cost)
             {
                 if (cost <= limit) (waiting[cost] ??= new List<(int, int)>()).Add((at, city));
             }
             for (int c = 0; c < map.Cities.Count; c++) Wait(Index(map.Cities[c].At), c, 0);
+            // 관문과 항구 둘레의 땅은 딸린 도시의 것이다. 도시보다는 지배가 미치는 거리가 짧다.
+            foreach (WorldPost post in map.Posts) Wait(Index(post.At), map.Cities.ToList().IndexOf(post.City), (int)(PostLag / Cell * 10));
             for (int cost = 0; cost <= limit; cost++)
             {
                 if (waiting[cost] == null) continue;
@@ -71,22 +70,9 @@ namespace Sam11.Core
             }
         }
 
-        /// <summary>뭍의 한 칸을 지나는 데 드는 힘. 바다는 0으로 남아 지나지 못한다.</summary>
-        private double Effort(WorldPoint p)
-        {
-            double effort = 1 + MountainCost * _map.Relief(p);
-            foreach (WorldBand river in _map.Rivers)
-            {
-                double width = Math.Max(river.HalfWidth, Cell * .75);
-                if (river.MayReach(p, width) && p.DistanceTo(river.Points) < width) return effort + RiverCost;
-            }
-            return effort;
-        }
+        private int Index(WorldPoint p) => _survey.Index(p);
 
-        private int Index(WorldPoint p) =>
-            Math.Min(Depth - 1, Math.Max(0, (int)((p.Z - _map.Min.Z) / Cell))) * Width + Math.Min(Width - 1, Math.Max(0, (int)((p.X - _map.Min.X) / Cell)));
-
-        public WorldPoint Center(int x, int z) => new WorldPoint(_map.Min.X + (x + .5) * Cell, _map.Min.Z + (z + .5) * Cell);
+        public WorldPoint Center(int x, int z) => _survey.Center(x, z);
 
         /// <summary>그 칸을 지배하는 도시. 없으면 null</summary>
         public WorldCity this[int x, int z] => _owner[z * Width + x] < 0 ? null : _map.Cities[_owner[z * Width + x]];

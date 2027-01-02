@@ -54,14 +54,14 @@ namespace Sam11.Core
                 double outside = Math.Sqrt(Square(Math.Max(0, Math.Abs(x) - wall)) + Square(Math.Max(0, Math.Abs(south) - wall)));
                 if (far > Farthest || outside < Inner - 1.5) continue;
                 WorldPoint at = Turned(x, -south);
-                if (map.Cities.Any(c => c != city && c.At.DistanceTo(at) < far + Size)) continue;
+                if (map.Cities.Any(c => c != city && c.At.DistanceTo(at) < far + Size) || map.Posts.Any(p => p.At.DistanceTo(at) < Size + 34)) continue;
                 double water = map.ToWater(at, out WorldPoint bank);
                 if (water < Inner + 4) continue;
                 // 강 건너에는 짓지 않는다.
                 if (Enumerable.Range(1, 9).Any(i => map.ToWater(Turned(x * i / 10, -south * i / 10), out _) < 0)) continue;
                 // 산속은 가팔라서 짓지 못한다.
                 double slope = map.Relief(at);
-                if (slope > .30) continue;
+                if (slope > .12) continue;
                 // 바깥으로 한 칸 나간 곳이 산속이면 산기슭이다.
                 WorldPoint beyond = Turned(x * (1 + 70 / far), -south * (1 + 70 / far));
                 LandKind land = water < Shoreline ? LandKind.Waterside : map.Relief(beyond) > .18 ? LandKind.Foothill : LandKind.Field;

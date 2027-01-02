@@ -25,7 +25,11 @@ namespace Sam11.View
         private struct Line
         {
             public int Start, Count;
-            public float HalfWidth, Height;
+            /// <summary>가장 넓은 곳의 반 너비</summary>
+            public float HalfWidth;
+            public float Height;
+            /// <summary>넘지 못하는 산줄기면 참</summary>
+            public bool Closed;
             public float2 Min, Max;
         }
 
@@ -47,7 +51,8 @@ namespace Sam11.View
         public Rect Area { get; }
 
         /// <param name="anchor">전장의 성이 선 자리. 지도에서 그 도시가 있는 곳과 겹친다.</param>
-        public Continent(WorldMap map, Ground field, WorldCity home, Vector3 anchor)
+        /// <param name="ways">땅에 낼 길</param>
+        public Continent(WorldMap map, Passage ways, Ground field, WorldCity home, Vector3 anchor)
         {
             _field = field;
             _shift = new Vector2(anchor.x - (float)home.At.X, anchor.z - (float)home.At.Z);
@@ -76,18 +81,25 @@ namespace Sam11.View
             _mask = new Color[_height.Length];
             _extra = new Vector2[_height.Length];
             var points = new List<float2>();
+            var halves = new List<float>();
             NativeArray<Line> Lines(IEnumerable<WorldBand> bands, System.Func<WorldBand, float> reach) => new NativeArray<Line>(bands.Select(band =>
             {
                 float2[] line = band.Points.Select(Flat).ToArray();
                 points.AddRange(line);
+                halves.AddRange(band.Halves.Select(h => (float)h));
                 return new Line
                 {
-                    Start = points.Count - line.Length, Count = line.Length, HalfWidth = (float)band.HalfWidth, Height = (float)band.Height,
+                    Start = points.Count - line.Length, Count = line.Length, HalfWidth = (float)band.HalfWidth, Height = (float)band.Height, Closed = band.Closed,
                     Min = line.Aggregate(math.min) - reach(band), Max = line.Aggregate(math.max) + reach(band),
                 };
             }).ToArray(), Allocator.TempJob);
-            using NativeArray<Line> rivers = Lines(map.Rivers, _ => 160), ridges = Lines(map.Ridges, r => (float)r.HalfWidth * 2.6f + 60);
+            List<WorldPost> passes = map.Posts.Where(p => p.Kind == PostKind.Pass).ToList();
+            using NativeArray<Line> rivers = Lines(map.Rivers, r => (float)r.HalfWidth + 160), ridges = Lines(map.Ridges, r => (float)r.HalfWidth * 2.6f + 60);
+            using NativeArray<Line> valleys = Lines(passes.Select(p => new WorldBand(p.Way, p.Way.Select(_ => Passage.WayHalf).ToList())), _ => 260);
+            using var gates = new NativeArray<float2>(passes.Select(p => Flat(p.At)).ToArray(), Allocator.TempJob);
+            using var ports = new NativeArray<float2>(map.Posts.Where(p => p.Kind == PostKind.Port).Select(p => Flat(p.At)).ToArray(), Allocator.TempJob);
             using var all = new NativeArray<float2>(points.ToArray(), Allocator.TempJob);
+            using var wide = new NativeArray<float>(halves.ToArray(), Allocator.TempJob);
             using var lakes = new NativeArray<float3>(map.Lakes.Select(l => new float3(Flat(l.At), (float)l.Radius)).ToArray(), Allocator.TempJob);
             using var cities = new NativeArray<float3>(map.Cities.Where(c => c != home).Select(c => new float3(Flat(c.At), Yard(c))).ToArray(), Allocator.TempJob);
             using var coast = new NativeArray<float>(_shore, Allocator.TempJob);
@@ -96,17 +108,37 @@ namespace Sam11.View
             using var extra = new NativeArray<Vector2>(_height.Length, Allocator.TempJob, NativeArrayOptions.UninitializedMemory);
             new ShapeJob
             {
-                Width = _nx, ShoreWidth = _sx, Corner = corner, Home = Flat(home.At), Points = all, Rivers = rivers, Ridges = ridges, Lakes = lakes, Cities = cities, Shore = coast,
+                Width = _nx, ShoreWidth = _sx, Corner = corner, Home = Flat(home.At), Points = all, Halves = wide, Rivers = rivers, Ridges = ridges, Valleys = valleys, Gates = gates, Ports = ports,
+                Lakes = lakes, Cities = cities, Shore = coast,
                 Height = height, Mask = mask, Extra = extra,
             }.Schedule(_height.Length, 256).Complete();
             height.CopyTo(_height);
             mask.CopyTo(_mask);
             extra.CopyTo(_extra);
+            Pave(ways);
             Join(map.Cities.Where(c => c != home).Select(c => (new Vector2((float)c.At.X, (float)c.At.Z) + _shift, Yard(c))).ToList());
         }
 
         /// <summary>성을 짓느라 평평하게 고른 땅의 반지름. 산성 둘레에는 산을 가까이 남긴다.</summary>
         private static float Yard(WorldCity city) => city.Style == "mountain" ? 95 : 125;
+
+        /// <summary>도시 사이의 길을 흙빛으로 낸다.</summary>
+        private void Pave(Passage ways)
+        {
+            const float half = 4, soft = 12;
+            foreach (Road road in ways.Roads)
+            for (int s = 1; s < road.Route.Line.Count; s++)
+            {
+                float2 a = (Flat(road.Route.Line[s - 1]) + (float2)_shift - (float2)Area.min) / Cell, b = (Flat(road.Route.Line[s]) + (float2)_shift - (float2)Area.min) / Cell;
+                int2 from = math.max(0, (int2)math.floor(math.min(a, b) - soft / Cell)), to = math.min(new int2(_nx, _nz) - 1, (int2)math.ceil(math.max(a, b) + soft / Cell));
+                for (int z = from.y; z <= to.y; z++)
+                for (int x = from.x; x <= to.x; x++)
+                {
+                    int k = z * _nx + x;
+                    _mask[k].r = Mathf.Max(_mask[k].r, Smooth(soft, half, math.sqrt(Segment(new float2(x, z), a, b)) * Cell) * .8f);
+                }
+            }
+        }
 
         private static float2 Flat(WorldPoint p) => new float2((float)p.X, (float)p.Z);
 
@@ -168,7 +200,7 @@ namespace Sam11.View
             hit = default;
             float Gap(Vector3 p) => p.y - Mathf.Max(Height(p.x, p.z), Ground.WaterLevel);
             float last = 0;
-            for (float t = 0; t < 20000;)
+            for (float t = 0; t < 30000;)
             {
                 float gap = Gap(ray.GetPoint(t));
                 if (gap > 0)
@@ -203,6 +235,11 @@ namespace Sam11.View
             /// <summary>도시의 자리와, 성을 짓느라 평평하게 고른 땅의 반지름</summary>
             [ReadOnly] public NativeArray<float3> Cities;
             [ReadOnly] public NativeArray<Line> Rivers, Ridges;
+            /// <summary>관문이 있는 골짜기와 그 관문의 자리. 번호가 서로 같다.</summary>
+            [ReadOnly] public NativeArray<Line> Valleys;
+            [ReadOnly] public NativeArray<float2> Gates, Ports;
+            /// <summary>점마다의 반 너비</summary>
+            [ReadOnly] public NativeArray<float> Halves;
             [ReadOnly] public NativeArray<float3> Lakes;
             [ReadOnly] public NativeArray<float> Shore;
             [WriteOnly] public NativeArray<float> Height;
@@ -216,6 +253,20 @@ namespace Sam11.View
                 float nearest = float.MaxValue;
                 for (int i = line.Start + 1; i < line.Start + line.Count; i++) nearest = math.min(nearest, Segment(p, Points[i - 1], Points[i]));
                 return math.sqrt(nearest);
+            }
+
+            /// <summary>강둑까지의 거리. 물이면 음수다. 멀면 재지 않고 큰 값을 돌려준다.</summary>
+            private float Bank(float2 p, Line line)
+            {
+                if (math.any(p < line.Min) || math.any(p > line.Max)) return 1e6f;
+                float nearest = float.MaxValue;
+                for (int i = line.Start + 1; i < line.Start + line.Count; i++)
+                {
+                    float2 a = Points[i - 1], ab = Points[i] - a;
+                    float t = math.saturate(math.dot(p - a, ab) / math.max(math.dot(ab, ab), 1e-6f));
+                    nearest = math.min(nearest, math.distance(p, a + t * ab) - math.lerp(Halves[i - 1], Halves[i], t));
+                }
+                return nearest;
             }
 
             private static void Flood(ref float height, ref float sand, ref float mountain, float d, float half)
@@ -238,7 +289,7 @@ namespace Sam11.View
             public void Execute(int k)
             {
                 float2 p = Corner + new float2(k % Width, k / Width) * Cell;
-                float2 warp = p + 60 * new float2(Fbm(p * .0035f, 3), Fbm(p * .0035f + 31, 3));
+                float2 sway = new float2(Fbm(p * .0035f, 3), Fbm(p * .0035f + 31, 3)), warp = p + 60 * sway;
                 float shore = ShoreAt(p) + 26 * Fbm(p * .009f, 4);
                 float height = 1.6f + 1.8f * Fbm(p * .0022f, 4) + .8f * Fbm(p * .012f, 3);
 
@@ -250,13 +301,33 @@ namespace Sam11.View
                 // 성 가까이의 산은 낮춘다. 그러지 않으면 늦은 오후의 긴 그늘에 성이 묻힌다.
                 float low = 1;
                 foreach (float3 c in Cities) low = math.min(low, math.lerp(c.z < 100 ? .5f : .2f, 1, Smooth(160, 620, math.distance(c.xy, p))));
+                float wall = 0;
                 foreach (Line ridge in Ridges)
                 {
-                    float d = Distance(warp, ridge) / ridge.HalfWidth;
+                    // 넘지 못하는 산줄기는 길을 막는 곳과 보이는 모양이 맞게, 덜 흔들고 가장자리를 가파르게 세운다.
+                    float d = Distance(ridge.Closed ? p + 22 * sway : warp, ridge) / ridge.HalfWidth;
                     if (d > 2.6f) continue;
-                    float rise = math.exp(-d * d * .95f) - .0016f;
-                    height += low * ridge.Height * rise * (.26f + 1.15f * rough);
+                    float rise = ridge.Closed ? Smooth(1.28f, .45f, d) : math.exp(-d * d * .95f) - .0016f;
+                    if (ridge.Closed) wall = math.max(wall, math.lerp(low, 1, .55f) * ridge.Height * rise * (.55f + .85f * rough));
+                    else height += low * ridge.Height * rise * (.26f + 1.15f * rough);
                     mountain = math.max(mountain, Smooth(.10f, .55f, rise));
+                }
+
+                // 산줄기가 만나는 곳에서 높이를 더하면 벽처럼 솟으므로 가장 높은 것만 쓴다.
+                height += wall;
+
+                // 관문이 있는 고개는 깊은 골짜기다. 관문 옆의 비탈은 성벽이 타고 오르므로 모양을 정해 둔다 (art/post.py).
+                for (int i = 0; i < Valleys.Length; i++)
+                {
+                    float d = Distance(p, Valleys[i]);
+                    if (d > 260) continue;
+                    float far = math.distance(p, Gates[i]), bottom = 1.6f + 7 * math.exp(-far * far / 19600);
+                    // 봉우리가 높으면 비스듬히 내려다볼 때 관문을 가린다.
+                    height = math.min(height, 40 + 14 * rough + 330 * Smooth(80, 260, far));
+                    height += 34 * Smooth(50, 120, d) * Smooth(260, 150, d) * Smooth(330, 120, far);
+                    height = math.lerp(bottom, height, Smooth(24, 100, d));
+                    height = math.lerp(height, bottom + 46 * Smooth(20, 96, d), Smooth(150, 60, far));
+                    mountain = math.max(mountain * Smooth(18, 60, d), .8f * Smooth(24, 70, d) * Smooth(200, 90, far));
                 }
 
                 float plain = 0, calm = 1;
@@ -265,6 +336,12 @@ namespace Sam11.View
                     float city = math.distance(c.xy, p);
                     plain = math.max(plain, Smooth(c.z * 1.75f, c.z, city));
                     calm = math.min(calm, Smooth(130, 340, city));
+                }
+                foreach (float2 port in Ports)
+                {
+                    float d = math.distance(port, p);
+                    plain = math.max(plain, Smooth(95, 52, d));
+                    calm = math.min(calm, Smooth(90, 260, d));
                 }
                 height = math.lerp(height, 1.2f, plain);
                 mountain *= 1 - plain;
@@ -275,8 +352,8 @@ namespace Sam11.View
                 float sand = 0;
                 foreach (Line river in Rivers)
                 {
-                    float d = Distance(meander, river);
-                    if (d < river.HalfWidth + 120) Flood(ref height, ref sand, ref mountain, d, river.HalfWidth);
+                    float d = Bank(meander, river);
+                    if (d < 120) Flood(ref height, ref sand, ref mountain, d, 0);
                 }
                 foreach (float3 lake in Lakes) Flood(ref height, ref sand, ref mountain, math.distance(p, lake.xy) + 16 * Fbm(p * .012f + 9, 3), lake.z);
 

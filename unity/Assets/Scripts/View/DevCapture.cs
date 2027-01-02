@@ -13,7 +13,7 @@ namespace Sam11.View
     /// 개발용. 실행할 때 준 인자대로 마우스와 글쇠를 흉내 내 조작하고, 화면을 찍고, 초당 프레임 수를 잰 뒤 끝낸다.
     /// -shot 저장경로 -size 가로x세로 -density 배율 -seed 시드
     /// -do "할 일; 할 일": look 열,행,회전,거리 | unit 장수 | cell 열,행 | press 단추 | key 글쇠 | idle (명령하거나 대응할 수 있을 때까지) | wait 초 | fps 초 | shot 이름
-    /// city 도시,거리 | plot 도시,땅 번호 (그 땅을 누른다) | pass 턴 (나라 살림만 보낸다)
+    /// city 도시나 길목,거리 | tap 도시나 길목 | plot 도시,땅 번호 (그 땅을 누른다) | pass 턴 (나라 살림만 보낸다)
     /// turn 글쇠: 진행하고, 대응을 물을 때마다 그 글쇠로 답해 다음 내 차례까지 간다
     /// eye 가로,세로 (화면 비율): 그 자리에 보이는 땅과 거리를 적는다 | zoom 가로,세로,양: 그 자리를 붙잡고 확대한다
     /// drag 시작x,시작y,끝x,끝y (화면 비율): 끌면서 잡은 땅이 마우스에서 얼마나 벗어나는지 잰다
@@ -48,6 +48,7 @@ namespace Sam11.View
             yield return null;
             QualitySettings.vSyncCount = 0;
             Application.targetFrameRate = -1;
+            Debug.Log($"[측정] 켜고 나서 첫 화면까지 {Time.realtimeSinceStartup:0.0}초");
             yield return new WaitForSecondsRealtime(1.5f);
             foreach (string step in (Value("-do") ?? "shot").Split(';').Select(s => s.Trim()).Where(s => s.Length > 0))
             {
@@ -76,6 +77,10 @@ namespace Sam11.View
                 case "city":
                     _field.Rig.Look(_field.Atlas.Find(with.Split(',')[0]), 0, float.Parse(with.Split(',')[1]), true);
                     yield return new WaitForSecondsRealtime(.8f);
+                    break;
+                case "tap":         // tap 이름: 전국 지도에서 그 도시나 길목을 누른다
+                    yield return Click(_field.Rig.GetComponent<Camera>().WorldToScreenPoint(_field.Atlas.Find(with)));
+                    yield return new WaitForSecondsRealtime(.3f);
                     break;
                 case "plot":        // plot 도시,땅 번호
                     Vector3 lot = _field.Cities.Find(with.Split(',')[0], int.Parse(with.Split(',')[1]));

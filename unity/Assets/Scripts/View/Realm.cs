@@ -2,6 +2,9 @@ using System;
 using System.Linq;
 using System.Threading.Tasks;
 using Sam11.Core;
+using Unity.Burst;
+using Unity.Collections;
+using Unity.Jobs;
 using Unity.Mathematics;
 using UnityEngine;
 
@@ -21,6 +24,8 @@ namespace Sam11.View
         private readonly float[] _inside;     // 다른 나라의 땅까지 거리(m)
         private readonly Color32[] _pixels;
         private readonly Texture2D _texture;
+        /// <summary>나라마다의 땅에서 드문드문 고른 뭍의 칸</summary>
+        private ILookup<int, int> _spots;
 
         public Realm(WorldMap map, Domain domain, Continent land)
         {
@@ -32,13 +37,13 @@ namespace Sam11.View
             _inside = new float[_owner.Length];
             _pixels = new Color32[_owner.Length];
             var factionOf = map.Cities.ToDictionary(c => c, c => (sbyte)map.Factions.ToList().FindIndex(f => f.Id == c.FactionId));
+            using var waves = new NativeArray<float2>(_owner.Length, Allocator.TempJob, NativeArrayOptions.UninitializedMemory);
+            new WaveJob { Width = _nx, Corner = new float2((float)map.Min.X, (float)map.Min.Z), Wave = waves }.Schedule(_owner.Length, 256).Complete();
+            float2[] wave = waves.ToArray();
             Parallel.For(0, _owner.Length, i =>
             {
                 WorldPoint p = At(i);
-                // 네모 칸의 모서리가 드러나지 않게 경계를 조금 흔든다.
-                var q = new float2((float)p.X, (float)p.Z);
-                float2 wave = 15 * new float2(noise.cnoise(q * .021f), noise.cnoise(q * .021f + 40)) + 7 * new float2(noise.cnoise(q * .06f), noise.cnoise(q * .06f + 40));
-                WorldCity city = domain.At(new WorldPoint(p.X + wave.x, p.Z + wave.y));
+                WorldCity city = domain.At(new WorldPoint(p.X + wave[i].x, p.Z + wave[i].y));
                 _owner[i] = city == null ? (sbyte)-1 : factionOf[city];
             });
             Spill();
@@ -50,19 +55,32 @@ namespace Sam11.View
             Choose(null);
         }
 
+        /// <summary>네모 칸의 모서리가 드러나지 않게 경계를 조금 흔든다.</summary>
+        [BurstCompile(CompileSynchronously = true)]
+        private struct WaveJob : IJobParallelFor
+        {
+            public int Width;
+            public float2 Corner;
+            [WriteOnly] public NativeArray<float2> Wave;
+
+            public void Execute(int i)
+            {
+                float2 q = Corner + (new float2(i % Width, i / Width) + .5f) * Cell;
+                Wave[i] = 15 * new float2(noise.cnoise(q * .021f), noise.cnoise(q * .021f + 40)) + 7 * new float2(noise.cnoise(q * .06f), noise.cnoise(q * .06f + 40));
+            }
+        }
+
         private WorldPoint At(int i) => new WorldPoint(_map.Min.X + (i % _nx + .5) * Cell, _map.Min.Z + (i / _nx + .5) * Cell);
 
         /// <summary>바닷가에 빈 띠가 남지 않게 색을 물속까지 조금 넘긴다.</summary>
         private void Spill()
         {
+            int[] edge = Enumerable.Range(_nx + 1, _owner.Length - 2 * _nx - 2).Where(i => _owner[i] < 0 && Mathf.Abs(_land.Shore(At(i))) < 130).Where(i => _land.Shore(At(i)) <= 24).ToArray();
             for (int pass = 0; pass < 9; pass++)
             {
                 var before = (sbyte[])_owner.Clone();
-                for (int i = _nx + 1; i < _owner.Length - _nx - 1; i++)
-                {
-                    if (before[i] >= 0 || _land.Shore(At(i)) > 24) continue;
-                    _owner[i] = Math.Max(Math.Max(before[i - 1], before[i + 1]), Math.Max(before[i - _nx], before[i + _nx]));
-                }
+                foreach (int i in edge)
+                    if (before[i] < 0) _owner[i] = Math.Max(Math.Max(before[i - 1], before[i + 1]), Math.Max(before[i - _nx], before[i + _nx]));
             }
         }
 
@@ -118,17 +136,19 @@ namespace Sam11.View
         public Vector3 Heart(WorldFaction faction)
         {
             int id = _map.Factions.ToList().IndexOf(faction);
-            int[] mine = Enumerable.Range(0, _owner.Length).Where(i => _owner[i] == id && _land.Shore(At(i)) > 0).ToArray();
+            // 세 칸에 하나만 보아도 자리를 고르기에는 넉넉하다.
+            _spots ??= Enumerable.Range(0, _owner.Length).Where(i => i % _nx % 3 == 0 && i / _nx % 3 == 0 && _owner[i] >= 0 && _land.Shore(At(i)) > 0).ToLookup(i => (int)_owner[i]);
+            int[] mine = _spots[id].ToArray();
             double x = mine.Average(i => At(i).X), z = mine.Average(i => At(i).Z);
             WorldPoint[] cities = _map.Cities.Select(c => c.At).ToArray();
             float Room(int i)
             {
                 WorldPoint p = At(i);
                 // 끝까지 물러나서 볼 때 나라 이름이 도시 이름(성의 바로 남쪽)과 겹치는 넓이를 땅의 길이로 바꾼 것이다.
-                float clear = cities.Min(c => Mathf.Max(Mathf.Abs((float)(p.X - c.X)) / 800, Mathf.Abs((float)(p.Z - c.Z) + 150) / 270));
+                float clear = cities.Min(c => Mathf.Max(Mathf.Abs((float)(p.X - c.X)) / (CameraRig.Farthest / 15), Mathf.Abs((float)(p.Z - c.Z) + CameraRig.Farthest / 80) / (CameraRig.Farthest / 44)));
                 return Mathf.Min(_inside[i], 200) - 400 * Mathf.Clamp01(1 - clear) - .16f * (float)p.DistanceTo(new WorldPoint(x, z));
             }
-            return _land.Place(At(mine.Where(i => i % 3 == 0 && i / _nx % 3 == 0).DefaultIfEmpty(mine[0]).OrderByDescending(Room).First()));
+            return _land.Place(At(mine.OrderByDescending(Room).First()));
         }
     }
 }

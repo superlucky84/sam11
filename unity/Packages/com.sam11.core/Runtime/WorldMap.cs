@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading;
 
 namespace Sam11.Core
 {
@@ -17,6 +18,9 @@ namespace Sam11.Core
         }
 
         public double DistanceTo(WorldPoint other) => Math.Sqrt((X - other.X) * (X - other.X) + (Z - other.Z) * (Z - other.Z));
+
+        /// <summary>a에서 b로 가는 길의 t만큼 간 곳</summary>
+        public static WorldPoint Mix(WorldPoint a, WorldPoint b, double t) => new WorldPoint(a.X + (b.X - a.X) * t, a.Z + (b.Z - a.Z) * t);
 
         /// <summary>선분 a-b에서 이 점에 가장 가까운 곳</summary>
         public WorldPoint NearestOn(WorldPoint a, WorldPoint b)
@@ -54,6 +58,8 @@ namespace Sam11.Core
         public string Id;
         public string Name;
         public string Hanja;
+        /// <summary>이 해에 쓰던 이름이 널리 알려진 이름과 다르면 그 이름과 한자. 같으면 null</summary>
+        public string Then;
         public string FactionId;
         /// <summary>성의 모습. 앞부분은 지역 양식이고 뒷부분은 번호나 도시 이름이다 (예: plain_1, river_moling).</summary>
         public string Castle;
@@ -63,20 +69,68 @@ namespace Sam11.Core
         public string Style => Castle.Split('_')[0];
     }
 
+    /// <summary>길목의 종류 (규칙서 RL-401)</summary>
+    public enum PostKind { Pass, Port }
+
+    /// <summary>산줄기를 가르는 고개의 관문이나, 큰 강의 강둑에 있는 항구 (규칙서 RL-806, RL-807)</summary>
+    public sealed class WorldPost
+    {
+        public string Id;
+        public string Name;
+        public string Hanja;
+        public PostKind Kind;
+        /// <summary>딸린 도시. 처음에는 그 도시의 주인 것이다.</summary>
+        public WorldCity City;
+        public WorldPoint At;
+        /// <summary>관문이면 산줄기를 가르는 골짜기. 항구면 null</summary>
+        public IReadOnlyList<WorldPoint> Way;
+        /// <summary>관문은 골짜기가 뻗은 방향, 항구는 물 쪽. 북쪽이 0이고 위에서 볼 때 시계 방향이 양수다 (도).</summary>
+        public double Turn;
+    }
+
     /// <summary>강이나 산줄기처럼 선을 따라 이어지는 땅</summary>
     public sealed class WorldBand
     {
         public string Name;
+        /// <summary>가장 넓은 곳의 반 너비</summary>
         public double HalfWidth;
         /// <summary>산줄기의 높이. 강이면 0</summary>
         public double Height;
+        /// <summary>고개가 아니면 넘지 못하는 산줄기이거나, 배를 타야 건너는 강이면 참</summary>
+        public bool Closed;
         public IReadOnlyList<WorldPoint> Points { get; }
+        /// <summary>점마다의 반 너비. 강은 곳에 따라 넓이가 다르다.</summary>
+        public IReadOnlyList<double> Halves { get; }
 
         private readonly WorldPoint _min, _max;
 
-        public WorldBand(IReadOnlyList<WorldPoint> points)
+        /// <summary>그 자리에서 가장자리까지의 거리. 안쪽이면 음수다.</summary>
+        /// <param name="at">가운데 줄기에서 가장 가까운 곳</param>
+        /// <param name="half">그곳의 반 너비</param>
+        public double Gap(WorldPoint p, out WorldPoint at, out double half)
+        {
+            double least = double.MaxValue;
+            at = Points[0];
+            half = Halves[0];
+            for (int i = 1; i < Points.Count; i++)
+            {
+                WorldPoint a = Points[i - 1], b = Points[i], q = p.NearestOn(a, b);
+                double length = a.DistanceTo(b), wide = Halves[i - 1] + (Halves[i] - Halves[i - 1]) * (length == 0 ? 0 : a.DistanceTo(q) / length), gap = p.DistanceTo(q) - wide;
+                if (gap >= least) continue;
+                least = gap;
+                at = q;
+                half = wide;
+            }
+            return least;
+        }
+
+        public double Gap(WorldPoint p) => Gap(p, out _, out _);
+
+        public WorldBand(IReadOnlyList<WorldPoint> points, IReadOnlyList<double> halves)
         {
             Points = points;
+            Halves = halves;
+            HalfWidth = halves.Max();
             _min = new WorldPoint(points.Min(p => p.X), points.Min(p => p.Z));
             _max = new WorldPoint(points.Max(p => p.X), points.Max(p => p.Z));
         }
@@ -84,6 +138,9 @@ namespace Sam11.Core
         /// <summary>그 자리에서 reach 안에 이 줄기가 있을 수 있는지. 멀리 있는 줄기를 빨리 거르는 데 쓴다.</summary>
         public bool MayReach(WorldPoint p, double reach) =>
             p.X > _min.X - reach && p.X < _max.X + reach && p.Z > _min.Z - reach && p.Z < _max.Z + reach;
+
+        /// <summary>동서로 그은 그 줄에서 reach 안에 이 줄기가 있을 수 있는지</summary>
+        public bool MayReachRow(double z, double reach) => z > _min.Z - reach && z < _max.Z + reach;
     }
 
     public sealed class WorldLake
@@ -102,6 +159,8 @@ namespace Sam11.Core
         public WorldPoint Max { get; private set; }
         public IReadOnlyList<WorldFaction> Factions { get; private set; }
         public IReadOnlyList<WorldCity> Cities { get; private set; }
+        /// <summary>관문과 항구</summary>
+        public IReadOnlyList<WorldPost> Posts { get; private set; }
         /// <summary>뭍의 테두리. 대륙과 섬마다 하나이고 첫 점과 끝 점이 이어진다.</summary>
         public IReadOnlyList<IReadOnlyList<WorldPoint>> Coasts { get; private set; }
         public IReadOnlyList<WorldBand> Rivers { get; private set; }
@@ -132,11 +191,16 @@ namespace Sam11.Core
                 List<double> v = p.Items.Select(x => x.AsDouble).ToList();
                 return map.Project(v[0], v[1]);
             }
-            IReadOnlyList<WorldPoint> Line(JsonValue points) => Curve(points.Items.Select(At).ToList(), false);
-            WorldBand Band(JsonValue b) => new WorldBand(Line(b["points"]))
+            WorldBand Band(JsonValue b)
             {
-                Name = b["name"].AsString, HalfWidth = b["halfWidth"].AsDouble, Height = b.Find("height")?.AsDouble ?? 0,
-            };
+                List<WorldPoint> marks = b["points"].Items.Select(At).ToList();
+                List<double> wide = b.Find("halfWidths")?.Items.Select(w => w.AsDouble).ToList() ?? marks.Select(_ => b["halfWidth"].AsDouble).ToList();
+                if (wide.Count != marks.Count) throw new FormatException($"{b["name"].AsString}: 점은 {marks.Count}개인데 너비는 {wide.Count}개다");
+                var spots = new List<double>();
+                IReadOnlyList<WorldPoint> line = Curve(marks, false, spots);
+                double Wide(double t) => wide[(int)t] + (wide[Math.Min((int)t + 1, wide.Count - 1)] - wide[(int)t]) * (t - (int)t);
+                return new WorldBand(line, spots.Select(Wide).ToList()) { Name = b["name"].AsString, Height = b.Find("height")?.AsDouble ?? 0, Closed = b.Find("closed")?.AsBool ?? false };
+            }
             map.Factions = json["factions"].Items.Select(f => new WorldFaction
             {
                 Id = f["id"].AsString, Name = f["name"].AsString, Hanja = f["hanja"].AsString, Lord = f["lord"].AsString,
@@ -144,7 +208,8 @@ namespace Sam11.Core
             }).ToList();
             map.Cities = json["cities"].Items.Select(c => new WorldCity
             {
-                Id = c["id"].AsString, Name = c["name"].AsString, Hanja = c["hanja"].AsString, FactionId = c["factionId"].AsString, Castle = c["castle"].AsString, At = At(c["at"]),
+                Id = c["id"].AsString, Name = c["name"].AsString, Hanja = c["hanja"].AsString, Then = c.Find("then")?.AsString,
+                FactionId = c["factionId"].AsString, Castle = c["castle"].AsString, At = At(c["at"]),
             }).ToList();
             map.Coasts = json["coasts"].Items.Select(c => Curve(c.Items.Select(At).ToList(), true)).ToList();
             map.Rivers = json["rivers"].Items.Select(Band).ToList();
@@ -154,6 +219,31 @@ namespace Sam11.Core
                 Name = l["name"].AsString, Radius = l["radius"].AsDouble, At = At(l["at"]),
             }).ToList();
             foreach (WorldCity city in map.Cities) map.Settle(city);
+            WorldPost Post(JsonValue p, PostKind kind) => new WorldPost
+            {
+                Id = p["id"].AsString, Name = p["name"].AsString, Hanja = p["hanja"].AsString, Kind = kind,
+                City = map.Cities.FirstOrDefault(c => c.Id == p["cityId"].AsString) ?? throw new FormatException($"{p["id"].AsString}: 모르는 도시 {p["cityId"].AsString}"),
+            };
+            WorldPost Pass(JsonValue p)
+            {
+                WorldPost pass = Post(p, PostKind.Pass);
+                List<WorldPoint> way = p["way"].Items.Select(At).ToList();
+                if (way.Count != 3) throw new FormatException($"{pass.Id}: 골짜기는 점 셋이고 가운데가 관문이다");
+                pass.At = way[1];
+                pass.Turn = Heading(way[0], way[2]);
+                pass.Way = Curve(way, false);
+                return pass;
+            }
+            WorldPost Port(JsonValue p)
+            {
+                WorldPost port = Post(p, PostKind.Port);
+                WorldPoint at = At(p["at"]);
+                map.Nearest(at, out WorldPoint middle, out double half);
+                port.At = Away(middle, at, half + PortRoom);
+                port.Turn = Heading(port.At, middle);
+                return port;
+            }
+            map.Posts = json["passes"].Items.Select(Pass).Concat(json["ports"].Items.Select(Port)).ToList();
             map.Check();
             return map;
         }
@@ -161,19 +251,33 @@ namespace Sam11.Core
         /// <summary>강둑에서 성의 가운데까지의 거리. 물가의 성은 나루가 물에 닿게 바짝 붙는다.</summary>
         public static double BankRoom(WorldCity city) => city.Style == "river" ? 67 : 86;
 
+        private Survey _survey;
+
+        /// <summary>칸마다 산과 강을 재어 둔 것. 처음 쓸 때 한 번만 잰다.</summary>
+        public Survey Survey => LazyInitializer.EnsureInitialized(ref _survey, ref _measured, ref _measuring, () => new Survey(this));
+
+        private bool _measured;
+        private object _measuring;
+
+        /// <summary>강둑에서 항구의 가운데까지의 거리</summary>
+        public const double PortRoom = 30;
+
+        /// <summary>a에서 b를 보는 방향. 북쪽이 0이고 위에서 볼 때 시계 방향이 양수다 (도).</summary>
+        private static double Heading(WorldPoint a, WorldPoint b) => Math.Atan2(b.X - a.X, b.Z - a.Z) * 180 / Math.PI;
+
         /// <summary>강에 걸치는 도시를 강둑 밖으로 물리고, 물가의 성은 가까운 강둑으로 당긴다 (DC-43).</summary>
         private void Settle(WorldCity city)
         {
             double room = BankRoom(city);
-            WorldBand near = Nearest(city.At, out WorldPoint bank);
-            double gap = near == null ? double.MaxValue : city.At.DistanceTo(bank) - near.HalfWidth;
-            if (city.Style == "river" && gap > room && gap < room + 100) city.At = Away(bank, city.At, near.HalfWidth + room);
+            WorldBand near = Nearest(city.At, out WorldPoint bank, out double half);
+            double gap = near == null ? double.MaxValue : city.At.DistanceTo(bank) - half;
+            if (city.Style == "river" && gap > room && gap < room + 100) city.At = Away(bank, city.At, half + room);
             // 두 강이 만나는 곳에서는 한쪽에서 물러서다 다른 쪽에 걸칠 수 있어 되풀이한다.
             for (int i = 0; i < 12; i++)
             {
-                near = Nearest(city.At, out bank);
-                if (near == null || city.At.DistanceTo(bank) - near.HalfWidth >= room - .5) return;
-                city.At = Away(bank, city.At, near.HalfWidth + room);
+                near = Nearest(city.At, out bank, out half);
+                if (near == null || city.At.DistanceTo(bank) - half >= room - .5) return;
+                city.At = Away(bank, city.At, half + room);
             }
         }
 
@@ -184,24 +288,22 @@ namespace Sam11.Core
             return new WorldPoint(from.X + (to.X - from.X) * k, from.Z + (to.Z - from.Z) * k);
         }
 
-        /// <summary>강둑이 가장 가까운 강과, 그 강의 가운데 줄기에서 가장 가까운 곳. 멀리에도 강이 없으면 null</summary>
-        public WorldBand Nearest(WorldPoint p, out WorldPoint at)
+        /// <summary>강둑이 가장 가까운 강과, 그 강의 가운데 줄기에서 가장 가까운 곳과 그곳의 반 너비. 멀리에도 강이 없으면 null</summary>
+        public WorldBand Nearest(WorldPoint p, out WorldPoint at, out double half)
         {
             WorldBand found = null;
             double least = double.MaxValue;
             at = p;
+            half = 0;
             foreach (WorldBand river in Rivers)
             {
                 if (!river.MayReach(p, 400)) continue;
-                for (int i = 1; i < river.Points.Count; i++)
-                {
-                    WorldPoint q = p.NearestOn(river.Points[i - 1], river.Points[i]);
-                    double gap = p.DistanceTo(q) - river.HalfWidth;
-                    if (gap >= least) continue;
-                    least = gap;
-                    found = river;
-                    at = q;
-                }
+                double gap = river.Gap(p, out WorldPoint q, out double wide);
+                if (gap >= least) continue;
+                least = gap;
+                found = river;
+                at = q;
+                half = wide;
             }
             return found;
         }
@@ -209,9 +311,9 @@ namespace Sam11.Core
         /// <summary>그 자리에서 가장 가까운 강, 호수, 바다의 가장자리까지의 거리와 그 자리. 물속이면 음수</summary>
         public double ToWater(WorldPoint p, out WorldPoint edge)
         {
-            WorldBand river = Nearest(p, out WorldPoint middle);
-            double least = river == null ? double.MaxValue : p.DistanceTo(middle) - river.HalfWidth;
-            edge = river == null ? p : Away(middle, p, river.HalfWidth);
+            WorldBand river = Nearest(p, out WorldPoint middle, out double half);
+            double least = river == null ? double.MaxValue : p.DistanceTo(middle) - half;
+            edge = river == null ? p : Away(middle, p, half);
             foreach (WorldLake lake in Lakes)
             {
                 double gap = p.DistanceTo(lake.At) - lake.Radius;
@@ -233,8 +335,8 @@ namespace Sam11.Core
         /// <summary>그 도시의 성 옆에 강이 흐르는지와, 강의 가운데 줄기에서 가장 가까운 곳</summary>
         public bool ByRiver(WorldCity city, out WorldPoint middle)
         {
-            WorldBand river = Nearest(city.At, out middle);
-            return river != null && city.At.DistanceTo(middle) - river.HalfWidth < 170;
+            WorldBand river = Nearest(city.At, out middle, out double half);
+            return river != null && city.At.DistanceTo(middle) - half < 170;
         }
 
         /// <summary>
@@ -259,8 +361,12 @@ namespace Sam11.Core
             errors.AddRange(Cities.Where(c => Factions.All(f => f.Id != c.FactionId)).Select(c => $"도시 {c.Id}: 모르는 세력 {c.FactionId}"));
             errors.AddRange(Factions.Where(f => Cities.All(c => c.FactionId != f.Id)).Select(f => $"세력 {f.Id}: 도시가 없다"));
             errors.AddRange(Cities.Where(c => !IsLand(c.At)).Select(c => $"도시 {c.Id}: 바다에 있다"));
-            errors.AddRange(from city in Cities from river in Rivers where city.At.DistanceTo(river.Points) < river.HalfWidth
-                select $"도시 {city.Id}: {river.Name}에 잠긴다");
+            errors.AddRange(from city in Cities from river in Rivers where river.Gap(city.At) < 0 select $"도시 {city.Id}: {river.Name}에 잠긴다");
+            Unique("길목", Posts.Select(p => p.Id));
+            errors.AddRange(Posts.Where(p => !IsLand(p.At)).Select(p => $"{p.Id}: 바다에 있다"));
+            errors.AddRange(from post in Posts from river in Rivers where river.Gap(post.At) < 0 select $"{post.Id}: {river.Name}에 잠긴다");
+            errors.AddRange(Posts.Where(p => p.Kind == PostKind.Port && (!(Nearest(p.At, out _, out _) is WorldBand river) || !river.Closed)).Select(p => $"항구 {p.Id}: 큰 강에 있지 않다"));
+            errors.AddRange(Posts.Where(p => p.Kind == PostKind.Pass && !Ridges.Any(r => r.Closed && p.At.DistanceTo(r.Points) < r.HalfWidth * Passage.Core)).Select(p => $"관문 {p.Id}: 높은 산줄기에 있지 않다"));
             if (errors.Count > 0) throw new FormatException("전국 지도 오류:\n" + string.Join("\n", errors));
         }
 
@@ -276,7 +382,8 @@ namespace Sam11.Core
         }
 
         /// <summary>점을 모두 지나는 부드러운 선으로 잇는다. 강과 해안이 자로 그은 듯 꺾이지 않게 한다.</summary>
-        private static IReadOnlyList<WorldPoint> Curve(List<WorldPoint> points, bool closed)
+        /// <param name="spots">선의 점마다 몇 번째 점과 그다음 점 사이의 어디인지 적어 준다. 필요 없으면 null</param>
+        private static IReadOnlyList<WorldPoint> Curve(List<WorldPoint> points, bool closed, List<double> spots = null)
         {
             int count = points.Count;
             WorldPoint Point(int i)
@@ -299,9 +406,12 @@ namespace Sam11.Core
                         new WorldPoint(((to - t) * a.X + (t - from) * b.X) / (to - from), ((to - t) * a.Z + (t - from) * b.Z) / (to - from));
                     WorldPoint a1 = Mix(p0, p1, 0, t1), a2 = Mix(p1, p2, t1, t2), a3 = Mix(p2, p3, t2, t3);
                     line.Add(Mix(Mix(a1, a2, 0, t2), Mix(a2, a3, t1, t3), t1, t2));
+                    spots?.Add(i + (double)k / steps);
                 }
             }
-            if (!closed) line.Add(points[count - 1]);
+            if (closed) return line;
+            line.Add(points[count - 1]);
+            spots?.Add(count - 1);
             return line;
         }
 

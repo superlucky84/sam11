@@ -9,7 +9,7 @@ namespace Sam11.View
     /// </summary>
     public sealed class CameraRig : MonoBehaviour
     {
-        public const float Farthest = 12000;
+        public const float Farthest = 15800;
         /// <summary>이보다 멀면 전투 화면 대신 전국 지도다.</summary>
         public const float Wide = 620;
         /// <summary>전장 밖은 땅이 거칠고 싸울 부대도 없으므로, 성 하나가 화면을 채울 만큼까지만 가까이 간다.</summary>

@@ -12,6 +12,7 @@ import castle
 import city
 import facility
 import nature
+import post
 import soldier
 import textures
 from mesh import export, shade
@@ -84,6 +85,11 @@ for name in facility.SITES:
     if want(f'site_{name}'):
         m = facility.build(name)
         export(f'site_{name}', m, MODELS, shade(m, 26, 4.0))
+for name in post.POSTS:
+    for suffix, far in (('', False), ('_far', True)):
+        if want(f'post_{name}{suffix}'):
+            m = post.build(name, far)
+            export(f'post_{name}{suffix}', m, MODELS, shade(m, 12 if far else 26, 5.0))
 for kind, make in (('pine', nature.pine), ('broad', nature.broad)):
     for seed in range(3):
         for lod in range(3):

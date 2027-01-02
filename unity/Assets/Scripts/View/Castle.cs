@@ -64,7 +64,7 @@ namespace Sam11.View
         public static string Outskirts(WorldMap map, WorldCity city) => city.Style == "river" && !map.ByRiver(city, out _) ? "delta" : city.Style;
 
         /// <summary>그 거리에서 전국 지도의 성을 키우는 배율</summary>
-        public static float Scale(float distance) => Mathf.Clamp(distance / 900, Grown, 6);
+        public static float Scale(float distance) => Mathf.Clamp(distance / 900, Grown, 7.5f);
 
         public float ScaleAt(float distance) => _home ? Mathf.Lerp(1, Scale(distance), Mathf.SmoothStep(0, 1, Mathf.InverseLerp(CameraRig.Wide, 1150, distance))) : Scale(distance);
 
