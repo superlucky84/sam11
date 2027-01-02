@@ -44,6 +44,8 @@ namespace Sam11.View
         public bool Busy { get; private set; }
         /// <summary>공격받은 부대의 대응을 기다리는 중인지</summary>
         public bool Asking => _replies != null;
+        /// <summary>마지막으로 대응을 물은 싸움의 자리</summary>
+        public Vector3 AskedAt { get; private set; }
 
         public CommandDesk(Battle battle, Scenario scenario, string player, Hud hud, HexPaint paint, CameraRig rig, Director director,
             Func<IEnumerator, Coroutine> run, Action again)
@@ -57,7 +59,7 @@ namespace Sam11.View
             _director = director;
             _run = run;
             _again = again;
-            if (Remember) _battle.Responding = (Responding)PlayerPrefs.GetInt(ModeKey, (int)Responding.Ask);
+            if (Remember) _battle.Responding = PlayerPrefs.GetInt(ModeKey, 0) == 0 ? Responding.Ask : Responding.Officer;
             Refresh();
         }
 
@@ -193,6 +195,7 @@ namespace Sam11.View
             _replies = forecasts.Select(f => f.Response.Value).ToList();
             _natural = forecasts.OrderByDescending(f => f.Likelihood).First().Response.Value;
             string leader = mine.Commander.Name;
+            AskedAt = (Field.Center(foe.Coord) + Field.Center(mine.Coord)) / 2;
 
             Reply Show(Response response)
             {
@@ -483,8 +486,7 @@ namespace Sam11.View
             AutoStep step = _plan.FirstOrDefault(s => s.UnitId == unit.Id);
             if (step != null) card.Lines.Add("→ 진행하면: " + step.Reason);
 
-            card.Lines.Add(_battle.Responding == Responding.Best ? "공격받으면 가장 유리한 대응을 자동으로 고릅니다."
-                : _battle.Responding == Responding.Ask && own.Order == null ? "공격받으면 그때 보고 고릅니다."
+            card.Lines.Add(_battle.Responding == Responding.Ask && own.Order == null ? "공격받으면 그때 보고 고릅니다."
                 : $"공격받으면 {Korean.Subject(unit.Commander.Name)} 알아서 대응합니다.");
 
             var acts = new List<Choice>();

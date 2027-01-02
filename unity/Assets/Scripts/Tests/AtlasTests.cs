@@ -1,0 +1,180 @@
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.IO;
+using System.Linq;
+using NUnit.Framework;
+using Sam11.Core;
+using UnityEngine;
+
+namespace Sam11.View.Tests
+{
+    /// <summary>전국 지도의 땅과 시점을 화면 없이 따진다 (RQ-34, DC-42).</summary>
+    public class AtlasTests
+    {
+        private WorldMap _map;
+        private Domain _domain;
+        private Ground _field;
+        private Continent _land;
+        private GameObject _eye;
+        private Camera _camera;
+        private CameraRig _rig;
+
+        [OneTimeSetUp]
+        public void Prepare()
+        {
+            string Read(string name) => File.ReadAllText(Path.Combine(Application.streamingAssetsPath, "Data", name));
+            Scenario scenario = GameData.Load(Read, "battle-puyang.json").Scenario;
+            City goal = scenario.Cities[0];
+            Stopwatch clock = Stopwatch.StartNew();
+            _map = WorldMap.Read(Read("world-196.json"));
+            _field = new Ground(scenario);
+            long field = clock.ElapsedMilliseconds;
+            _land = new Continent(_map, _field, _map.Cities.First(c => c.Id == goal.Id), Field.Center(goal.Coord));
+            long land = clock.ElapsedMilliseconds;
+            _domain = new Domain(_map);
+            TestContext.WriteLine($"만드는 시간: 전장 {field}ms, 대륙 {land - field}ms, 지배 구역 {clock.ElapsedMilliseconds - land}ms");
+
+            _eye = new GameObject("시험 카메라");
+            _camera = _eye.AddComponent<Camera>();
+            _camera.fieldOfView = 34;
+            _camera.aspect = 1.6f;
+            _rig = _eye.AddComponent<CameraRig>();
+            _rig.Ground = _land;
+            _rig.World = _land.Area;
+            _rig.Whole = Atlas.Middle(_map, _land);
+            _rig.Home = Field.Center(Hex.FromOffset(10, 8));
+            Vector3 a = Field.Center(Hex.FromOffset(0, scenario.Map.Height - 1)), b = Field.Center(Hex.FromOffset(scenario.Map.Width - 1, 0));
+            _rig.Limit = Rect.MinMaxRect(a.x, a.z, b.x, b.z);
+        }
+
+        [OneTimeTearDown]
+        public void Clean() => Object.DestroyImmediate(_eye);
+
+        [SetUp]
+        public void Home() => _rig.Look(_rig.Home, -14, 122, true);
+
+        private void Wait(float seconds)
+        {
+            for (float t = 0; t < seconds; t += 1 / 60f) _rig.Step(1 / 60f);
+        }
+
+        private void FlyOut()
+        {
+            _rig.Fly(_rig.Whole, 0, CameraRig.Farthest);
+            Wait(5);
+        }
+
+        [Test]
+        public void 전국에서_전장으로_돌아오면_처음_자리다()
+        {
+            Vector3 eye = _eye.transform.position;
+            FlyOut();
+            Assert.Greater(_rig.Distance, CameraRig.Farthest * .98f);
+            _rig.Fly(_rig.Home, -14, 122);
+            Wait(5);
+            Assert.Less(Vector3.Distance(eye, _eye.transform.position), 1);
+        }
+
+        [Test]
+        public void 끝까지_축소하면_도시가_모두_목록_옆에_보인다([Values(1.6f, 16 / 9f)] float aspect)
+        {
+            _camera.aspect = aspect;
+            FlyOut();
+            foreach (WorldCity city in _map.Cities)
+            {
+                Vector3 v = _camera.WorldToViewportPoint(_land.Place(city.At));
+                Assert.IsTrue(v.x > .15f && v.x < .97f && v.y > .045f && v.y < .93f, $"{city.Name} ({v.x:0.00}, {v.y:0.00})");
+            }
+            _camera.aspect = 1.6f;
+        }
+
+        [Test]
+        public void 지도에서_도시를_누르면_그_도시의_땅이다()
+        {
+            FlyOut();
+            foreach (WorldCity city in _map.Cities)
+            {
+                Ray ray = _camera.ScreenPointToRay(_camera.WorldToScreenPoint(_land.Place(city.At)));
+                Assert.IsTrue(_land.Raycast(ray, out Vector3 hit), city.Name);
+                Assert.AreEqual(city, _domain.At(_land.ToMap(hit)), city.Name);
+            }
+        }
+
+        [Test]
+        public void 전장_밖에서는_가까이_가지_못한다()
+        {
+            WorldCity chengdu = _map.Cities.Single(c => c.Name == "성도");
+            FlyOut();
+            Vector2 at = _camera.WorldToScreenPoint(_land.Place(chengdu.At));
+            for (int i = 0; i < 60; i++)
+            {
+                _rig.Zoom(.2f, at);
+                Wait(.1f);
+            }
+            Assert.That(_rig.Distance, Is.InRange(310, 330));
+            Assert.AreEqual(chengdu, _domain.At(_land.ToMap(_eye.transform.position + _eye.transform.forward * _rig.Distance)));
+        }
+
+        [Test]
+        public void 전장과_대륙_사이의_틈은_벽으로_가려진다()
+        {
+            Rect f = _field.Area;
+            float worst = 0;
+            for (float t = 0; t <= 1; t += .004f)
+            foreach ((Vector2 edge, Vector2 away) in new[]
+            {
+                (new Vector2(Mathf.Lerp(f.xMin, f.xMax, t), f.yMin), Vector2.down), (new Vector2(Mathf.Lerp(f.xMin, f.xMax, t), f.yMax), Vector2.up),
+                (new Vector2(f.xMin, Mathf.Lerp(f.yMin, f.yMax, t)), Vector2.left), (new Vector2(f.xMax, Mathf.Lerp(f.yMin, f.yMax, t)), Vector2.right),
+            })
+            {
+                Vector2 inside = edge - away * .05f, outside = edge + away * .05f;
+                worst = Mathf.Max(worst, _land.Height(inside.x, inside.y) - _land.Height(outside.x, outside.y));
+            }
+            TestContext.WriteLine($"이음새에서 대륙이 가장 많이 꺼진 깊이 {worst:0.00}m");
+            Assert.Less(worst, View.Ground.Skirt);
+        }
+
+        [Test]
+        public void 도시는_물에_잠기지_않고_바다는_물이다()
+        {
+            foreach (WorldCity city in _map.Cities)
+            {
+                Vector3 at = _land.Place(city.At);
+                for (int i = 0; i < 8; i++)
+                {
+                    Vector3 p = at + Quaternion.Euler(0, i * 45, 0) * Vector3.forward * 22;
+                    Assert.Greater(_land.Height(p.x, p.z), View.Ground.WaterLevel, city.Name);
+                }
+            }
+            Assert.Less(_land.Place(_map.Project(123, 34)).y, View.Ground.WaterLevel);
+        }
+
+        [Test]
+        public void 나라_이름은_그_나라_땅에_놓이고_겹치지_않는다()
+        {
+            var realm = new Realm(_map, _domain, _land);
+            Assert.That(_map.Factions.Sum(realm.Share), Is.EqualTo(1).Within(.01));
+            FlyOut();
+            // 1440×900 화면에서 글자가 차지하는 곳을 어림한다.
+            Rect Around(Vector3 at, float lift, Vector2 room)
+            {
+                Vector3 v = _camera.WorldToViewportPoint(at);
+                return new Rect(new Vector2(v.x * 1440, (1 - v.y) * 900 - lift) - room / 2, room);
+            }
+            var places = new List<(string Name, Rect At)>();
+            Dictionary<WorldFaction, (Vector3 At, float Lift)> spots = Atlas.NameSpots(_map, _land, realm);
+            foreach (WorldFaction faction in _map.Factions)
+            {
+                (Vector3 at, float lift) = spots[faction];
+                Assert.AreEqual(faction.Id, _domain.At(_land.ToMap(at))?.FactionId, faction.Name);
+                places.Add(("나라 " + faction.Name, Around(at, lift, Atlas.NameRoom(_map, faction))));
+            }
+            foreach (WorldCity city in _map.Cities) places.Add((city.Name, Around(_land.Place(city.At), Atlas.CityLift, Atlas.NameRoom(city))));
+            var bad = new List<string>();
+            for (int i = 0; i < places.Count; i++)
+            for (int j = i + 1; j < places.Count; j++)
+                if (places[i].At.Overlaps(places[j].At)) bad.Add($"{places[i].Name} - {places[j].Name}");
+            Assert.IsEmpty(bad, string.Join("\n", bad));
+        }
+    }
+}

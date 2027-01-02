@@ -99,9 +99,9 @@ namespace Sam11.View
             Gold = new Color(.96f, .76f, .36f), Red = new Color(1f, .48f, .38f), Green = new Color(.52f, .92f, .68f), Blue = new Color(.55f, .78f, 1f);
 
         /// <summary>이름표가 비쳐 읽기 어려워지지 않게 카드는 더 짙게 한다.</summary>
-        private static readonly Color Thick = new Color(.055f, .045f, .038f, .985f);
+        internal static readonly Color Thick = new Color(.055f, .045f, .038f, .985f);
 
-        private const float BarHeight = 34;
+        internal const float BarHeight = 34;
         private const int LogLines = 9;
         /// <summary>공격 결과 표의 칸 너비</summary>
         private static readonly float[] Columns = { 96, 50, 46, 104, 92 };
@@ -120,8 +120,11 @@ namespace Sam11.View
         private readonly List<Pop> _pops = new List<Pop>();
         private float _noticeUntil;
 
+        internal VisualElement Root => _root;
+
         /// <param name="zoom">확대 단추를 누르면 부른다. 양수면 가까이</param>
-        public Hud(UIDocument document, string heading, Action<float> zoom)
+        /// <param name="map">전국 지도 단추를 누르면 부른다.</param>
+        public Hud(UIDocument document, string heading, Action<float> zoom, Action map)
         {
             _root = document.rootVisualElement;
             _root.pickingMode = PickingMode.Ignore;
@@ -145,6 +148,7 @@ namespace Sam11.View
             _goal.style.flexGrow = 1;
             _fps = Text(bar, "", 12, Dim);
             _fps.style.marginRight = 12;
+            Press(bar, new Choice { Text = "전국 지도 (M)", Do = map });
             Press(bar, new Choice { Text = "축소 −", Do = () => zoom(-.35f) });
             Press(bar, new Choice { Text = "확대 +", Do = () => zoom(.35f) }).style.marginRight = 0;
 
@@ -214,7 +218,7 @@ namespace Sam11.View
 
         // ── 만드는 도구 ─────────────────────────────
 
-        private static VisualElement Box(VisualElement parent, float? left, float? top, float? right, float? bottom)
+        internal static VisualElement Box(VisualElement parent, float? left, float? top, float? right, float? bottom)
         {
             var box = new VisualElement();
             box.style.position = Position.Absolute;
@@ -226,13 +230,13 @@ namespace Sam11.View
             return box;
         }
 
-        private static void Pad(VisualElement box, float x, float y)
+        internal static void Pad(VisualElement box, float x, float y)
         {
             box.style.paddingLeft = box.style.paddingRight = x;
             box.style.paddingTop = box.style.paddingBottom = y;
         }
 
-        private static Label Text(VisualElement parent, string text, int size, Color color, bool bold = false)
+        internal static Label Text(VisualElement parent, string text, int size, Color color, bool bold = false)
         {
             var label = new Label(text) { pickingMode = PickingMode.Ignore };
             label.style.fontSize = size;
@@ -253,7 +257,7 @@ namespace Sam11.View
             return row;
         }
 
-        private static void Dress(Button button, bool strong, bool chosen = false)
+        internal static void Dress(Button button, bool strong, bool chosen = false)
         {
             Color fill = strong ? new Color(.62f, .20f, .13f, .95f) : chosen ? new Color(.52f, .40f, .18f, .95f) : new Color(.20f, .17f, .14f, .95f);
             button.focusable = false;
@@ -271,7 +275,7 @@ namespace Sam11.View
             button.RegisterCallback<PointerLeaveEvent>(_ => button.style.backgroundColor = fill);
         }
 
-        private static Button Press(VisualElement parent, Choice choice)
+        internal static Button Press(VisualElement parent, Choice choice)
         {
             var button = new Button(choice.Do) { text = choice.Text };
             Dress(button, choice.Strong, choice.Chosen);
@@ -331,13 +335,20 @@ namespace Sam11.View
                 .Select(x => x.Key).LastOrDefault();
         }
 
-        private Vector2 ToPanel(Vector2 screen) =>
+        internal Vector2 ToPanel(Vector2 screen) =>
             RuntimePanelUtils.ScreenToPanel(_root.panel, new Vector2(screen.x, Screen.height - screen.y));
 
         /// <summary>단추나 카드 위인지. 그럴 때는 지도를 조작하지 않는다.</summary>
         public bool Covers(Vector2 screen) => _root.panel.Pick(ToPanel(screen)) != null;
 
         // ── 카드와 진행 칸 ─────────────────────────────
+
+        /// <summary>전투에 쓰는 표시를 보이거나 감춘다. 전국 지도를 볼 때 감춘다.</summary>
+        public void ShowBattle(bool shown)
+        {
+            foreach (VisualElement part in new[] { _plates, _air, _cards, _turn, _log, _roster })
+                part.style.display = shown ? DisplayStyle.Flex : DisplayStyle.None;
+        }
 
         /// <summary>카드와 막대에 가리지 않는 곳 (화면 비율, 아래가 0)</summary>
         public Rect FreeArea()
@@ -352,7 +363,7 @@ namespace Sam11.View
             foreach (Card card in cards.Where(c => c != null)) _cards.Add(Build(card));
         }
 
-        private static VisualElement Build(Card card)
+        internal static VisualElement Build(Card card)
         {
             var box = new VisualElement();
             box.style.backgroundColor = Thick;
@@ -647,7 +658,7 @@ namespace Sam11.View
             }
         }
 
-        private bool Follow(Camera camera, VisualElement box, Vector3 world, out float depth, out Vector2 p)
+        internal bool Follow(Camera camera, VisualElement box, Vector3 world, out float depth, out Vector2 p)
         {
             Vector3 view = camera.WorldToViewportPoint(world);
             depth = view.z;

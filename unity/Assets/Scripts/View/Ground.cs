@@ -2,9 +2,13 @@ using System;
 using System.Collections.Generic;
 using System.Threading.Tasks;
 using Sam11.Core;
+using Unity.Burst;
+using Unity.Collections;
+using Unity.Jobs;
 using Unity.Mathematics;
 using UnityEngine;
 using UnityEngine.Rendering;
+using static Sam11.View.Landform;
 using Terrain = Sam11.Core.Terrain;
 
 namespace Sam11.View
@@ -16,6 +20,8 @@ namespace Sam11.View
         private const float Cell = .75f;
         private const int Chunk = 64;
         private const float Margin = 130f;
+        /// <summary>대륙과 만나는 가장자리에서 아래로 내린 벽의 높이. 대륙은 땅이 거칠어 높이가 꼭 맞지 않는다.</summary>
+        public const float Skirt = 24f;
 
         private readonly HexMap _map;
         private readonly int _nx, _nz;
@@ -54,10 +60,42 @@ namespace Sam11.View
             _height = new float[_nx * _nz];
             _mask = new Color[_height.Length];
             _extra = new Vector2[_height.Length];
+            var rough = new Rough[_height.Length];
+            using (var made = new NativeArray<Rough>(rough.Length, Allocator.TempJob, NativeArrayOptions.UninitializedMemory))
+            {
+                new RoughJob { Width = _nx, Origin = _origin, Made = made }.Schedule(rough.Length, 256).Complete();
+                made.CopyTo(rough);
+            }
             Parallel.For(0, _nz, z =>
             {
-                for (int x = 0; x < _nx; x++) Shape(x, z);
+                for (int x = 0; x < _nx; x++) Shape(x, z, rough[z * _nx + x]);
             });
+        }
+
+        /// <summary>한 자리의 자연스러운 흔들림. 계산이 많아 지형과 나누어 Burst로 먼저 만든다.</summary>
+        private struct Rough
+        {
+            public float2 Warp;
+            public float Field, Ridge, Crag, Bank, Bed, Road;
+        }
+
+        [BurstCompile(CompileSynchronously = true)]
+        private struct RoughJob : IJobParallelFor
+        {
+            public int Width;
+            public float2 Origin;
+            [WriteOnly] public NativeArray<Rough> Made;
+
+            public void Execute(int k)
+            {
+                float2 p = Origin + new float2(k % Width, k / Width) * Cell;
+                float2 warp = p + 5.5f * new float2(Fbm(p * .035f, 3), Fbm(p * .035f + 31, 3));
+                Made[k] = new Rough
+                {
+                    Warp = warp, Field = .55f * Fbm(p * .030f, 4) + .10f * Fbm(p * .17f, 3) + .15f, Ridge = Ridge(warp * .0135f + 1.7f, 6),
+                    Crag = 1.1f * Fbm(p * .12f, 4), Bank = .12f * Fbm(p * .08f, 3), Bed = .25f * Fbm(p * .2f, 2), Road = 1.4f * Fbm(p * .07f, 3),
+                };
+            }
         }
 
         public float Height(float x, float z)
@@ -187,7 +225,8 @@ namespace Sam11.View
                 int i = side == 0 ? t : side == 1 ? n - 1 : side == 2 ? n - 1 - t : 0;
                 int j = side == 0 ? 0 : side == 1 ? t : side == 2 ? n - 1 : n - 1 - t;
                 int at = n * n + side * n + t;
-                Put(at, i, j, 1.2f * stride);
+                bool outer = side == 0 ? z0 == 0 : side == 1 ? x0 + Chunk == _nx - 1 : side == 2 ? z0 + Chunk == _nz - 1 : x0 == 0;
+                Put(at, i, j, outer ? Skirt : 1.2f * stride);
                 if (t == 0) continue;
                 int previous = side == 0 ? i - 1 : side == 1 ? (j - 1) * n + i : side == 2 ? j * n + i + 1 : (j + 1) * n + i;
                 Quad(at - 1, previous, j * n + i, at);
@@ -237,48 +276,13 @@ namespace Sam11.View
             }
         }
 
-        private static float Fbm(float2 p, int octaves)
-        {
-            float sum = 0, size = 1, total = 0;
-            for (int i = 0; i < octaves; i++)
-            {
-                sum += size * noise.cnoise(p + i * new float2(17.3f, -9.1f));
-                total += size;
-                size *= .5f;
-                p *= 2.03f;
-            }
-            return sum / total;
-        }
-
-        private static float Ridge(float2 p, int octaves)
-        {
-            float sum = 0, size = 1, total = 0, weight = 1;
-            for (int i = 0; i < octaves; i++)
-            {
-                float n = math.saturate(1 - math.abs(noise.cnoise(p + i * new float2(13.7f, 5.9f)) * 1.25f));
-                n *= n;
-                sum += size * n * weight;
-                weight = math.saturate(n * 1.6f);
-                total += size;
-                size *= .5f;
-                p *= 2.07f;
-            }
-            return sum / total;
-        }
-
-        private static float Smooth(float a, float b, float x)
-        {
-            float t = math.saturate((x - a) / (b - a));
-            return t * t * (3 - 2 * t);
-        }
-
         private Terrain TileAt(int col, int row) =>
             _tiles[math.clamp(row, 0, _map.Height - 1) * _map.Width + math.clamp(col, 0, _map.Width - 1)];
 
-        private void Shape(int ix, int iz)
+        private void Shape(int ix, int iz, Rough made)
         {
             var p = new float2(_origin.x + ix * Cell, _origin.y + iz * Cell);
-            float2 warp = p + 5.5f * new float2(Fbm(p * .035f, 3), Fbm(p * .035f + 31, 3));
+            float2 warp = made.Warp;
 
             // 가까운 칸일수록 크게 쳐서 지형의 비율을 구한다.
             (int col0, int row0) = Hex.ToOffset(Field.At(warp.x, warp.y));
@@ -314,13 +318,12 @@ namespace Sam11.View
             forest /= near;
 
             float north = Smooth(0, 90, p.y - Field.HexSize);      // 지도 북쪽 밖은 더 높은 산으로 막는다.
-            float height = .55f * Fbm(p * .030f, 4) + .10f * Fbm(p * .17f, 3) + .15f;
-            float rough = Ridge(warp * .0135f + 1.7f, 6);
+            float height = made.Field, rough = made.Ridge;
             // 부대가 설 수 있는 칸은 산에 둘러싸여 있어도 평평하게 둔다.
             float rise = Smooth(.30f, .95f, mountain) * Smooth(5f, 11.5f, open);
             float deep = Smooth(.35f, 1f, massif);
             height += rise * (2.2f + 8f * rough) + deep * deep * rise * (8f + (38f + 30f * north) * math.pow(rough, 1.25f));
-            height += rise * 1.1f * Fbm(p * .12f, 4);
+            height += rise * made.Crag;
 
             float castle = 1e9f;
             foreach (float2 c in _castles)
@@ -331,10 +334,10 @@ namespace Sam11.View
             float yard = Smooth(25f, 18.5f, castle);
             height = math.lerp(height, .35f, Smooth(33f, 20f, castle));
 
-            float bank = Smooth(.24f, .86f, river + .12f * Fbm(p * .08f, 3));
+            float bank = Smooth(.24f, .86f, river + made.Bank);
             float bed = math.lerp(-4.4f, -1.45f, Smooth(.35f, .75f, ford / math.max(river, .01f)));
             height = math.lerp(height, math.min(height, .25f), Smooth(.02f, .30f, river));
-            height = math.lerp(height, bed + .25f * Fbm(p * .2f, 2), bank);
+            height = math.lerp(height, bed + made.Bed, bank);
 
             float road = 1e9f;
             foreach ((float2 a, float2 b) in _roads)
@@ -343,7 +346,7 @@ namespace Sam11.View
                 float t = math.saturate(math.dot(p - a, ab) / math.dot(ab, ab));
                 road = math.min(road, math.distance(p, a + t * ab));
             }
-            road = Smooth(4.2f, .8f, road + 1.4f * Fbm(p * .07f, 3));
+            road = Smooth(4.2f, .8f, road + made.Road);
             height -= .10f * road * (1 - bank);
 
             int k = iz * _nx + ix;

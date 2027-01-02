@@ -11,8 +11,6 @@ namespace Sam11.Core
         Ask,
         /// <summary>주장이 기질대로 고른다.</summary>
         Officer,
-        /// <summary>아는 확률로 계산해 가장 유리한 것을 고른다.</summary>
-        Best,
     }
 
     /// <summary>
@@ -252,15 +250,8 @@ namespace Sam11.Core
             // 맡긴 일이 있는 부대는 주장이 알아서 대응한다. 고를 것이 하나뿐이면 묻지 않는다.
             if (mine && Responding == Responding.Ask && defender.Order == null && Combat.Choices(_state, attacker, defender).Count > 1)
                 _question = new Question(attacker.Id, defender.Id, tactic);
-            else Fight(attacker, defender, mine && Responding == Responding.Best
-                ? BestResponse(attacker, defender, tactic) : ChooseResponse(attacker, defender), tactic);
+            else Fight(attacker, defender, ChooseResponse(attacker, defender), tactic);
             return null;
-        }
-
-        private Response? BestResponse(UnitState attacker, UnitState defender, Tactic tactic)
-        {
-            FactionView view = ViewFor(defender.FactionId);
-            return view.BestResponse(view.Unit(attacker.Id), view.Unit(defender.Id), tactic);
         }
 
         /// <summary>주장이 기질에 따라 대응을 고른다 (규칙서 RL-210). 혼란이면 null</summary>

@@ -9,13 +9,28 @@ namespace Sam11.View
     /// </summary>
     public sealed class CameraRig : MonoBehaviour
     {
-        private const float Nearest = 16, Farthest = 300;
+        public const float Farthest = 9200;
+        /// <summary>전장 밖은 땅이 거칠어 Outside보다 가까이 가지 않는다.</summary>
+        private const float Nearest = 16, Outside = 320;
 
-        public Ground Ground;
+        public Continent Ground;
+        /// <summary>전장</summary>
         public Rect Limit;
+        /// <summary>전국 지도</summary>
+        public Rect World;
+        /// <summary>끝까지 물러났을 때 보는 자리</summary>
+        public Vector3 Whole;
+        /// <summary>전장을 처음 볼 때의 자리</summary>
+        public Vector3 Home;
 
-        private Camera _camera;
+        public float Distance => _distance;
+
+        private Camera _eye;
+        /// <summary>다른 부품이 Awake에서 먼저 부를 수 있어 처음 쓸 때 찾는다.</summary>
+        private Camera _camera => _eye != null ? _eye : _eye = GetComponent<Camera>();
         private Vector3 _focus, _goal;
+        /// <summary>눈이 따라가는 빠르기. 먼 곳으로 날아갈 때만 느리다.</summary>
+        private float _rate = 9;
         private float _height, _yaw, _goalYaw, _distance = 110, _goalDistance = 110;
 
         /// <summary>붙잡은 땅과 그 땅이 있어야 할 화면 자리</summary>
@@ -33,12 +48,19 @@ namespace Sam11.View
 
         private void Awake()
         {
-            _camera = GetComponent<Camera>();
             ZoomInput.Start();
+        }
+
+        /// <summary>전장과 전국 지도 사이처럼 먼 곳을 천천히 오간다.</summary>
+        public void Fly(Vector3 focus, float yaw, float distance)
+        {
+            Look(focus, yaw, distance);
+            _rate = 3.2f;
         }
 
         public void Look(Vector3 focus)
         {
+            _rate = 9;
             _goal = focus;
             _held = null;
         }
@@ -56,9 +78,10 @@ namespace Sam11.View
             Place();
         }
 
-        /// <summary>그곳이 화면 가장자리나 밖에 있을 때만 그리로 옮긴다. 보는 방향과 거리는 그대로 둔다.</summary>
+        /// <summary>그곳이 화면 가장자리나 밖에 있을 때만 그리로 옮긴다. 보는 방향과 거리는 그대로 둔다. 전국을 볼 때는 옮기지 않는다.</summary>
         public void Reveal(Vector3 place, Camera camera)
         {
+            if (_goalDistance > Outside * 2) return;
             Vector3 v = camera.WorldToViewportPoint(place);
             if (v.z < 0 || v.x < .2f || v.x > .8f || v.y < .28f || v.y > .82f) Look(place);
         }
@@ -77,20 +100,32 @@ namespace Sam11.View
         /// <param name="at">붙잡을 화면 자리. 없으면 화면 가운데를 본다.</param>
         public void Zoom(float amount, Vector2? at = null)
         {
-            _goalDistance = Mathf.Clamp(_goalDistance * Mathf.Exp(-amount), Nearest, Farthest);
-            if (_dragging || !at.HasValue || _held.HasValue && at == _heldAt) return;
-            _held = GroundAt(at.Value);
-            _heldAt = at.Value;
+            _rate = 9;
+            if (!_dragging && at.HasValue && !(_held.HasValue && at == _heldAt))
+            {
+                _held = GroundAt(at.Value);
+                _heldAt = at.Value;
+            }
+            Vector3 aim = _held ?? _goal;
+            bool inField = new Rect(Limit.x - 60, Limit.y - 60, Limit.width + 120, Limit.height + 120).Contains(new Vector2(aim.x, aim.z));
+            _goalDistance = Mathf.Clamp(_goalDistance * Mathf.Exp(-amount), inField ? Nearest : Mathf.Min(Outside, _goalDistance), Farthest);
         }
 
         private void Update()
         {
             float dt = Time.unscaledDeltaTime;
             ReadInput(dt);
-            float k = 1 - Mathf.Exp(-9 * dt);
+            Step(dt);
+        }
+
+        /// <summary>시점을 시간만큼 목적지로 옮긴다. 시험에서는 이것만 불러 시간을 흘린다.</summary>
+        public void Step(float dt)
+        {
+            float k = 1 - Mathf.Exp(-_rate * dt);
             _yaw = Mathf.LerpAngle(_yaw, _goalYaw, k);
-            _distance = Mathf.Lerp(_distance, _goalDistance, _dragging ? 1 : k);
-            if (!_held.HasValue) _focus = Vector3.Lerp(_focus, _goal = Inside(_goal), k);
+            // 확대와 축소는 비율로 바뀌어야 고르게 느껴진다.
+            _distance = _dragging ? _goalDistance : _distance * Mathf.Pow(_goalDistance / _distance, k);
+            if (!_held.HasValue) _focus = Vector3.Lerp(_focus, _goal = Inside(_goal, _goalDistance), k);
             _height = Mathf.Lerp(_height, HeightAt(_focus), k);
             Place();
             if (!_held.HasValue) return;
@@ -109,8 +144,8 @@ namespace Sam11.View
                 var move = new Vector3(
                     (keys.dKey.isPressed || keys.rightArrowKey.isPressed ? 1 : 0) - (keys.aKey.isPressed || keys.leftArrowKey.isPressed ? 1 : 0), 0,
                     (keys.wKey.isPressed || keys.upArrowKey.isPressed ? 1 : 0) - (keys.sKey.isPressed || keys.downArrowKey.isPressed ? 1 : 0));
-                if (move != Vector3.zero && !_dragging) Look(_goal + Quaternion.Euler(0, _goalYaw, 0) * move * (_goalDistance * .75f * dt));
-                _goalYaw += ((keys.eKey.isPressed ? 1 : 0) - (keys.qKey.isPressed ? 1 : 0)) * 90 * dt;
+                if (move != Vector3.zero && !_dragging) Look(_goal + Quaternion.Euler(0, Mathf.LerpAngle(_goalYaw, 0, North), 0) * move * (_goalDistance * .75f * dt));
+                _goalYaw += ((keys.eKey.isPressed ? 1 : 0) - (keys.qKey.isPressed ? 1 : 0)) * 90 * dt * (1 - North);
                 float near = (keys.equalsKey.isPressed || keys.numpadPlusKey.isPressed ? 1 : 0) - (keys.minusKey.isPressed || keys.numpadMinusKey.isPressed ? 1 : 0);
                 if (near != 0) Zoom(near * 1.6f * dt);
             }
@@ -118,7 +153,7 @@ namespace Sam11.View
             Vector2 at = mouse.position.ReadValue();
             float zoom = ZoomInput.Take(mouse);
             if (zoom != 0 && !Blocked) Zoom(zoom, new Rect(0, 0, Screen.width, Screen.height).Contains(at) ? at : (Vector2?)null);
-            if (mouse.rightButton.isPressed) _goalYaw += mouse.delta.ReadValue().x * .22f;
+            if (mouse.rightButton.isPressed) _goalYaw += mouse.delta.ReadValue().x * .22f * (1 - North);
             ReadDrag(mouse, at);
         }
 
@@ -162,22 +197,41 @@ namespace Sam11.View
                 if (ray.direction.y > -.02f) return;
                 Vector3 off = ground - ray.GetPoint((ground.y - ray.origin.y) / ray.direction.y);
                 off.y = 0;
-                _focus = Inside(_focus + Vector3.ClampMagnitude(off, _distance * 2));
+                _focus = Inside(_focus + Vector3.ClampMagnitude(off, _distance * 2), _distance);
                 Place();
                 if (off.sqrMagnitude < 1e-4f) return;
             }
         }
 
-        private Vector3 Inside(Vector3 p) => new Vector3(Mathf.Clamp(p.x, Limit.xMin, Limit.xMax), p.y, Mathf.Clamp(p.z, Limit.yMin, Limit.yMax));
+        /// <summary>볼 수 있는 곳 안으로 당긴다. 가까이서는 전장을, 멀리서는 전국을 벗어나지 않고, 멀수록 지도의 가운데에 머문다.</summary>
+        /// <param name="distance">보는 거리. 날아가는 중에 목적지를 잃지 않게, 목적지는 도착했을 때의 거리로 잰다.</param>
+        private Vector3 Inside(Vector3 p, float distance)
+        {
+            float extra = Mathf.Max(0, distance - 120) * 2;
+            Rect r = new Rect(Limit.x - extra, Limit.y - extra, Limit.width + extra * 2, Limit.height + extra * 2);
+            if (distance >= Outside * .98f)
+            {
+                float t = distance / Farthest;
+                r = Rect.MinMaxRect(Mathf.Lerp(World.xMin, Whole.x, t), Mathf.Lerp(World.yMin, Whole.z, t), Mathf.Lerp(World.xMax, Whole.x, t), Mathf.Lerp(World.yMax, Whole.z, t));
+            }
+            return new Vector3(Mathf.Clamp(p.x, r.xMin, r.xMax), p.y, Mathf.Clamp(p.z, r.yMin, r.yMax));
+        }
 
-        private float HeightAt(Vector3 p) => Ground == null ? 0 : Mathf.Max(Ground.Height(p.x, p.z), Ground.WaterLevel) + 1.5f;
+        private float HeightAt(Vector3 p) => Ground == null ? 0 : Mathf.Max(Ground.Height(p.x, p.z), View.Ground.WaterLevel) + 1.5f;
+
+        private float Zoomed(float from, float to) => Mathf.InverseLerp(Mathf.Log(from), Mathf.Log(to), Mathf.Log(_distance));
+
+        /// <summary>북쪽을 위로 세우는 정도. 전국을 볼 때는 1이라 돌리지 못한다.</summary>
+        private float North => Mathf.SmoothStep(0, 1, Zoomed(300, Farthest) * 2);
 
         private void Place()
         {
-            float zoom = Mathf.InverseLerp(Mathf.Log(Nearest), Mathf.Log(Farthest), Mathf.Log(_distance));
-            float pitch = Mathf.Lerp(9, 50, Mathf.Pow(zoom, 1.15f));
+            float pitch = Mathf.Lerp(9, 50, Mathf.Pow(Zoomed(Nearest, 300), 1.15f)) + 19 * Zoomed(300, Farthest);
+            float yaw = Mathf.LerpAngle(_yaw, 0, North);
+            _camera.nearClipPlane = Mathf.Max(.5f, _distance * .012f);
+            _camera.farClipPlane = Mathf.Max(1600, _distance * 3.2f);
             var focus = new Vector3(_focus.x, _height, _focus.z);
-            Vector3 eye = focus - Quaternion.Euler(pitch, _yaw, 0) * Vector3.forward * _distance;
+            Vector3 eye = focus - Quaternion.Euler(pitch, yaw, 0) * Vector3.forward * _distance;
             if (Ground != null) eye.y = Mathf.Max(eye.y, Ground.Height(eye.x, eye.z) + 2.5f);
             transform.SetPositionAndRotation(eye, Quaternion.LookRotation(focus - eye));
         }

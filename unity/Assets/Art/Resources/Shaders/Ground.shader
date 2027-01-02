@@ -12,9 +12,14 @@ Shader "Sam11/Ground"
         #pragma target 4.5
         #include "Common.hlsl"
         #include "Passes.hlsl"
-        // 정점 색: 길, 모래, 산, 숲. uv0: 성 안 흙, 물기
+        // 정점 색: 길, 모래, 산, 숲. uv0: 성 안 흙이나 마른 땅, 눈(+)이나 우거진 숲(−)
         Texture2D<float4> _HexPaint;     // 칸마다 (표시 종류, 땅의 상태, -, -)
         float4 _HexSize;                 // 한 변, 너비, 높이, 격자 세기
+        // 나라마다 지배하는 땅: 색과 경계까지의 거리. 알파가 0이면 주인이 없다 (Realm.cs)
+        TEXTURE2D(_Realm); SAMPLER(sampler_Realm);
+        float4 _RealmRect;
+        float4 _RealmFade;               // 짙기, 경계선의 너비(m)
+        #define REALM_REACH 130
 
         void Place(Attributes v, uint id, inout Varyings o)
         {
@@ -38,7 +43,8 @@ Shader "Sam11/Ground"
         void Paint(Varyings i, bool front, inout Look s)
         {
             float3 p = i.positionWS;
-            float4 n1 = Noise(p.xz * .0062), n2 = Noise(p.xz * .041 + .37), n3 = Noise(p.xz * .083) * .5 + Noise(float2(p.x * .8 - p.z * .6, p.x * .6 + p.z * .8) * .137 + .21) * .5;
+            float away = distance(p, _WorldSpaceCameraPos), far = saturate((away - 400) / 1800);
+            float4 n1 = lerp(Noise(p.xz * .0062), Noise(p.xz * .00047), far), n2 = Noise(p.xz * .041 + .37), n3 = Noise(p.xz * .083) * .5 + Noise(float2(p.x * .8 - p.z * .6, p.x * .6 + p.z * .8) * .137 + .21) * .5;
             n3 = saturate((n3 - .5) * 1.5 + .5);
             float road = i.a.x, sand = i.a.y, mountain = i.a.z, forest = i.a.w;
             float up = s.normal.y;
@@ -61,14 +67,27 @@ Shader "Sam11/Ground"
             float track = smoothstep(.12, .82, road + (n2.g - .5) * .30 + (n3.a - .5) * .28);
             c = lerp(c, dirt, track * .92);
             c = lerp(c, lerp(float3(.215, .165, .095), float3(.36, .295, .19), n3.g), smoothstep(.25, .8, i.b.x + (n2.g - .5) * .5) * .9);
+            float leafy = smoothstep(.10, .60, -i.b.y + (n2.r - .5) * .7 * (1 - far * .6)) * (1 - steep * .5);
+            c = lerp(c, lerp(float3(.020, .040, .012), float3(.052, .078, .022), n3.r), leafy * .85);
+            c = lerp(c, float3(.62, .66, .72), smoothstep(.15, .7, i.b.y + (n2.g - .5) * .3) * smoothstep(.45, .75, up));
             float beach = smoothstep(.30, .80, sand + (n2.g - .5) * .6);
             c = lerp(c, lerp(float3(.25, .195, .115), float3(.43, .36, .235), n3.g), beach * (1 - steep * .7));
             float wet = smoothstep(.55, -.35, p.y - _HexSize.w);
             c *= lerp(1, .42, wet);
-            s.albedo = c;
             s.smoothness = .06 + wet * .5;
+            if (_RealmFade.x > 0)
+            {
+                float4 realm = SAMPLE_TEXTURE2D(_Realm, sampler_Realm, (p.xz - _RealmRect.xy) * _RealmRect.zw);
+                float inside = (realm.a - .1) / .9 * REALM_REACH, width = _RealmFade.y;
+                float owned = smoothstep(.045, .09, realm.a) * _RealmFade.x;
+                float rim = exp(-max(0, inside) / (width * 4.5));
+                float light = dot(c, float3(.35, .50, .15));
+                c = lerp(c, realm.rgb * (.20 + 3.6 * light), owned * lerp(.60, .94, rim));
+                c = lerp(c, realm.rgb * .10, owned * (1 - smoothstep(width * .7, width * 1.3, inside)) * .9);
+            }
+            s.albedo = c;
 
-            float near = saturate(1.6 - distance(p, _WorldSpaceCameraPos) / 160);
+            float near = saturate(1.6 - away / 160);
             float3 b = SAMPLE_TEXTURE2D(_Bumps, sampler_Bumps, p.xz * .17).xyz * 2 - 1;
             s.normal = normalize(s.normal + float3(b.x, 0, b.y) * (.30 + .25 * track) * near * (1 - steep));
             // 절벽의 요철은 무늬 그림에서 읽는다. 세로로 길게 늘여 물이 흘러 깎인 결을 낸다.
@@ -88,15 +107,16 @@ Shader "Sam11/Ground"
                 float4 paint = _HexPaint.Load(int3(round(cell), 0));
                 float mark = round(paint.r * 255);
                 float thin = smoothstep(.055 + w * 1.1, .02, edge);
-                s.glow += float3(.85, .78, .60) * thin * .16 * paint.b;
-                if (mark > .5)
+                float drawn = saturate(1.6 - away / 620);    // 멀면 선이 번져 땅이 밝아지므로 지운다.
+                s.glow += float3(.85, .78, .60) * thin * .16 * paint.b * drawn;
+                if (mark > .5 && drawn > 0)
                 {
                     float3 tone = mark < 1.5 ? float3(.16, .50, 1.0) : mark < 2.5 ? float3(1.0, .68, .18) : mark < 3.5 ? float3(1.0, .17, .07) : mark < 4.5 ? float3(.9, .9, .85) : float3(.25, .95, .62);
                     float inner = edge - .22;
                     float band = smoothstep(.16 + w, .10, abs(inner - .10)) * step(0, inner);
                     float haze = exp(-max(0, inner) * 1.15) * step(0, inner);
-                    s.glow += tone * (band * .85 + haze * .30 + .045 * step(0, inner));
-                    s.albedo *= lerp(1, .72, step(0, inner));
+                    s.glow += tone * (band * .85 + haze * .30 + .045 * step(0, inner)) * drawn;
+                    s.albedo *= lerp(1, .72, step(0, inner) * drawn);
                 }
             }
         }

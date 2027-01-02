@@ -267,10 +267,6 @@ namespace Sam11.Core
             return unit.Profile.Tactics.Where(t => Combat.TacticError(unit, t) == null).Prepend(null).OrderByDescending(Value).First();
         }
 
-        /// <summary>지금 아는 것으로 볼 때 맞는 쪽에 가장 유리한 대응 (규칙서 RL-224). 대응하지 못하면 null</summary>
-        public Response? BestResponse(KnownUnit attacker, KnownUnit defender, Tactic tactic) =>
-            PreviewAttack(attacker, defender, tactic).OrderBy(f => Gain(attacker, defender, f)).First().Response;
-
         public ConfuseForecast PreviewConfuse(KnownUnit caster, KnownUnit target) => Combat.Confuse(this, caster, target);
 
         public SiegeForecast PreviewSiege(KnownUnit attacker, KnownCastle castle) => Combat.Siege(this, attacker, castle);

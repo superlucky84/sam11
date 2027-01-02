@@ -6,7 +6,7 @@ using Sam11.Core.Tests;
 
 /// <summary>
 /// AI끼리 여러 번 싸우게 해 전장의 균형을 본다: core-tests/run.sh balance [판수]
-/// 조조군을 직접 지휘하며 대응을 고르는 세 방식, 늘 같은 대응을 고르기, 집중을 쓰지 않기로 싸웠을 때의 승률도 잰다.
+/// 조조군을 직접 지휘하며 장수가 알아서 대응하기, 늘 같은 대응을 고르기, 집중을 쓰지 않기로 싸웠을 때의 승률도 잰다.
 /// </summary>
 internal static class Balance
 {
@@ -14,10 +14,9 @@ internal static class Balance
     {
         Run(battles, "AI끼리", null, Responding.Ask, false);
         Run(battles, "장수가 알아서", null, Responding.Officer, true);
-        Run(battles, "자동 선택", null, Responding.Best, true);
         foreach (Response response in new[] { Response.Counter, Response.Hold, Response.Yield })
             Run(battles, $"늘 {response}", response, Responding.Ask, true);
-        Run(battles, "집중 안 함", null, Responding.Best, false);
+        Run(battles, "집중 안 함", null, Responding.Officer, false);
     }
 
     /// <summary>AI가 할 일을 사람이 직접 명령하듯 내린다. 맡긴 일이 없어야 대응을 물어 온다.</summary>

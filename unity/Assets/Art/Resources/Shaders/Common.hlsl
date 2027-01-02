@@ -7,6 +7,7 @@
 float3 _SkyTop, _SkyHorizon, _SkySun, _AmbientUp, _AmbientSide, _AmbientDown;
 float4 _HazeParams;              // 짙기, 높이에 따른 감소, 시작 거리, 최댓값
 float4 _HeightRect;              // 땅의 왼쪽 아래 x·z, 1/너비, 1/깊이
+float4 _WorldRect;               // 전국 지도의 서·남·동·북 끝
 TEXTURE2D(_Heights); SAMPLER(sampler_Heights);
 TEXTURE2D(_Noise); SAMPLER(sampler_Noise);
 TEXTURE2D(_Bumps); SAMPLER(sampler_Bumps);
@@ -29,6 +30,9 @@ float3 Haze(float3 color, float3 positionWS)
     float3 dir = v / max(d, .001);
     float low = exp(-max(0, positionWS.y) * _HazeParams.y);
     float f = min(_HazeParams.w, 1 - exp(-max(0, d - _HazeParams.z) * _HazeParams.x * (.35 + .65 * low)));
+    // 지도의 끝은 안개에 묻는다.
+    float2 edge = min(positionWS.xz - _WorldRect.xy, _WorldRect.zw - positionWS.xz);
+    f = max(f, 1 - smoothstep(20, 560, min(edge.x, edge.y) + (Noise(positionWS.xz * .0011).r - .5) * 420));
     return lerp(color, SkyColor(float3(dir.x, max(.02, dir.y), dir.z)), f);
 }
 

@@ -11,7 +11,7 @@ namespace Sam11.View
         private static readonly string[] Terrains = { "평지", "숲", "산", "강", "여울", "길", "성", "관문", "구획" };
         private static readonly string[] Responses = { "맞받아치기", "굳게 지키기", "흘려 물러나기" };
         private static readonly string[] Meanings = { "다 맞더라도 세게 되친다", "맞지만 덜 다치고 버틴다", "잘 피하지만 맞으면 크게 다친다" };
-        private static readonly string[] Modes = { "내가 선택", "장수가 알아서", "자동 선택" };
+        private static readonly string[] Modes = { "내가 선택", "장수가 알아서" };
         private static readonly string[] Decades = { "상순", "중순", "하순" };
 
         public static string Of(Branch branch) => Branches[(int)branch];

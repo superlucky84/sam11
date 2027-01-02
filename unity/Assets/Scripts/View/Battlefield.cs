@@ -22,13 +22,15 @@ namespace Sam11.View
         private Scenario _scenario;
         private Art _art;
         private Ground _ground;
+        private Continent _land;
         private Scatter _scatter;
         private HexPaint _paint;
         private Camera _camera;
         private float _frameTime = 1 / 60f, _nextStatus;
 
         public CameraRig Rig => rig;
-        public Ground Ground => _ground;
+        public Continent Ground => _land;
+        public Atlas Atlas { get; private set; }
         public Hud Hud { get; private set; }
         public Director Director { get; private set; }
         public CommandDesk Desk { get; private set; }
@@ -42,7 +44,8 @@ namespace Sam11.View
         {
             QualitySettings.vSyncCount = 1;
             Time.timeScale = 1;
-            GameData data = GameData.Load(name => File.ReadAllText(Path.Combine(Application.streamingAssetsPath, "Data", name)), scenarioFile);
+            string Read(string name) => File.ReadAllText(Path.Combine(Application.streamingAssetsPath, "Data", name));
+            GameData data = GameData.Load(Read, scenarioFile);
             _scenario = data.Scenario;
             string player = _scenario.Factions.First(f => f.IsPlayerDefault).Id;
             Art art = _art = new Art();
@@ -52,21 +55,30 @@ namespace Sam11.View
             _ground.Build(transform, art.Ground, art.Water);
             _scatter = new Scatter(_ground, _scenario, art);
             _paint = new HexPaint(_scenario.Map, art.Ground);
-            rig.Ground = _ground;
+            City goal = _scenario.Cities[0];
+            WorldMap world = WorldMap.Read(Read("world-196.json"));
+            _land = new Continent(world, _ground, world.Cities.First(c => c.Id == goal.Id), Field.Center(goal.Coord));
+            _land.Build(transform, art.Ground, art.Water);
+            rig.Ground = _land;
+            rig.World = _land.Area;
+            rig.Whole = Atlas.Middle(world, _land);
+            rig.Home = Field.Center(Hex.FromOffset(10, 8));
             Vector3 a = Field.Center(Hex.FromOffset(0, _scenario.Map.Height - 1)), b = Field.Center(Hex.FromOffset(_scenario.Map.Width - 1, 0));
             rig.Limit = Rect.MinMaxRect(a.x, a.z, b.x, b.z);
-            foreach (City city in _scenario.Cities) BuildCastle(city, art);
+            Transform castle = _scenario.Cities.Select(city => BuildCastle(city, art)).ToList()[0];
 
-            Hud = new Hud(document, _scenario.Name, amount => rig.Zoom(amount));
+            Hud = new Hud(document, _scenario.Name, amount => rig.Zoom(amount), () => Atlas.Toggle());
+            var domain = new Domain(world);
+            Atlas = new Atlas(world, domain, _land, new Realm(world, domain, _land), Hud, rig, art, transform, castle, goal.Id);
             Director = new Director(_scenario, _ground, art, Hud, rig, _camera, Density);
             Desk = new CommandDesk(new Battle(data, Seed ?? (uint)Environment.TickCount, player), _scenario, player, Hud, _paint, rig, Director,
                 StartCoroutine, () => SceneManager.LoadScene(SceneManager.GetActiveScene().buildIndex));
             Hud.Log("내 부대를 누르고 파란 칸이나 적을 누르세요. 명령하지 않은 부대는 맡긴 일을 합니다.", Hud.Dim);
             Hud.Log("끌기 이동, 휠·두 손가락 확대, 오른쪽 끌기 회전, Tab 다음 부대, Enter 진행", Hud.Dim);
-            rig.Look(Field.Center(Hex.FromOffset(10, 8)), -14, 122, true);
+            rig.Look(rig.Home, -14, 122, true);
         }
 
-        private void BuildCastle(City city, Art art)
+        private Transform BuildCastle(City city, Art art)
         {
             Vector3 at = Field.Center(city.Coord);
             at.y = .35f;
@@ -76,6 +88,7 @@ namespace Sam11.View
             castle.transform.SetPositionAndRotation(at, Quaternion.Euler(0, 90, 0));
             castle.AddComponent<MeshFilter>().sharedMesh = art.Mesh("castle");
             castle.AddComponent<MeshRenderer>().sharedMaterial = art.Building;
+            return castle.transform;
         }
 
         private void Update()
@@ -92,7 +105,11 @@ namespace Sam11.View
 
         private void LateUpdate()
         {
+            Mood.Follow(rig.Distance);
             Hud.Update(_camera);
+            Atlas.Update(_camera);
+            // 점으로도 보이지 않을 만큼 멀면 나무와 병사를 그리지 않는다.
+            if (rig.Distance > 2400) return;
             _scatter.Draw(_camera);
             Director.Draw(_camera.transform.position);
         }
@@ -101,6 +118,14 @@ namespace Sam11.View
         {
             Keyboard keys = Keyboard.current;
             if (keys == null) return;
+            if (keys.mKey.wasPressedThisFrame) Atlas.Toggle();
+            // 대응을 물을 때는 공격받은 부대가 보여야 한다.
+            if (Atlas.Wide && Desk.Asking) Atlas.ToField(Desk.AskedAt);
+            if (Atlas.Wide)
+            {
+                if (keys.escapeKey.wasPressedThisFrame && !Atlas.Cancel()) Atlas.Toggle();
+                return;
+            }
             if (Desk.Asking)
             {
                 if (keys.digit1Key.wasPressedThisFrame) Desk.Answer(Response.Counter);
@@ -125,7 +150,14 @@ namespace Sam11.View
             Vector2 at = Mouse.current.position.ReadValue();
             rig.Blocked = Hud.Covers(at);
             HexCoord? cell = null;
-            if (!rig.Blocked && _ground.Raycast(_camera.ScreenPointToRay(at), out Vector3 hit))
+            Vector3 hit;
+            if (Atlas.Wide)
+            {
+                Desk.Hover(null);
+                if (rig.Clicked) Atlas.Tap(Hud.ToPanel(at), _land.Raycast(_camera.ScreenPointToRay(at), out hit) ? hit : (Vector3?)null);
+                return;
+            }
+            if (!rig.Blocked && _land.Raycast(_camera.ScreenPointToRay(at), out hit))
             {
                 HexCoord c = Field.At(hit.x, hit.z);
                 if (_scenario.Map.Contains(c)) cell = c;
@@ -138,6 +170,7 @@ namespace Sam11.View
 
         private void OnDestroy()
         {
+            Mood.Reset();
             _scatter?.Dispose();
             Director?.Dispose();
         }

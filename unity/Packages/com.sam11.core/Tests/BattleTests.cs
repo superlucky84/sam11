@@ -549,25 +549,20 @@ namespace Sam11.Core.Tests
         public void 대응을_고르는_방식에_따라_묻거나_알아서_고른다()
         {
             string[] units = { "wei-1 xiahou_dun cavalry 6000 9,7", "lu-1 lu_bu cavalry 7000 8,7" };
-            (Outcome, FactionView) Strike(uint seed, Responding way)
+            Outcome Strike(uint seed, Responding way)
             {
                 Battle battle = TestBattle.Start(seed, units, player: "wei");
                 battle.EndTurn().Do();
                 battle.Responding = way;
-                FactionView view = battle.ViewFor("wei");
-                return (battle.Act("lu-1", UnitAction.Attack("wei-1")).Do(), view);
+                return battle.Act("lu-1", UnitAction.Attack("wei-1")).Do();
             }
-            Assert.IsTrue(Strike(1, Responding.Ask).Item1.Question != null);
+            Assert.IsNotNull(Strike(1, Responding.Ask).Question);
             var byOfficer = new HashSet<Response>();
             for (uint seed = 1; seed <= 40; seed++)
             {
-                (Outcome outcome, _) = Strike(seed, Responding.Officer);
+                Outcome outcome = Strike(seed, Responding.Officer);
                 Assert.IsNull(outcome.Question);
                 byOfficer.Add(Hit(outcome).Response.Value);
-                FactionView view;
-                (outcome, view) = Strike(seed, Responding.Best);
-                Assert.IsNull(outcome.Question);
-                Assert.AreEqual(view.BestResponse(view.Unit("lu-1"), view.Unit("wei-1"), null), Hit(outcome).Response, "늘 계산한 대로 고른다");
             }
             Assert.IsTrue(byOfficer.Count > 1, "장수는 가끔 다르게 대응한다");
         }

@@ -25,7 +25,6 @@ namespace Sam11.View
             Linear("_AmbientUp", .430f, .520f, .640f);
             Linear("_AmbientSide", .330f, .335f, .330f);
             Linear("_AmbientDown", .160f, .135f, .095f);
-            Shader.SetGlobalVector("_HazeParams", new Vector4(.0021f, .022f, 130f, .93f));
 
             var profile = ScriptableObject.CreateInstance<VolumeProfile>();
             Tonemapping tone = profile.Add<Tonemapping>(true);
@@ -43,6 +42,26 @@ namespace Sam11.View
             vignette.smoothness.value = .5f;
             volume.isGlobal = true;
             volume.sharedProfile = profile;
+            Follow(120);
+        }
+
+        private const float NearShadow = 260;
+
+        /// <summary>멀리 물러날수록 안개를 옅게 하고 그림자를 멀리까지 드리운다. 나라의 색도 이때 입힌다 (RQ-34).</summary>
+        public static void Follow(float distance)
+        {
+            float far = Mathf.Max(1, distance / 300), wide = Mathf.SmoothStep(0, 1, Mathf.InverseLerp(1, 9, far));
+            Shader.SetGlobalVector("_HazeParams", new Vector4(.0021f / far * (1 - .72f * wide), .022f / far, 130f * far, .93f));
+            Shader.SetGlobalVector("_RealmFade", new Vector4(Mathf.SmoothStep(0, 1, Mathf.InverseLerp(430, 1100, distance)), Mathf.Max(2.5f, distance * .0019f), 0, 0));
+            Shadows(Mathf.Max(NearShadow, distance * 1.9f));
+        }
+
+        /// <summary>설정 파일의 값을 바꾸므로 장면을 닫을 때 되돌린다.</summary>
+        public static void Reset() => Shadows(NearShadow);
+
+        private static void Shadows(float reach)
+        {
+            if (GraphicsSettings.currentRenderPipeline is UniversalRenderPipelineAsset pipeline && Mathf.Abs(pipeline.shadowDistance - reach) > 1) pipeline.shadowDistance = reach;
         }
     }
 }
