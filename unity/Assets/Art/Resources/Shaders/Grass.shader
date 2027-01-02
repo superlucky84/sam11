@@ -11,6 +11,7 @@ Shader "Sam11/Grass"
         HLSLINCLUDE
         #pragma target 4.5
         #include "Common.hlsl"
+        #define BRUSH 0
         #include "Passes.hlsl"
         // 풀 한 포기에 float4 두 개: (위치, 방향) (크기, 난수, 마른 정도, -)
         float _GrassRange;

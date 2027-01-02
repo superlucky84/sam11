@@ -11,6 +11,7 @@ Shader "Sam11/Mark"
         HLSLINCLUDE
         #pragma target 4.5
         #include "Common.hlsl"
+        #define BRUSH .6
         #include "Passes.hlsl"
         // 표식 하나에 float4 두 개: (위치, 방향) (크기, 앞뒤 축으로 구른 각도, -, -)
         float3 _Tint;

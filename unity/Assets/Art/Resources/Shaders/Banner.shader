@@ -11,6 +11,7 @@ Shader "Sam11/Banner"
         HLSLINCLUDE
         #pragma target 4.5
         #include "Common.hlsl"
+        #define BRUSH .7
         #include "Passes.hlsl"
         // 깃발 하나에 float4 두 개: (위치, 방향) (크기, 난수, 글자 번호, -)
         TEXTURE2D(_Glyph); SAMPLER(sampler_Glyph);

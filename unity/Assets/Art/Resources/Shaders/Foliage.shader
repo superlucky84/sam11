@@ -12,6 +12,7 @@ Shader "Sam11/Foliage"
         #pragma target 4.5
         #include "Common.hlsl"
         #define CUTOUT
+        #define BRUSH .5
         #include "Passes.hlsl"
         // 나무 하나에 float4 두 개: (위치, 방향) (크기, 난수, 기울기 x, 기울기 z)
         TEXTURE2D(_Leaves); SAMPLER(sampler_Leaves);

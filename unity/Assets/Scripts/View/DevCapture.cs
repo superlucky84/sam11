@@ -203,7 +203,7 @@ namespace Sam11.View
                 frames.Add(Time.unscaledDeltaTime);
             }
             frames.Sort();
-            Debug.Log($"[측정] 병사 {_field.Director.Soldiers} {Screen.width}x{Screen.height} " +
+            Debug.Log($"[측정] {_field.Look}, 병사 {_field.Director.Soldiers} {Screen.width}x{Screen.height} " +
                       $"평균 {frames.Count / frames.Sum():0.0} FPS, 느린 1% {1 / frames[(int)(frames.Count * .99f)]:0.0} FPS");
         }
     }

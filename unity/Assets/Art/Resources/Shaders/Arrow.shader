@@ -11,6 +11,7 @@ Shader "Sam11/Arrow"
         HLSLINCLUDE
         #pragma target 4.5
         #include "Common.hlsl"
+        #define BRUSH .2
         #include "Passes.hlsl"
         // 화살 하나에 float4 두 개: (쏜 자리, 쏜 시각) (떨어질 자리, 나는 시간)
 

@@ -34,11 +34,14 @@ namespace Sam11.View
         public Atlas Atlas { get; private set; }
         public Hud Hud { get; private set; }
         public Director Director { get; private set; }
+        /// <summary>지금 화풍의 이름</summary>
+        public string Look => _brush.Name;
         public CommandDesk Desk { get; private set; }
         public CityDesk Cities { get; private set; }
 
         /// <summary>전국 지도에서 대응을 물어 잠시 전장으로 왔으면 돌아갈 곳</summary>
         private (Vector3 Focus, float Yaw, float Distance)? _return;
+        private Brushwork _brush;
 
         /// <summary>전장을 바꿔도 이어지는 것: 지도와 나라 살림 (규칙서 RL-118)</summary>
         private static (WorldMap Map, Task<Passage> Ways, Task<Domain> Domain, Nation Nation)? _kept;
@@ -99,7 +102,7 @@ namespace Sam11.View
                 gate = new Outpost(world, post, pass.Middle + Vector3.down, Mathf.Atan2(side.x, side.z) * Mathf.Rad2Deg, art, transform);
             }
 
-            Hud = new Hud(document, _scenario.Name, amount => rig.Zoom(amount), () => Atlas.Toggle());
+            Hud = new Hud(document, _scenario.Name, amount => rig.Zoom(amount), () => Atlas.Toggle(), _brush = new Brushwork(_camera));
             Atlas = new Atlas(world, ways.Result, domain.Result, _land, new Realm(world, domain.Result, _land), Hud, rig, art, transform, castle, gate, goal.Id, c => nation.City(c.Id)?.Land);
             Director = new Director(_scenario, _ground, art, Hud, rig, _camera, Density);
             Desk = new CommandDesk(new Battle(data, seed, player), _scenario, player, Hud, _paint, rig, Director,
@@ -142,6 +145,7 @@ namespace Sam11.View
         private void LateUpdate()
         {
             Mood.Follow(rig.Distance);
+            _brush.Follow(rig.Distance);
             _land.Follow(rig.Distance);
             Hud.Update(_camera);
             Atlas.Update(_camera);
@@ -156,6 +160,7 @@ namespace Sam11.View
         {
             Keyboard keys = Keyboard.current;
             if (keys == null || Hud.Ended) return;
+            if (keys.vKey.wasPressedThisFrame) _brush.Next();
             if (keys.mKey.wasPressedThisFrame) Atlas.Toggle();
             // 대응을 물을 때는 공격받은 부대가 보여야 한다.
             if (Atlas.Wide && Desk.Asking)
@@ -229,6 +234,7 @@ namespace Sam11.View
             Mood.Reset();
             _scatter?.Dispose();
             Director?.Dispose();
+            _brush?.Dispose();
         }
     }
 }

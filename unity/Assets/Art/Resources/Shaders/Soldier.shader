@@ -11,6 +11,7 @@ Shader "Sam11/Soldier"
         HLSLINCLUDE
         #pragma target 4.5
         #include "Common.hlsl"
+        #define BRUSH .38
         #include "Passes.hlsl"
         // 병사 하나에 float4 세 개: (위치, 방향) (크기, 난수, 동작 첫 줄, 줄 수) (시작 시점, 초당 줄 수, 밝기, 말 색)
         // 초당 줄 수가 음수면 그 시각부터 한 번만 재생하고 마지막 자세로 남았다가 땅에 묻힌다.

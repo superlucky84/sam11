@@ -11,6 +11,7 @@ Shader "Sam11/Building"
         HLSLINCLUDE
         #pragma target 4.5
         #include "Common.hlsl"
+        #define BRUSH .85
         #include "Passes.hlsl"
         void Place(Attributes v, uint id, inout Varyings o)
         {

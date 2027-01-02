@@ -1,6 +1,10 @@
 #ifndef SAM11_PASSES
 #define SAM11_PASSES
 // 셰이더마다 Place(정점 위치)와 Paint(표면)만 쓰면 네 가지 패스를 만들어 준다.
+// BRUSH는 수묵 화풍에서 이것의 윤곽을 그리는 붓의 굵기다 (Ink.shader). 0이면 선을 긋지 않는다.
+#ifndef BRUSH
+#define BRUSH 1
+#endif
 struct Attributes
 {
     float3 positionOS : POSITION;
@@ -80,6 +84,6 @@ half4 DepthNormalsFragment(Varyings i, bool front : SV_IsFrontFace) : SV_Target
 #ifdef CUTOUT
     clip(Examine(i, front).alpha - .5);
 #endif
-    return half4(normalize(i.normalWS), 0);
+    return half4(normalize(i.normalWS), 1 - BRUSH);
 }
 #endif

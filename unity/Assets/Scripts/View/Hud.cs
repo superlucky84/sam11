@@ -100,7 +100,7 @@ namespace Sam11.View
     /// <summary>지형을 가리지 않는 얇은 정보 표시 (DC-25)</summary>
     public sealed class Hud
     {
-        public static readonly Color Ink = new Color(.055f, .045f, .038f, .84f), Paper = new Color(.95f, .91f, .82f), Dim = new Color(.74f, .68f, .58f),
+        public static readonly Color Ink = new Color(.055f, .045f, .038f, .91f), Paper = new Color(.95f, .91f, .82f), Dim = new Color(.74f, .68f, .58f),
             Gold = new Color(.96f, .76f, .36f), Red = new Color(1f, .48f, .38f), Green = new Color(.52f, .92f, .68f), Blue = new Color(.55f, .78f, 1f);
 
         /// <summary>이름표가 비쳐 읽기 어려워지지 않게 카드는 더 짙게 한다.</summary>
@@ -130,6 +130,8 @@ namespace Sam11.View
         /// <summary>기록을 접어 마지막 한 줄만 보이는지</summary>
         private bool _brief;
         private Button _foldLog;
+        private readonly Button _look;
+        private readonly Brushwork _brush;
 
         internal VisualElement Root => _root;
 
@@ -138,7 +140,8 @@ namespace Sam11.View
 
         /// <param name="zoom">확대 단추를 누르면 부른다. 양수면 가까이</param>
         /// <param name="map">전국 지도 단추를 누르면 부른다.</param>
-        public Hud(UIDocument document, string heading, Action<float> zoom, Action map)
+        /// <param name="brush">화풍 단추로 바꾸는 것</param>
+        public Hud(UIDocument document, string heading, Action<float> zoom, Action map, Brushwork brush)
         {
             _root = document.rootVisualElement;
             _root.pickingMode = PickingMode.Ignore;
@@ -162,6 +165,8 @@ namespace Sam11.View
             _goal.style.flexGrow = 1;
             _fps = Text(bar, "", 12, Dim);
             _fps.style.marginRight = 12;
+            _look = Press(bar, new Choice { Do = brush.Next });
+            _brush = brush;
             Press(bar, new Choice { Text = "전국 지도 (M)", Do = map });
             Press(bar, new Choice { Text = "축소 −", Do = () => zoom(-.35f) });
             Press(bar, new Choice { Text = "확대 +", Do = () => zoom(.35f) }).style.marginRight = 0;
@@ -684,7 +689,7 @@ namespace Sam11.View
                 IStyle line = _lines[i].style;
                 line.display = _brief && i < count - 1 ? DisplayStyle.None : DisplayStyle.Flex;
                 line.whiteSpace = _brief ? WhiteSpace.NoWrap : WhiteSpace.Normal;
-                line.opacity = Mathf.Lerp(.45f, 1, (i + 1f) / count);
+                line.opacity = Mathf.Lerp(.66f, 1, (i + 1f) / count);
             }
         }
 
@@ -743,6 +748,7 @@ namespace Sam11.View
 
         public void Update(Camera camera)
         {
+            _look.text = $"화풍: {_brush.Name} (V)";
             if (_notice.resolvedStyle.display != DisplayStyle.None && Time.unscaledTime > _noticeUntil) _notice.style.display = DisplayStyle.None;
             foreach (Plate plate in _list.Values)
             {

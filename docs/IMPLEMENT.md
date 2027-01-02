@@ -615,7 +615,7 @@ Files:
 
 ## Phase 20 — Unity 첫 전투판: 규칙과 화면을 함께 (진행 중)
 
-Refs: RQ-20, RQ-21, RQ-22, RQ-24, RQ-25, RQ-27, RQ-29, RQ-30, RQ-31, RQ-32, RQ-33, RQ-34, RQ-35, RQ-36, RQ-37, RQ-38, DC-21, DC-22, DC-23, DC-24, DC-25, DC-27, DC-28, DC-30, DC-32, DC-33, DC-34, DC-35, DC-36, DC-37, DC-38, DC-39, DC-40, DC-41, DC-42, DC-43, DC-44, DC-45, DC-46, DC-47, DC-48, M-21, M-22, M-24, M-25, M-27, M-29, M-30, M-31, M-32, M-33, M-34, M-35, M-36, M-37, M-38, M-39, M-40, M-41, M-42, M-43
+Refs: RQ-20, RQ-21, RQ-22, RQ-24, RQ-25, RQ-27, RQ-29, RQ-30, RQ-31, RQ-32, RQ-33, RQ-34, RQ-35, RQ-36, RQ-37, RQ-38, RQ-39, DC-21, DC-22, DC-23, DC-24, DC-25, DC-27, DC-28, DC-30, DC-32, DC-33, DC-34, DC-35, DC-36, DC-37, DC-38, DC-39, DC-40, DC-41, DC-42, DC-43, DC-44, DC-45, DC-46, DC-47, DC-48, DC-49, M-21, M-22, M-24, M-25, M-27, M-29, M-30, M-31, M-32, M-33, M-34, M-35, M-36, M-37, M-38, M-39, M-40, M-41, M-42, M-43, M-44
 
 진입 조건은 Phase 19 완료다. 엔진을 다 만든 뒤 화면을 붙이지 않고, 작은 전투 하나를 규칙과 화면까지 함께 만들어 일찍 해 본다.
 
@@ -635,6 +635,7 @@ Refs: RQ-20, RQ-21, RQ-22, RQ-24, RQ-25, RQ-27, RQ-29, RQ-30, RQ-31, RQ-32, RQ-3
 - [x] Phase 20-13: 성이 차례마다 사거리 안의 적 하나를 쏜다(RL-403). 쏠 부대와 피해를 차례를 마치기 전에 보여 주고, 성의 사거리를 칸에 표시한다(RQ-38).
 - [x] Phase 20-14: 관문을 두고 싸우는 전장을 만들어, 좁은 길목에서 적은 병력으로 버티는 싸움을 해 본다(RQ-38, RL-117, RL-118, RL-407~410, DC-48).
 - [x] Phase 20-15: 이름표와 목록의 초상화를 얼굴 위주로 잘라 또렷하게 보이고, 다가갈수록 크게 한다(RQ-22).
+- [x] Phase 20-16: 수묵 화풍을 켜고 끌 수 있는 화면 효과로 시험한다. 붓 윤곽선, 먹의 농담, 종이 결을 넣고 속도를 잰다(RQ-39, DC-49).
 - [ ] 지형이 만드는 전법, 계략, 불을 데이터 파일 기반으로 구현한다.
 - [ ] 병과 숙련과 진화(규칙서 15장)를 기병과 노병에서 시험한다. 노병의 단계별 효과는 만들기 전에 규칙서에 먼저 적는다.
 - [ ] 둑, 언 강, 진창, 불탄 숲을 칸의 상태로 구현한다.
@@ -1690,6 +1691,38 @@ Files:
 - `unity/Assets/Art/Resources/Portraits/zhao_yun.jpg.meta` (modified)
 - `unity/Assets/Art/Resources/Portraits/zhou_cang.jpg.meta` (modified)
 - `unity/Assets/Scripts/Editor/ModelImport.cs` (modified)
+- `unity/Assets/Scripts/View/Hud.cs` (modified)
+
+### Phase 20-16 결과 (2027-01-02)
+
+사용자가 보는 재미를 키우고 싶다며 수묵화풍과 갈필 윤곽선을 시험해 보자고 했다. 시험 화면을 보고 "이런 방향으로 가자"고 정했다.
+
+- **화풍 셋**: 위쪽의 [화풍] 단추나 V 글쇠로 사실, 담채, 수묵을 차례로 바꾼다. 처음에는 담채다. 고른 화풍은 `PlayerPrefs`에 남는다.
+- **붓선**: 깊이와 면이 꺾이는 곳, 물가에 선을 긋는다. 누르는 힘과 마른 먹의 무늬 때문에 굵기가 고르지 않고 군데군데 갈라진다. 가까우면 굵고 멀면 가늘다. 전국 지도에서는 산줄기와 강, 해안의 큰 선만 남는다.
+- **먹과 종이**: 잔무늬를 붓 자국으로 뭉치고, 밝기를 몇 층의 먹으로 나눈다. 무늬는 땅에 붙어 있다. 먼 곳과 깊은 물은 종이의 여백으로 남는다.
+- **알아보기**: 병사, 깃발, 이동 칸과 공격 칸의 색은 수묵에서도 남긴다. 밝아진 바탕에 맞춰 정보창을 조금 더 짙게, 옅어진 기록 줄을 조금 더 또렷하게 했다.
+- **속도** (M4, 2880×1790, 한 번 켜서 화풍을 번갈아 가며 전장 세 번, 전국 지도 두 번): 전장은 사실 58, 담채 48, 수묵 48 FPS. 전국 지도는 사실 51, 담채 43, 수묵 42 FPS. 한 장마다 3.6~3.8ms를 더 쓴다. 처음에는 전장에서 약 7ms였고, 붓 자국을 작은 그림에서 만들어 줄였다. 같은 화면이라도 오래 켜 두면 느려져, 켤 때마다 값이 10장 넘게 달라진다.
+- **확인**: 명령줄 시험 126개, Unity 시험 174개 통과. M4 앱에서 복양, 호로관, 전국 지도를 찍어 보고 담채로 한 턴을 진행했다. 움직일 때 무늬가 어지럽지 않은지는 사용자가 볼 것(M-44).
+
+Files:
+- `docs/DESIGN.md` (modified)
+- `docs/IMPLEMENT.md` (modified)
+- `docs/MANUAL_TEST_CHECKLIST.md` (modified)
+- `docs/REQUIREMENTS.md` (modified)
+- `handsoff.md` (modified)
+- `unity/Assets/Art/Resources/Shaders/Arrow.shader` (modified)
+- `unity/Assets/Art/Resources/Shaders/Banner.shader` (modified)
+- `unity/Assets/Art/Resources/Shaders/Building.shader` (modified)
+- `unity/Assets/Art/Resources/Shaders/Foliage.shader` (modified)
+- `unity/Assets/Art/Resources/Shaders/Grass.shader` (modified)
+- `unity/Assets/Art/Resources/Shaders/Ink.shader` (added)
+- `unity/Assets/Art/Resources/Shaders/Mark.shader` (modified)
+- `unity/Assets/Art/Resources/Shaders/Passes.hlsl` (modified)
+- `unity/Assets/Art/Resources/Shaders/Soldier.shader` (modified)
+- `unity/Assets/Scripts/Tests/BrushworkTests.cs` (added)
+- `unity/Assets/Scripts/View/Battlefield.cs` (modified)
+- `unity/Assets/Scripts/View/Brushwork.cs` (added)
+- `unity/Assets/Scripts/View/DevCapture.cs` (modified)
 - `unity/Assets/Scripts/View/Hud.cs` (modified)
 
 ## Phase 21 — C# 규칙 엔진 2: 거점·내정·인물·작전·외교·AI (예정)
