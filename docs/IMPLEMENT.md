@@ -24,18 +24,18 @@
 
 ## Phase 22 — 나라 살림과 전쟁 잇기 (진행 중)
 
-Refs: RQ-21, RQ-25, RQ-36, RQ-38, RQ-40, RQ-41, RQ-42, RQ-46, DC-22, DC-24, DC-27, DC-44, DC-54, M-21, M-36, M-49, M-50
+Refs: RQ-21, RQ-25, RQ-36, RQ-38, RQ-40, RQ-41, RQ-42, RQ-46, DC-22, DC-24, DC-27, DC-44, DC-54, DC-55, M-21, M-36, M-49, M-50, M-56
 
 진입 조건은 Phase 21 완료와 규칙서 4~6장 대조 완료다. 대조는 2027-01-02에 마쳤고, 자료가 없는 것은 이 게임의 규칙으로 정했다(규칙서의 "자료").
 
 - [x] Phase 22-1: 부대를 꾸려 보내고, 싸우고, 빼앗는다. 내 도시에서 부대를 꾸려 내보내면 길을 따라 행군해 복양의 싸움에 지원군으로 들어간다. 이기면 복양의 땅과 시설과 살림을 이어받고, 지거나 물러나면 돌아와 다시 칠 수 있다. 병사의 기력과 훈련을 더한다(RL-430~444).
-- [ ] Phase 22-2: 이웃한 거점이면 어디든 친다. 전장을 그리지 않은 도시와 길목은 전국 지도의 땅에서 전장을 만든다. 싸움이 여러 곳에서 벌어져도 오갈 수 있게 한다. 공성 병기를 만드는 시설을 더한다(RL-404).
+- [x] Phase 22-2: 길이 닿으면 도시, 관문, 항구 어디든 친다(사용자 결정 2027-01-02, RL-444). 전장을 그리지 않은 곳은 전국 지도의 땅에서 전장을 만든다. 싸움이 여러 곳에서 벌어져도 오갈 수 있게 하고, 길목을 얻은 부대가 다음 곳으로 나아가게 한다. 공성 병기를 만드는 병기창을 더한다(RL-446~451, DC-55).
 - [ ] Phase 22-3: 다른 나라도 살림을 하고 쳐들어온다. 본 정보만으로 거점을 지키고 공격한다.
 - [ ] Phase 22-4: 도시 사이의 수송과 먼 도시를 군단으로 묶어 맡기기(RL-605)의 범위를 정하고 만든다.
 - [ ] Phase 22-5: 저장하고 이어 하기. 저장과 복원, 같은 시드와 명령의 결과가 같은지 시험한다.
 - [ ] Phase 22-6: 규칙서를 세 파일로 나눈다. 사용자가 전투를 해 본 뒤 웹판 코드와 웹판용 도구 설정을 저장소에서 지운다.
 
-종료 조건은 도시 하나에서 시작해 병사를 모으고, 이웃 도시를 빼앗아 살림을 잇는 것이다.
+종료 조건은 도시 하나에서 시작해 병사를 모으고, 다른 나라의 도시를 빼앗아 살림을 잇는 것이다.
 
 ### Phase 22-1 결과 (2027-01-02)
 
@@ -96,6 +96,62 @@ Files:
 - `unity/Packages/com.sam11.core/Runtime/Strategist.cs` (modified)
 - `unity/Packages/com.sam11.core/Runtime/WorldMap.cs` (modified)
 - `unity/Packages/com.sam11.core/Tests/CampaignTests.cs` (added)
+
+### Phase 22-2 결과 (2027-01-02)
+
+- **어디든 치기**: 전국 지도에서 남의 도시, 관문, 항구를 누르면 지키는 병사와 성벽이 보이고 [부대를 꾸려 치기]로 이어진다. 길이 닿으면 아무리 멀어도 보낼 수 있고, 가는 턴만큼 병량이 든다. 남의 길목이 막으면 "가는 길을 강릉이 막고 있습니다"처럼 알려 주고 [강릉부터 치기]를 내놓는다. 허창에서 시작하면 장강 북쪽은 거의 다 바로 닿고, 장강 남쪽과 촉은 길목부터 열어야 한다.
+- **지도에서 떼어 낸 전장**: 손으로 그린 네 곳을 뺀 81곳의 전장을 전국 지도의 산, 강, 길, 바다에서 만든다. 관문은 양옆이 산으로 막히고, 항구와 강둑의 성에는 배를 대는 모래톱이 있으며, 작은 강에는 여울이 있다. 배로만 닿는 곳(하양, 포판, 임진, 영거)은 배를 탄 채 싸움을 시작한다.
+- **여러 싸움**: 싸움이 여러 곳에서 함께 벌어진다. 새 싸움이 벌어지거나 끝나면 창으로 알리고, 아래 창과 전국 지도에서 싸움터를 오간다. 보고 있지 않은 싸움은 장수들이 알아서 치르고, 줄어든 병사와 성벽을 기록에 남긴다.
+- **길목과 머무는 부대**: 빼앗은 관문과 항구에는 부대가 머문다. [다른 곳으로 보내기]로 그 자리에서 다음 도시로 나아간다. 걸리는 턴, 남을 병량, 그곳을 지키는 힘을 먼저 보여 준다.
+- **병기창**: 성 밖의 땅에 짓고 충차나 정란을 한 대씩 만든다. 만든 병기는 부대 꾸리기의 병과로 나온다. 싸움터의 이름("완 공방")과 헷갈려 시설의 이름을 공방 대신 병기창으로 정했다.
+- **고친 것**: 막힌 길목을 지도 끝의 고원으로 돌아가던 길을 막았다. 관문의 길이 성벽 옆으로 새던 것, 떼어 낸 전장의 가장자리에 없던 못과 섬이 생기던 것을 고쳤다.
+- **맡겨 꾸린 부대의 승률** (40판, 보지 않는 싸움): 완은 허창만 보내면 0%, 진류까지 두 부대면 100%. 여남 60%와 99%, 무관 0%와 100%. 창정, 신야는 한 부대로 100%. 큰 도시(업, 장안, 수춘)는 두 부대로 0%다. 손으로 그린 네 전장의 승률은 그대로다(복양 37/63, 호로관 55/45, 연진 58/42, 낙양 54/46).
+- **아직**: 장수 자료가 있는 나라는 넷뿐이라 나머지 도시는 수비병과 성벽으로만 지킨다(RL-450). 다른 나라가 쳐들어오지 않아 도시를 비워도 벌이 없다(Phase 22-3).
+- **속도** (M4, 2880×1790, 담채): 복양 평균 63.4, 느린 1%는 58.5 FPS. 전국 지도 55.1, 떼어 낸 전장(무관) 57.8 FPS. 전장 하나를 만드는 데 5~14ms, 모든 거점까지 거리를 재는 데 40ms 안쪽이다.
+- **확인**: 명령줄 시험 205개, Unity 시험 277개 통과. M4 앱에서 완, 여남, 무관, 하양, 창정, 강릉으로 부대를 보내 전장을 열고, 두세 싸움을 오가고, 창정을 빼앗아 부대가 머무는 것, 이궐관에 머물던 부대를 완으로 돌리는 미리보기, 병기창을 짓고 충차를 만들어 부대로 고르는 것을 보았다. 먼 원정의 재미와 번거로움은 사용자가 볼 것(M-56).
+
+Files:
+- `art/facility.py` (modified)
+- `docs/DESIGN.md` (modified)
+- `docs/IMPLEMENT.md` (modified)
+- `docs/MANUAL_TEST_CHECKLIST.md` (modified)
+- `docs/REQUIREMENTS.md` (modified)
+- `docs/RULES.md` (modified)
+- `handsoff.md` (modified)
+- `unity/Assets/Art/Resources/Models/site_workshop.fbx` (added)
+- `unity/Assets/Scripts/Tests/AtlasTests.cs` (modified)
+- `unity/Assets/Scripts/View/ArmyDesk.cs` (modified)
+- `unity/Assets/Scripts/View/Atlas.cs` (modified)
+- `unity/Assets/Scripts/View/Battlefield.cs` (modified)
+- `unity/Assets/Scripts/View/Castle.cs` (modified)
+- `unity/Assets/Scripts/View/CityDesk.cs` (modified)
+- `unity/Assets/Scripts/View/CommandDesk.cs` (modified)
+- `unity/Assets/Scripts/View/Continent.cs` (modified)
+- `unity/Assets/Scripts/View/DevCapture.cs` (modified)
+- `unity/Assets/Scripts/View/Estate.cs` (modified)
+- `unity/Assets/Scripts/View/Field.cs` (modified)
+- `unity/Assets/Scripts/View/Ground.cs` (modified)
+- `unity/Assets/Scripts/View/MusterDesk.cs` (modified)
+- `unity/Assets/Scripts/View/Outpost.cs` (modified)
+- `unity/Assets/Scripts/View/Words.cs` (modified)
+- `unity/Assets/StreamingAssets/Data/civics.json` (modified)
+- `unity/Assets/StreamingAssets/Data/nation-196.json` (modified)
+- `unity/Packages/com.sam11.core/Runtime/Army.cs` (modified)
+- `unity/Packages/com.sam11.core/Runtime/Battle.cs` (modified)
+- `unity/Packages/com.sam11.core/Runtime/BattleState.cs` (modified)
+- `unity/Packages/com.sam11.core/Runtime/Battlefield.cs` (modified)
+- `unity/Packages/com.sam11.core/Runtime/Campaign.cs` (modified)
+- `unity/Packages/com.sam11.core/Runtime/Civics.cs` (modified)
+- `unity/Packages/com.sam11.core/Runtime/FactionView.cs` (modified)
+- `unity/Packages/com.sam11.core/Runtime/FieldMaker.cs` (added)
+- `unity/Packages/com.sam11.core/Runtime/GameData.cs` (modified)
+- `unity/Packages/com.sam11.core/Runtime/Nation.cs` (modified)
+- `unity/Packages/com.sam11.core/Runtime/Passage.cs` (modified)
+- `unity/Packages/com.sam11.core/Runtime/WorldMap.cs` (modified)
+- `unity/Packages/com.sam11.core/Tests/CampaignTests.cs` (modified)
+- `unity/Packages/com.sam11.core/Tests/CombatTests.cs` (modified)
+- `unity/Packages/com.sam11.core/Tests/FieldMakerTests.cs` (added)
+- `unity/Packages/com.sam11.core/Tests/FrontTests.cs` (added)
 
 ## Phase 23 — 지형과 불, 계략 (예정)
 

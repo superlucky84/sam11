@@ -24,15 +24,22 @@ namespace Sam11.View
         private readonly MeshRenderer _near, _far, _outside;
         /// <summary>전장의 성이면 참. 전장에서는 1배이고, 전국 지도로 물러나는 동안 다른 성과 같은 크기로 커진다.</summary>
         private readonly bool _home;
+        /// <summary>전장에서 선 자리와 전국 지도에서 선 자리. 강둑의 성은 전장에서 물에 더 가깝다.</summary>
+        private readonly Vector3 _at, _rest;
+        /// <summary>다른 거점의 전장 안에 있으면 참. 싸움을 보는 동안에는 감추고, 물러나면 전장의 성과 함께 커진다.</summary>
+        private readonly bool _inField;
 
         /// <summary>전장의 성</summary>
-        public Castle(WorldCity city, Vector3 at, Art art, Transform parent) : this(city, at, 0, art, parent, true) { }
+        /// <param name="rest">전국 지도에서 선 자리</param>
+        /// <param name="turn">정문이 보는 방향. 0이면 남쪽이다.</param>
+        public Castle(WorldCity city, Vector3 at, Vector3 rest, float turn, Art art, Transform parent) : this(city, at, turn, art, parent, true) => _rest = rest;
 
         /// <summary>전국 지도의 성. 가까운 강이 있으면 강 쪽으로 한 면을 맞춘다.</summary>
         /// <param name="lots">시설을 짓는 땅. 그곳에 있던 성 밖의 그림은 걷어 낸다. 없으면 null</param>
         public Castle(WorldMap map, WorldCity city, Continent land, Art art, Transform parent, CityLand lots)
             : this(city, land.Place(city.At), (float)map.Facing(city), art, parent, false)
         {
+            _inField = land.InField(city.At);
             _outside = Part("성 밖", Surround(art.Mesh("out_" + Outskirts(map, city)), land, lots), art, _root);
             _outside.transform.localScale = Vector3.one;
         }
@@ -40,6 +47,7 @@ namespace Sam11.View
         private Castle(WorldCity city, Vector3 at, float turn, Art art, Transform parent, bool home)
         {
             _home = home;
+            _at = _rest = at;
             _root = new GameObject(city.Name).transform;
             _root.SetParent(parent, false);
             // 모델의 정문은 모델의 오른쪽에 있다. turn이 0이면 남쪽을 본다.
@@ -67,17 +75,25 @@ namespace Sam11.View
         public static float Scale(float distance) => Mathf.Clamp(distance / 900, Grown, 7.5f);
 
         /// <summary>전장에 선 거점의 배율. 전장에서는 field이고, 물러나는 동안 전국 지도의 크기로 커진다.</summary>
-        public static float Near(float field, float distance) =>
-            Mathf.Lerp(field, Scale(distance), Mathf.SmoothStep(0, 1, Mathf.InverseLerp(CameraRig.Wide, 1150, distance)));
+        public static float Near(float field, float distance) => Mathf.Lerp(field, Scale(distance), Leaving(distance));
 
-        public float ScaleAt(float distance) => _home ? Near(1, distance) : Scale(distance);
+        /// <summary>전장에서 전국 지도로 얼마나 물러났는지 (0~1)</summary>
+        private static float Leaving(float distance) => Mathf.SmoothStep(0, 1, Mathf.InverseLerp(CameraRig.Wide, FieldUntil, distance));
+
+        /// <summary>이보다 멀면 전장이 아니라 전국 지도를 보는 것이다.</summary>
+        public const float FieldUntil = 1150;
+
+        public float ScaleAt(float distance) => _home || _inField ? Near(1, distance) : Scale(distance);
 
         public void Follow(float distance)
         {
+            bool shown = !_inField || distance > CameraRig.Wide;
+            if (_root.gameObject.activeSelf != shown) _root.gameObject.SetActive(shown);
+            if (_home) _root.position = Vector3.Lerp(_at, _rest, Leaving(distance));
             _root.localScale = Vector3.one * ScaleAt(distance);
             _near.enabled = distance < FarFrom;
             _far.enabled = !_near.enabled;
-            if (_outside != null) _outside.enabled = distance < OutsideUntil;
+            if (_outside != null) _outside.enabled = distance < OutsideUntil && (!_inField || distance > FieldUntil);
         }
 
         /// <summary>

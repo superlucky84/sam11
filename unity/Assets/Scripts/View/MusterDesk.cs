@@ -57,7 +57,10 @@ namespace Sam11.View
 
         private Nation Nation => _war.Mine;
         private NationCity City => Nation.City(_city);
-        private MusterGoal Goal => _goals.FirstOrDefault(g => g.City.Id == _goal);
+        private MusterGoal Goal => _goals.FirstOrDefault(g => g.Place.Id == _goal);
+        /// <summary>병사를 데리고 가야 하는 곳인지. 내 도시로는 장수만 가도 된다.</summary>
+        private bool Armed => Goal != null && (Goal.Hostile || Goal.Place is WorldPost);
+        private Route Road => Goal == null ? null : _war.RouteTo(_city, _goal);
 
         /// <summary>그 도시에서 부대를 꾸린다.</summary>
         /// <param name="goalId">보낼 곳. 없으면 가장 가까운 칠 곳</param>
@@ -65,16 +68,16 @@ namespace Sam11.View
         {
             Opening();
             _city = cityId;
-            _goals = _war.Goals(cityId).Where(g => g.Route != null).ToList();
-            _goal = _goals.Any(g => g.City.Id == goalId) ? goalId : _goals.FirstOrDefault()?.City.Id;
+            _goals = _war.Goals(cityId).Where(g => g.Reachable).ToList();
+            _goal = _goals.Any(g => g.Place.Id == goalId) ? goalId : (_goals.FirstOrDefault(g => g.Hostile) ?? _goals.FirstOrDefault())?.Place.Id;
             Prepare();
             Show(true);
             Frame();
         }
 
         /// <summary>그곳을 칠 부대를 낼 도시. 쉬는 장수와 병사가 있는 곳 가운데 가장 가까운 도시다. 없으면 null</summary>
-        public string Nearest(string goalId) => Nation.Cities.Select(c => (City: c, Route: _war.Goals(c.Id).FirstOrDefault(g => g.City.Id == goalId)?.Route))
-            .Where(x => x.Route != null).OrderBy(x => _war.Advise(x.City.Id, goalId) == null).ThenBy(x => x.Route.Length).FirstOrDefault().City?.Id;
+        public string Nearest(string goalId) => Nation.Cities.Select(c => (City: c, Goal: _war.Goals(c.Id).FirstOrDefault(g => g.Place.Id == goalId)))
+            .Where(x => x.Goal != null && x.Goal.Reachable).OrderBy(x => _war.Advise(x.City.Id, goalId) == null).ThenBy(x => x.Goal.Length).FirstOrDefault().City?.Id;
 
         public bool Close(bool sent = false)
         {
@@ -87,19 +90,24 @@ namespace Sam11.View
             return true;
         }
 
-        /// <summary>창이 열려 있을 때 지도에서 누른 도시로 갈 곳을 바꾼다.</summary>
-        public void Tap(WorldCity city)
+        /// <summary>창이 열려 있을 때 지도에서 누른 도시나 길목으로 갈 곳을 바꾼다. 길이 막혔으면 막는 길목을 대신 고른다 (규칙서 RL-435).</summary>
+        public void Tap(WorldPlace place)
         {
-            if (city == null) return;
-            if (_goals.Any(g => g.City == city)) Head(city.Id);
-            else if (city.Id != _city) _hud.Notice(city.FactionId == _war.PlayerId ? "그곳까지 갈 길이 없습니다." : $"{Korean.Topic(city.Name)} 아직 칠 수 없습니다.");
+            if (place == null || place.Id == _city) return;
+            if (_goals.Any(g => g.Place == place)) Head(place.Id);
+            else if (_war.Barrier(_city, place.Id) is WorldPlace barrier)
+            {
+                _hud.Notice($"{Korean.Toward(place.Name)} 가는 길을 {Korean.Subject(barrier.Name)} 막고 있습니다. 먼저 {Korean.Object(barrier.Name)} 빼앗아야 합니다.");
+                if (_goals.Any(g => g.Place == barrier)) Head(barrier.Id);
+            }
+            else _hud.Notice("그곳까지 갈 길이 없습니다.");
         }
 
         private void Head(string goalId)
         {
             _goal = goalId;
             if (_auto || _hands.Count == 0) Prepare();
-            else Change(() => _troops = Goal.Hostile && _troops == 0 ? -1 : _troops);
+            else Change(() => _troops = Armed && _troops == 0 ? -1 : _troops);
             Show();
             Frame();
         }
@@ -107,7 +115,7 @@ namespace Sam11.View
         /// <summary>처음의 꾸밈. 치러 가면 장수에게 맡기고, 내 도시로 옮기는 것은 누구를 보낼지 사용자가 고른다.</summary>
         private void Prepare()
         {
-            if (Goal != null && Goal.Hostile) Advise();
+            if (Armed) Advise();
             else Blank();
         }
 
@@ -138,12 +146,12 @@ namespace Sam11.View
             act();
             MusterPlan plan = _war.Plan(Order);
             // 처음에는 치러 가면 넉넉히, 옮겨 가면 장수만 보내는 것으로 둔다.
-            if (_troops < 0 && plan.Profile != null) _troops = Goal != null && Goal.Hostile ? plan.Most * 3 / 4 / Step * Step : 0;
+            if (_troops < 0 && plan.Profile != null) _troops = Armed ? plan.Most * 3 / 4 / Step * Step : 0;
             _troops = Mathf.Min(_troops, plan.Most / 100 * 100);
             if (_ration && plan.Profile != null && Goal != null)
             {
                 int upkeep = Mathf.Max(1, _war.Plan(Order).Upkeep);
-                _food = Mathf.Max(1, Mathf.Min(_war.RecommendedFood(plan.Profile, Goal.Route.Length, _goal), City.Food / upkeep));
+                _food = Mathf.Max(1, Mathf.Min(_war.RecommendedFood(plan.Profile, Goal.Length, _goal), City.Food / upkeep));
             }
             Show();
         }
@@ -152,7 +160,7 @@ namespace Sam11.View
         private void Frame()
         {
             if (Goal == null) return;
-            Vector3 from = _land.Place(City.Place.At), to = _land.Place(Goal.City.At);
+            Vector3 from = _land.Place(City.Place.At), to = _land.Place(Goal.Place.At);
             float distance = Mathf.Max(1300, Mathf.Abs(from.x - to.x) / .42f, Mathf.Abs(from.z - to.z) / .2f);
             _rig.Fly((from + to) / 2 + Vector3.back * (distance * .17f), 0, distance);
         }
@@ -165,7 +173,7 @@ namespace Sam11.View
                 _hud.Notice(error);
                 return;
             }
-            _hud.Log($"{Korean.Subject(name + (_troops > 0 ? " 부대" : _hands.Count > 1 ? " 일행" : ""))} {City.Name}에서 {Korean.Toward(Goal.City.Name)} 떠납니다. {(_troops > 0 ? $"병사 {_troops:N0}명, " : "")}{_plan.Turns}턴 길입니다.", Hud.Green);
+            _hud.Log($"{Korean.Subject(name + (_troops > 0 ? " 부대" : _hands.Count > 1 ? " 일행" : ""))} {City.Name}에서 {Korean.Toward(Goal.Place.Name)} 떠납니다. {(_troops > 0 ? $"병사 {_troops:N0}명, " : "")}{_plan.Turns}턴 길입니다.", Hud.Green);
             Close(true);
         }
 
@@ -174,7 +182,7 @@ namespace Sam11.View
         private void Show(bool open = false)
         {
             _plan = _war.Plan(Order);
-            _atlas.Roads.Choose(Goal == null ? new Route[0] : new[] { Goal.Route });
+            _atlas.Roads.Choose(Road == null ? new Route[0] : new[] { Road });
             _pane.Show(Draw, open);
         }
 
@@ -189,7 +197,7 @@ namespace Sam11.View
             Hud.Text(head, "부대 꾸리기", 19, Hud.Paper, true).style.marginRight = 14;
             if (folded)
             {
-                Hud.Text(head, Goal == null ? City.Name : $"{City.Name} → {Goal.City.Name}", 14, Hud.Gold, true).style.marginRight = 60;
+                Hud.Text(head, Goal == null ? City.Name : $"{City.Name} → {Goal.Place.Name}", 14, Hud.Gold, true).style.marginRight = 60;
                 return box;
             }
             foreach (NationCity city in Nation.Cities)
@@ -300,9 +308,12 @@ namespace Sam11.View
             }
             Head(right, "병과 — 뒤의 글자는 주장의 적성, 아래는 도시에 있는 무기");
             VisualElement branches = Hud.Row(right);
-            foreach (Branch branch in Engines.Soldiers)
+            branches.style.flexWrap = Wrap.Wrap;
+            // 병기는 병기창에서 만들어 둔 것이 있을 때만 보인다 (규칙서 RL-451).
+            foreach (Branch branch in Engines.Soldiers.Concat(new[] { Branch.Ram, Branch.Belfry }.Where(b => City.Weapons[b] > 0 || b == _branch)))
             {
-                int arms = Words.Arms(branch) == null ? City.Troops : City.Weapons[branch];
+                bool engine = branch.IsEngine();
+                int arms = branch == Branch.Sword ? City.Troops : City.Weapons[branch];
                 var button = new Button(() => Change(() => _branch = branch)) { name = Words.Of(branch) };
                 Hud.Dress(button, false, branch == _branch);
                 Hud.Pad(button, 2, 2);
@@ -310,7 +321,7 @@ namespace Sam11.View
                 button.style.marginRight = 5;
                 button.style.alignItems = Align.Center;
                 Hud.Text(button, Words.Of(branch) + (team.Count == 0 ? "" : " " + team[0].Aptitudes[branch]), 13, Hud.Paper, true);
-                Hud.Text(button, Words.Arms(branch) == null ? "제한 없음" : $"{Words.Arms(branch)} {arms:N0}", 10, arms < Nation.Rules.War.LeastTroops ? Hud.Red : Hud.Dim);
+                Hud.Text(button, branch == Branch.Sword ? "제한 없음" : engine ? $"{arms}대" : $"{Words.Arms(branch)} {arms:N0}", 10, arms < (engine ? 1 : Nation.Rules.War.LeastTroops) ? Hud.Red : Hud.Dim);
                 branches.Add(button);
             }
         }
@@ -328,7 +339,7 @@ namespace Sam11.View
             }
             int least = (int)Nation.Rules.War.LeastTroops, most = _plan.Most / 100 * 100;
             void March(int troops) => _troops = Mathf.Clamp(troops, Mathf.Min(least, most), most);
-            bool moving = Goal != null && !Goal.Hostile;
+            bool moving = Goal != null && !Armed;
             Head(right, _hands.Count == 0 ? "병사" : moving && _troops <= 0 ? "병사 — 장수만 말을 타고 갑니다." : $"병사 — {_plan.Limit}");
             VisualElement men = Hud.Row(right);
             Turn(men, "−500", _troops > least, () => March(_troops - Step));
@@ -337,26 +348,33 @@ namespace Sam11.View
             Turn(men, "절반", most >= least, () => March(most / 2 / 100 * 100));
             Turn(men, "최대", _troops < most, () => March(most));
             if (moving) Turn(men, "장수만", _troops > 0, () => _troops = 0);
-            int advised = _plan.Profile == null || Goal == null ? 0 : _war.RecommendedFood(_plan.Profile, Goal.Route.Length, _goal);
+            int advised = _plan.Profile == null || Goal == null ? 0 : _war.RecommendedFood(_plan.Profile, Goal.Length, _goal);
             // 장수만 가면 병량이 들지 않는다.
             bool riding = moving && _hands.Count > 0 && _troops <= 0;
-            Head(right, riding ? "병량 — 장수만 가면 들지 않습니다." : _plan.Turns == 0 || _plan.Upkeep == 0 ? "병량" : Goal.Hostile ? $"병량 — 가는 길 {_plan.Turns}턴 + 싸움 {Mathf.Max(0, _food - _plan.Turns)}턴" : $"병량 — 가는 길 {_plan.Turns}턴");
+            Head(right, riding ? "병량 — 장수만 가면 들지 않습니다." : _plan.Turns == 0 || _plan.Upkeep == 0 ? "병량" : Armed ? $"병량 — 가는 길 {_plan.Turns}턴 + {(Goal.Hostile ? "싸움" : "머물기")} {Mathf.Max(0, _food - _plan.Turns)}턴" : $"병량 — 가는 길 {_plan.Turns}턴");
             VisualElement food = Hud.Row(right);
             Turn(food, "−1", !riding && _food > 1, () => (_ration, _food) = (false, _food - 1));
             Value(food, riding ? "—" : $"{_food}턴", 56);
             Turn(food, "+1", _plan.Upkeep > 0 && _plan.LeftFood >= _plan.Upkeep, () => (_ration, _food) = (false, _food + 1));
             if (advised > 0 && !riding) Turn(food, $"권하는 만큼 ({advised}턴)", !_ration, () => _ration = true);
             if (!riding) Hud.Text(food, _plan.Food.ToString("N0"), 13, Hud.Dim).style.marginLeft = 4;
-            Head(right, _goals.Count == 0 ? "갈 수 있는 곳이 없습니다." : "갈 곳 — 지도에서 눌러도 됩니다");
+            Head(right, _goals.Count == 0 ? "갈 수 있는 곳이 없습니다." : "갈 곳 — 지도에서 도시, 관문, 항구 어디든 누르세요");
             VisualElement goals = Hud.Row(right);
             goals.style.flexWrap = Wrap.Wrap;
-            foreach (MusterGoal goal in _goals)
+            // 지도에서 고르므로 단추는 싸우는 곳, 고른 곳, 가까운 적 몇 곳, 내 도시만 둔다.
+            const int Near = 3;
+            bool Fought(MusterGoal goal) => _war.FrontAt(goal.Place.Id) != null;
+            List<MusterGoal> close = _goals.Where(g => g.Hostile && !Fought(g)).Take(Near).ToList();
+            foreach (MusterGoal goal in _goals.Where(g => Fought(g) || g.Place.Id == _goal || close.Contains(g) || !g.Hostile && g.Place is WorldCity).OrderByDescending(Fought).ThenByDescending(g => g.Hostile))
             {
-                Button button = Hud.Press(goals, new Choice { Text = goal.City.Name + (!goal.Hostile ? "" : _war.Front?.PlaceId == goal.City.Id ? " 지원하기" : " 치기"), Chosen = goal.City.Id == _goal, Do = () => Head(goal.City.Id) });
+                Button button = Hud.Press(goals, new Choice { Text = goal.Place.Name + (!goal.Hostile ? "" : Fought(goal) ? " 지원하기" : " 치기"), Chosen = goal.Place.Id == _goal, Do = () => Head(goal.Place.Id) });
                 button.style.marginBottom = 4;
                 if (goal.Hostile) button.style.borderLeftColor = Hud.Red;
             }
         }
+
+        /// <summary>가는 길에 지나는 길목</summary>
+        private string Pass => string.Join(", ", Road.Posts.Where(p => p.Id != _goal).Select(p => p.Name));
 
         /// <summary>보내면 어떻게 되는지</summary>
         private void DrawResult(VisualElement box)
@@ -387,8 +405,10 @@ namespace Sam11.View
                 }
                 if (_troops > 0) Say(_plan.Profile.Tactics.Count == 0 ? "쓸 수 있는 전법이 없습니다." : "전법 " + string.Join(", ", _plan.Profile.Tactics.Select(t => t.Name)), Hud.Paper);
                 if (_plan.Turns > 0)
-                    Say($"{_plan.Turns}턴 뒤 {Goal.City.Name}에 닿습니다." + (Goal.Route.Posts.Count == 0 ? "" : $" {Korean.Object(string.Join(", ", Goal.Route.Posts.Select(p => p.Name)))} 지납니다.")
+                    Say($"{_plan.Turns}턴 뒤 {Goal.Place.Name}에 닿습니다." + (Pass.Length == 0 ? "" : $" {Korean.Object(Pass)} 지납니다.")
+                        + (_plan.Afloat ? " 배를 탄 채 물 위에서 싸움을 시작합니다." : !Goal.Hostile && Goal.Place is WorldPost ? " 그곳에 머물며 명령을 기다립니다." : "")
                         + (_plan.Lasts < _plan.Turns ? " 가는 길에 병량이 떨어집니다!" : Goal.Hostile && _plan.Lasts < _plan.Turns + 5 ? " 싸울 병량이 모자랍니다." : ""), _plan.Lasts < _plan.Turns ? Hud.Red : Hud.Paper);
+                if (Goal?.Hostile == true) Say($"{Goal.Place.Name}: {Words.Guard(_war.HoldAt(Goal.Place.Id))}", Hud.Paper);
                 Say($"{City.Name}에는 병사 {Mathf.Max(0, _plan.LeftTroops):N0}, 병량 {Mathf.Max(0, _plan.LeftFood):N0}, 장수 {_plan.LeftOfficers}명이 남습니다."
                     + (_plan.LostGold + _plan.LostHarvest > 0 ? $" 특기로 수입을 늘리던 장수가 떠나 금이 달마다 {_plan.LostGold:N0}, 수확이 {_plan.LostHarvest:N0} 줄어듭니다." : ""), Hud.Dim);
             }

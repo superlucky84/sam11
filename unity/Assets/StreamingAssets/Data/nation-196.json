@@ -1,38 +1,290 @@
 {
-  "year": 196,
-  "month": 4,
-  "decade": 2,
-  "fields": [{ "cityId": "puyang", "battle": "battle-puyang.json" }],
+  "year": 196, "month": 4, "decade": 2,
+  "fields": [
+    { "placeId": "puyang", "battle": "battle-puyang.json" },
+    { "placeId": "hulao", "battle": "battle-hulao.json" },
+    { "placeId": "yanjin", "battle": "battle-yanjin.json" },
+    { "placeId": "luoyang", "battle": "battle-luoyang.json" }
+  ],
   "opening": "puyang",
   "nations": [
     {
       "factionId": "wei",
       "cities": [
-        {
-          "id": "xuchang", "gold": 4200, "food": 16000, "troops": 9000, "morale": 80, "order": 82, "defense": 9000, "thick": true,
+        { "id": "xuchang", "gold": 4200, "food": 16000, "troops": 9000, "morale": 80, "order": 82, "defense": 9000, "thick": true,
           "weapons": { "spear": 4000, "halberd": 3000, "bow": 3000, "cavalry": 2000 },
-          "facilities": ["market", "farm", "farm", "barracks"], "officerIds": ["xun_yu", "cao_hong"]
-        },
-        {
-          "id": "chenliu", "gold": 2600, "food": 11000, "troops": 7000, "morale": 75, "order": 78, "defense": 6500,
+          "facilities": ["market", "farm", "farm", "barracks"],
+          "officerIds": ["xun_yu", "cao_hong"] },
+        { "id": "chenliu", "gold": 2600, "food": 11000, "troops": 7000, "morale": 75, "order": 78, "defense": 6500,
           "weapons": { "spear": 3000, "halberd": 2000, "bow": 2000, "cavalry": 1000 },
-          "facilities": ["market", "farm", "smithy"], "officerIds": ["xun_you", "cheng_yu"]
-        },
-        {
-          "id": "luoyang", "gold": 1400, "food": 5000, "troops": 3000, "morale": 65, "order": 52, "defense": 10000, "thick": true,
+          "facilities": ["market", "farm", "smithy"],
+          "officerIds": ["xun_you", "cheng_yu"] },
+        { "id": "luoyang", "gold": 1400, "food": 5000, "troops": 3000, "morale": 65, "order": 52, "defense": 10000, "thick": true,
           "weapons": { "spear": 1000, "halberd": 500, "bow": 500, "cavalry": 0 },
-          "facilities": ["farm"], "officerIds": ["dian_wei"]
-        }
+          "facilities": ["farm"],
+          "officerIds": ["dian_wei"] }
       ]
     },
     {
       "factionId": "lu",
       "cities": [
-        {
-          "id": "puyang", "gold": 3000, "food": 14000, "troops": 12000, "morale": 80, "order": 80, "defense": 6500,
+        { "id": "puyang", "gold": 3000, "food": 14000, "troops": 12000, "morale": 80, "order": 80, "defense": 6500,
           "weapons": { "spear": 4000, "halberd": 4000, "bow": 4000, "cavalry": 3000 },
-          "facilities": ["market", "farm", "farm", "barracks", "smithy"], "officerIds": ["song_xian", "hou_cheng", "hao_meng", "chen_gui"]
-        }
+          "facilities": ["market", "farm", "farm", "barracks", "smithy"],
+          "officerIds": ["song_xian", "hou_cheng", "hao_meng", "chen_gui"] }
+      ]
+    },
+    {
+      "factionId": "shu",
+      "cities": [
+        { "id": "xiaopei", "gold": 2000, "food": 9000, "troops": 7000, "morale": 75, "order": 72, "defense": 5600,
+          "weapons": { "spear": 2000, "halberd": 1500, "bow": 1500, "cavalry": 1000 },
+          "facilities": ["market", "farm", "farm", "barracks"],
+          "officerIds": ["liu_bei", "zhang_fei", "mi_zhu", "sun_qian"] },
+        { "id": "xiapi", "gold": 2800, "food": 13000, "troops": 10000, "morale": 75, "order": 74, "defense": 7000,
+          "weapons": { "spear": 3000, "halberd": 2000, "bow": 2500, "cavalry": 1000 },
+          "facilities": ["market", "market", "farm", "farm", "barracks", "smithy"],
+          "officerIds": ["guan_yu", "chen_deng"] },
+        { "id": "runan", "gold": 2000, "food": 9000, "troops": 7000, "morale": 75, "order": 72, "defense": 5600,
+          "weapons": { "spear": 2000, "halberd": 1500, "bow": 1500, "cavalry": 1000 },
+          "facilities": ["market", "farm", "farm", "barracks"],
+          "officerIds": ["zhao_yun", "jian_yong", "guan_ping", "zhou_cang", "liu_pi"] }
+      ]
+    },
+    {
+      "factionId": "yuan",
+      "cities": [
+        { "id": "shouchun", "gold": 4200, "food": 17000, "troops": 14000, "morale": 75, "order": 66, "defense": 7500,
+          "weapons": { "spear": 4000, "halberd": 3000, "bow": 3500, "cavalry": 1500 },
+          "facilities": ["market", "market", "farm", "farm", "barracks", "smithy"],
+          "officerIds": ["yuan_shu", "ji_ling", "zhang_xun", "yan_xiang", "yang_hong", "chen_ji", "li_feng", "han_yun", "lei_bo"] },
+        { "id": "lujiang", "gold": 1400, "food": 7000, "troops": 5000, "morale": 75, "order": 70, "defense": 4800,
+          "weapons": { "spear": 1500, "halberd": 1000, "bow": 1000, "cavalry": 500 },
+          "facilities": ["market", "farm"],
+          "officerIds": ["liu_xun", "qiao_rui", "chen_lan"] }
+      ]
+    },
+    {
+      "factionId": "yuan_shao",
+      "cities": [
+        { "id": "nanpi", "gold": 3600, "food": 16000, "troops": 13000, "morale": 75, "order": 78, "defense": 7200,
+          "weapons": { "spear": 4000, "halberd": 3000, "bow": 3000, "cavalry": 3000 },
+          "facilities": ["market", "market", "farm", "farm", "barracks", "smithy"],
+          "officerIds": [] },
+        { "id": "ye", "gold": 5200, "food": 22000, "troops": 17000, "morale": 75, "order": 82, "defense": 9500, "thick": true,
+          "weapons": { "spear": 5000, "halberd": 3500, "bow": 4000, "cavalry": 4000 },
+          "facilities": ["market", "market", "farm", "farm", "barracks", "smithy"],
+          "officerIds": [] },
+        { "id": "pingyuan", "gold": 1400, "food": 7000, "troops": 5000, "morale": 75, "order": 70, "defense": 4800,
+          "weapons": { "spear": 1500, "halberd": 1000, "bow": 1000, "cavalry": 1000 },
+          "facilities": ["market", "farm"],
+          "officerIds": [] },
+        { "id": "jinyang", "gold": 2000, "food": 9000, "troops": 7000, "morale": 75, "order": 72, "defense": 5600,
+          "weapons": { "spear": 2000, "halberd": 1500, "bow": 1500, "cavalry": 2000 },
+          "facilities": ["market", "farm", "farm", "barracks"],
+          "officerIds": [] }
+      ]
+    },
+    {
+      "factionId": "gongsun_zan",
+      "cities": [
+        { "id": "beiping", "gold": 2600, "food": 11000, "troops": 12000, "morale": 75, "order": 68, "defense": 6800,
+          "weapons": { "spear": 3500, "halberd": 2500, "bow": 3000, "cavalry": 3000 },
+          "facilities": ["market", "market", "farm", "farm", "barracks", "smithy"],
+          "officerIds": [] },
+        { "id": "ji", "gold": 2000, "food": 9000, "troops": 7000, "morale": 75, "order": 72, "defense": 5600,
+          "weapons": { "spear": 2000, "halberd": 1500, "bow": 1500, "cavalry": 2000 },
+          "facilities": ["market", "farm", "farm", "barracks"],
+          "officerIds": [] }
+      ]
+    },
+    {
+      "factionId": "gongsun_du",
+      "cities": [
+        { "id": "xiangping", "gold": 1400, "food": 7000, "troops": 5000, "morale": 75, "order": 70, "defense": 4800,
+          "weapons": { "spear": 1500, "halberd": 1000, "bow": 1000, "cavalry": 1000 },
+          "facilities": ["market", "farm"],
+          "officerIds": [] }
+      ]
+    },
+    {
+      "factionId": "kong_rong",
+      "cities": [
+        { "id": "beihai", "gold": 2000, "food": 9000, "troops": 7000, "morale": 75, "order": 72, "defense": 5600,
+          "weapons": { "spear": 2000, "halberd": 1500, "bow": 1500, "cavalry": 1000 },
+          "facilities": ["market", "farm", "farm", "barracks"],
+          "officerIds": [] }
+      ]
+    },
+    {
+      "factionId": "zhang_yang",
+      "cities": [
+        { "id": "henei", "gold": 2000, "food": 9000, "troops": 7000, "morale": 75, "order": 72, "defense": 5600,
+          "weapons": { "spear": 2000, "halberd": 1500, "bow": 1500, "cavalry": 1000 },
+          "facilities": ["market", "farm", "farm", "barracks"],
+          "officerIds": [] }
+      ]
+    },
+    {
+      "factionId": "li_jue",
+      "cities": [
+        { "id": "changan", "gold": 3200, "food": 12000, "troops": 14000, "morale": 75, "order": 55, "defense": 10500, "thick": true,
+          "weapons": { "spear": 4000, "halberd": 3000, "bow": 3500, "cavalry": 3500 },
+          "facilities": ["market", "market", "farm", "farm", "barracks", "smithy"],
+          "officerIds": [] },
+        { "id": "anding", "gold": 1400, "food": 7000, "troops": 5000, "morale": 75, "order": 70, "defense": 4800,
+          "weapons": { "spear": 1500, "halberd": 1000, "bow": 1000, "cavalry": 1000 },
+          "facilities": ["market", "farm"],
+          "officerIds": [] }
+      ]
+    },
+    {
+      "factionId": "zhang_xiu",
+      "cities": [
+        { "id": "wan", "gold": 2600, "food": 11000, "troops": 11000, "morale": 75, "order": 66, "defense": 6800,
+          "weapons": { "spear": 3500, "halberd": 2500, "bow": 2500, "cavalry": 1500 },
+          "facilities": ["market", "market", "farm", "farm", "barracks", "smithy"],
+          "officerIds": [] }
+      ]
+    },
+    {
+      "factionId": "liu_biao",
+      "cities": [
+        { "id": "xinye", "gold": 2000, "food": 9000, "troops": 7000, "morale": 75, "order": 72, "defense": 5600,
+          "weapons": { "spear": 2000, "halberd": 1500, "bow": 2500, "cavalry": 500 },
+          "facilities": ["market", "farm", "farm", "barracks"],
+          "officerIds": [] },
+        { "id": "xiangyang", "gold": 4800, "food": 20000, "troops": 15000, "morale": 75, "order": 84, "defense": 9000,
+          "weapons": { "spear": 4500, "halberd": 3500, "bow": 5000, "cavalry": 1000 },
+          "facilities": ["market", "market", "farm", "farm", "barracks", "smithy"],
+          "officerIds": [] },
+        { "id": "jiangxia", "gold": 2000, "food": 9000, "troops": 7000, "morale": 75, "order": 72, "defense": 5600,
+          "weapons": { "spear": 2000, "halberd": 1500, "bow": 2500, "cavalry": 500 },
+          "facilities": ["market", "farm", "farm", "barracks"],
+          "officerIds": [] },
+        { "id": "jiangling", "gold": 3600, "food": 17000, "troops": 12000, "morale": 75, "order": 80, "defense": 7800,
+          "weapons": { "spear": 3500, "halberd": 2500, "bow": 4000, "cavalry": 500 },
+          "facilities": ["market", "market", "farm", "farm", "barracks", "smithy"],
+          "officerIds": [] },
+        { "id": "changsha", "gold": 2600, "food": 12000, "troops": 8000, "morale": 75, "order": 78, "defense": 6000,
+          "weapons": { "spear": 2500, "halberd": 2000, "bow": 2500, "cavalry": 500 },
+          "facilities": ["market", "market", "farm", "farm", "barracks", "smithy"],
+          "officerIds": [] },
+        { "id": "wuling", "gold": 2000, "food": 9000, "troops": 7000, "morale": 75, "order": 72, "defense": 5600,
+          "weapons": { "spear": 2000, "halberd": 1500, "bow": 2500, "cavalry": 500 },
+          "facilities": ["market", "farm", "farm", "barracks"],
+          "officerIds": [] },
+        { "id": "lingling", "gold": 1400, "food": 7000, "troops": 5000, "morale": 75, "order": 70, "defense": 4800,
+          "weapons": { "spear": 1500, "halberd": 1000, "bow": 1500, "cavalry": 0 },
+          "facilities": ["market", "farm"],
+          "officerIds": [] },
+        { "id": "guiyang", "gold": 1400, "food": 7000, "troops": 5000, "morale": 75, "order": 70, "defense": 4800,
+          "weapons": { "spear": 1500, "halberd": 1000, "bow": 1500, "cavalry": 0 },
+          "facilities": ["market", "farm"],
+          "officerIds": [] }
+      ]
+    },
+    {
+      "factionId": "sun_ce",
+      "cities": [
+        { "id": "moling", "gold": 2000, "food": 9000, "troops": 7000, "morale": 75, "order": 72, "defense": 5600,
+          "weapons": { "spear": 2000, "halberd": 1500, "bow": 2500, "cavalry": 500 },
+          "facilities": ["market", "farm", "farm", "barracks"],
+          "officerIds": [] },
+        { "id": "wu", "gold": 3000, "food": 14000, "troops": 9000, "morale": 75, "order": 78, "defense": 6200,
+          "weapons": { "spear": 2500, "halberd": 2000, "bow": 3000, "cavalry": 500 },
+          "facilities": ["market", "market", "farm", "farm", "barracks", "smithy"],
+          "officerIds": [] },
+        { "id": "kuaiji", "gold": 2000, "food": 9000, "troops": 7000, "morale": 75, "order": 72, "defense": 5600,
+          "weapons": { "spear": 2000, "halberd": 1500, "bow": 2500, "cavalry": 500 },
+          "facilities": ["market", "farm", "farm", "barracks"],
+          "officerIds": [] }
+      ]
+    },
+    {
+      "factionId": "hua_xin",
+      "cities": [
+        { "id": "yuzhang", "gold": 2000, "food": 9000, "troops": 7000, "morale": 75, "order": 72, "defense": 5600,
+          "weapons": { "spear": 2000, "halberd": 1500, "bow": 2500, "cavalry": 500 },
+          "facilities": ["market", "farm", "farm", "barracks"],
+          "officerIds": [] }
+      ]
+    },
+    {
+      "factionId": "shi_xie",
+      "cities": [
+        { "id": "nanhai", "gold": 2000, "food": 9000, "troops": 7000, "morale": 75, "order": 72, "defense": 5600,
+          "weapons": { "spear": 2000, "halberd": 1500, "bow": 2500, "cavalry": 500 },
+          "facilities": ["market", "farm", "farm", "barracks"],
+          "officerIds": [] },
+        { "id": "jiaozhi", "gold": 1400, "food": 7000, "troops": 5000, "morale": 75, "order": 70, "defense": 4800,
+          "weapons": { "spear": 1500, "halberd": 1000, "bow": 1500, "cavalry": 0 },
+          "facilities": ["market", "farm"],
+          "officerIds": [] }
+      ]
+    },
+    {
+      "factionId": "zhang_lu",
+      "cities": [
+        { "id": "hanzhong", "gold": 2800, "food": 13000, "troops": 10000, "morale": 75, "order": 82, "defense": 7600,
+          "weapons": { "spear": 3000, "halberd": 2000, "bow": 2500, "cavalry": 1000 },
+          "facilities": ["market", "market", "farm", "farm", "barracks", "smithy"],
+          "officerIds": [] },
+        { "id": "shangyong", "gold": 2000, "food": 9000, "troops": 7000, "morale": 75, "order": 72, "defense": 5600,
+          "weapons": { "spear": 2000, "halberd": 1500, "bow": 1500, "cavalry": 1000 },
+          "facilities": ["market", "farm", "farm", "barracks"],
+          "officerIds": [] }
+      ]
+    },
+    {
+      "factionId": "liu_zhang",
+      "cities": [
+        { "id": "zitong", "gold": 2200, "food": 10000, "troops": 8000, "morale": 75, "order": 78, "defense": 7000,
+          "weapons": { "spear": 2500, "halberd": 2000, "bow": 2000, "cavalry": 1000 },
+          "facilities": ["market", "market", "farm", "farm", "barracks", "smithy"],
+          "officerIds": [] },
+        { "id": "chengdu", "gold": 5600, "food": 24000, "troops": 16000, "morale": 75, "order": 84, "defense": 9500, "thick": true,
+          "weapons": { "spear": 5000, "halberd": 3500, "bow": 4000, "cavalry": 2000 },
+          "facilities": ["market", "market", "farm", "farm", "barracks", "smithy"],
+          "officerIds": [] },
+        { "id": "jiangzhou", "gold": 2000, "food": 9000, "troops": 7000, "morale": 75, "order": 72, "defense": 5600,
+          "weapons": { "spear": 2000, "halberd": 1500, "bow": 1500, "cavalry": 1000 },
+          "facilities": ["market", "farm", "farm", "barracks"],
+          "officerIds": [] },
+        { "id": "badong", "gold": 2000, "food": 9000, "troops": 7000, "morale": 75, "order": 72, "defense": 5600,
+          "weapons": { "spear": 2000, "halberd": 1500, "bow": 1500, "cavalry": 1000 },
+          "facilities": ["market", "farm", "farm", "barracks"],
+          "officerIds": [] },
+        { "id": "jianning", "gold": 1400, "food": 7000, "troops": 5000, "morale": 75, "order": 70, "defense": 4800,
+          "weapons": { "spear": 1500, "halberd": 1000, "bow": 1000, "cavalry": 500 },
+          "facilities": ["market", "farm"],
+          "officerIds": [] },
+        { "id": "yunnan", "gold": 1400, "food": 7000, "troops": 5000, "morale": 75, "order": 70, "defense": 4800,
+          "weapons": { "spear": 1500, "halberd": 1000, "bow": 1000, "cavalry": 500 },
+          "facilities": ["market", "farm"],
+          "officerIds": [] }
+      ]
+    },
+    {
+      "factionId": "han_sui",
+      "cities": [
+        { "id": "jincheng", "gold": 1400, "food": 7000, "troops": 5000, "morale": 75, "order": 70, "defense": 4800,
+          "weapons": { "spear": 1500, "halberd": 1000, "bow": 1000, "cavalry": 1000 },
+          "facilities": ["market", "farm"],
+          "officerIds": [] },
+        { "id": "wuwei", "gold": 1400, "food": 7000, "troops": 5000, "morale": 75, "order": 70, "defense": 4800,
+          "weapons": { "spear": 1500, "halberd": 1000, "bow": 1000, "cavalry": 1000 },
+          "facilities": ["market", "farm"],
+          "officerIds": [] }
+      ]
+    },
+    {
+      "factionId": "ma_teng",
+      "cities": [
+        { "id": "tianshui", "gold": 2000, "food": 9000, "troops": 7000, "morale": 75, "order": 72, "defense": 5600,
+          "weapons": { "spear": 2000, "halberd": 1500, "bow": 1500, "cavalry": 2000 },
+          "facilities": ["market", "farm", "farm", "barracks"],
+          "officerIds": [] }
       ]
     }
   ]

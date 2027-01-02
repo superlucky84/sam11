@@ -34,7 +34,7 @@ namespace Sam11.Core
     public enum Talent { Lead, Might, Intel, Politics, Charm }
 
     /// <summary>맡긴 일로 얻는 것</summary>
-    public enum Yield { Troops, Spear, Halberd, Bow, Cavalry, Order, Morale }
+    public enum Yield { Troops, Spear, Halberd, Bow, Cavalry, Ram, Belfry, Order, Morale }
 
     /// <summary>성 밖의 땅에 짓는 시설 (규칙서 RL-503)</summary>
     public sealed class Facility
@@ -82,6 +82,8 @@ namespace Sam11.Core
         public double Amount;
         /// <summary>일을 마치면 내려가는 치안</summary>
         public int Order;
+        /// <summary>한 번에 하나만 만드는 일인지. 솜씨가 좋으면 많이 얻는 대신 빨리 끝난다 (규칙서 RL-451).</summary>
+        public bool Single;
     }
 
     /// <summary>부대를 내보내고 거점을 빼앗는 수치 (규칙서 RL-430~443). 이름은 civics.json의 war와 같다.</summary>
@@ -101,6 +103,8 @@ namespace Sam11.Core
         public double WallRepair;
         /// <summary>점령하면 내려가는 치안, 새 주인을 따르는 수비병의 몫</summary>
         public double ConquestOrder, Surrender;
+        /// <summary>관문과 항구의 온전한 수비병과 성벽, 열흘마다 차는 수비병의 몫 (규칙서 RL-446)</summary>
+        public double PassTroops, PassWall, PortTroops, PortWall, GarrisonFill;
     }
 
     /// <summary>내정의 수치 (규칙서 5장)</summary>
@@ -164,6 +168,7 @@ namespace Sam11.Core
                     Id = j["id"].AsString, Name = j["name"].AsString, Facility = j["facility"].IsNull ? null : Of(j["facility"]),
                     Talent = GameData.ReadEnum<Talent>(j["talent"]), Gold = j["gold"].AsInt, Turns = j["turns"].AsInt,
                     Yield = GameData.ReadEnum<Yield>(j["yield"]), Amount = j["amount"].AsDouble, Order = j.Find("order")?.AsInt ?? 0,
+                    Single = j.Find("single")?.AsBool ?? false,
                 }).ToList(),
             };
         }

@@ -163,8 +163,8 @@ namespace Sam11.Core
     {
         /// <summary>항구인지. 지도에 그린 칸이 정한다.</summary>
         public bool IsPort;
-        /// <summary>관문이 보는 바깥쪽 (Hex.Directions의 번호). 주인이 있는 관문에만 적는다 (규칙서 RL-427).</summary>
-        public int? Facing;
+        /// <summary>관문이 보는 바깥쪽 (동쪽, 남쪽). 주인이 있는 관문에만 있다 (규칙서 RL-427).</summary>
+        public (double East, double South)? Facing;
     }
 
     /// <summary>전장의 목표와 기한 (규칙서 RL-114). 공격하는 쪽이 거점을 차지해야 이긴다.</summary>
@@ -203,6 +203,10 @@ namespace Sam11.Core
         public Objective Objective;
         /// <summary>처음에 화면 가운데에 둘 칸</summary>
         public HexCoord Focus;
+        /// <summary>거점의 가운데 칸이 전국 지도에서 있는 자리. 전국 지도에서 떼어 만든 전장에만 있고, 손으로 그린 전장에서는 null이다 (DC-55).</summary>
+        public WorldPoint? Home;
+        /// <summary>전장과 그 바깥의 땅. 지도에서 떼어 만든 전장에만 있다.</summary>
+        public HexMap Around;
 
         /// <summary>빼앗고 지킬 수 있는 곳. 주인이 없는 관문은 지형일 뿐이다.</summary>
         public IEnumerable<Stronghold> Strongholds => Cities.Concat<Stronghold>(Gates.Where(g => g.FactionId != null));
@@ -452,7 +456,7 @@ namespace Sam11.Core
                     Troops = g.Find("troops")?.AsInt ?? 0,
                     Defense = g["defense"].AsInt,
                     MaxDefense = g["maxDefense"].AsInt,
-                    Facing = g.Find("facing")?.AsInt,
+                    Facing = g.Find("facing") is JsonValue side && side.AsInt >= 0 && side.AsInt < 6 ? Hex.ToPlane(Hex.Directions[side.AsInt], 1) : ((double, double)?)null,
                     Thick = g.Find("thick")?.AsBool ?? false,
                     Towers = g.Find("towers")?.AsInt ?? 0,
                     Chains = g.Find("chains")?.AsInt ?? 0,
@@ -494,7 +498,7 @@ namespace Sam11.Core
                 if (gate.FactionId != null && !factions.ContainsKey(gate.FactionId)) errors.Add($"관문 {gate.Id}: 모르는 세력 {gate.FactionId}");
                 gate.IsPort = map.TryGet(gate.Coord, out Terrain place) && place == Terrain.Port;
                 CheckTile(gate.Id, gate.Coord, gate.IsPort ? Terrain.Port : Terrain.Gate);
-                if (gate.FactionId != null && !gate.IsPort && !(gate.Facing >= 0 && gate.Facing < 6)) errors.Add($"관문 {gate.Id}: 바라보는 방향(facing)이 0~5가 아니다");
+                if (gate.FactionId != null && !gate.IsPort && !gate.Facing.HasValue) errors.Add($"관문 {gate.Id}: 바라보는 방향(facing)이 0~5가 아니다");
                 gate.Footprint = tileOwners.Where(t => t.Value == gate.Id).Select(t => t.Key)
                     .OrderBy(c => Hex.Distance(c, gate.Coord)).ThenBy(c => c.R).ThenBy(c => c.Q).ToList();
             }

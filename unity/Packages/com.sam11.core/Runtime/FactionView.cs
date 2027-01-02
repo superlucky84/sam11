@@ -152,7 +152,7 @@ namespace Sam11.Core
         public int Defense { get; }
         public int MaxDefense { get; }
         public bool Thick { get; }
-        public int? Facing { get; }
+        public (double East, double South)? Facing { get; }
         public int Towers { get; }
         public int Chains { get; }
 

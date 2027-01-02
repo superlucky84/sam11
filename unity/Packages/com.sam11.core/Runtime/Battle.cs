@@ -92,9 +92,10 @@ namespace Sam11.Core
 
         /// <summary>지원군이 들어온다 (규칙서 RL-437).</summary>
         /// <param name="toward">거점에서 본, 지원군이 오는 쪽 (동쪽, 남쪽)</param>
-        internal void Join(UnitSetup setup, (double East, double South) toward)
+        /// <param name="afloat">배를 타고 왔는지</param>
+        internal void Join(UnitSetup setup, (double East, double South) toward, bool afloat = false)
         {
-            setup.Coord = Muster.Entry(_state, _state.Castle(_state.Scenario.Objective.CastleId).Coord, new MoveProfile(setup.Branch), toward);
+            setup.Coord = Muster.Entry(_state, _state.Castle(_state.Scenario.Objective.CastleId).Coord, new MoveProfile(setup.Branch), toward, afloat);
             var unit = new UnitState(setup, _state.Tactics);
             _state.Units.Add(unit);
             Emit(new UnitArrived { Unit = ViewFor(_playerId ?? unit.FactionId).Unit(unit.Id) }, $"지원군 {Korean.Subject(unit.Name)} 도착했습니다! 병사 {unit.Troops:N0}명");
@@ -123,10 +124,12 @@ namespace Sam11.Core
         });
 
         /// <summary>직접 명령하지 않은 부대를 목표대로 움직이고 다음 세력에게 차례를 넘긴다 (규칙서 RL-107).</summary>
-        public Outcome EndTurn()
+        /// <param name="trust">참이면 맡긴 일이 없는 부대는 장수가 그 턴의 일을 정한다. 보고 있지 않은 싸움에서 쓴다 (규칙서 RL-449).</param>
+        public Outcome EndTurn(bool trust = false)
         {
-            Dictionary<string, AutoStep> plan = ViewFor(ActiveFactionId).PlanAuto().ToDictionary(s => s.UnitId);
-            return Finish(ActiveFactionId, plan.Keys, plan);
+            FactionView view = ViewFor(ActiveFactionId);
+            Dictionary<string, AutoStep> plan = view.PlanAuto().ToDictionary(s => s.UnitId);
+            return Finish(ActiveFactionId, trust ? view.Units.Where(u => u.Own?.Duty == Duty.Auto || u.Own?.Duty == Duty.Idle).Select(u => u.Id) : plan.Keys, plan);
         }
 
         /// <summary>지금 차례인 세력을 AI가 움직인다. 결과는 viewer 세력이 아는 사건만 돌려준다.</summary>
@@ -186,8 +189,8 @@ namespace Sam11.Core
         {
             if (unit == null) return; // 앞 부대의 싸움으로 무너졌다.
             AutoStep expected = null;
-            if (_expected != null) expected = _expected[unit.Id];
-            else
+            bool ordered = _expected != null && _expected.TryGetValue(unit.Id, out expected);
+            if (!ordered)
             {
                 // AI는 앞 부대가 싸운 결과를 보고 부대마다 새로 정한다.
                 FactionView view = ViewFor(unit.FactionId);
@@ -210,6 +213,8 @@ namespace Sam11.Core
                 if (unit.Order == null) return;
             }
             RunAuto(unit, expected);
+            // 장수가 스스로 정한 일은 그 턴만 한다. 다음에 플레이어가 보면 맡긴 일이 없는 부대다.
+            if (_expected != null && !ordered) unit.Order = null;
         }
 
         private string Halted() => WinnerId != null ? "이미 끝난 전투입니다."

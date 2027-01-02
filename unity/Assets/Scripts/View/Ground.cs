@@ -27,12 +27,16 @@ namespace Sam11.View
         public const float Skirt = 32f;
 
         private readonly HexMap _map;
+        /// <summary>전장의 바깥까지 아는 땅. 지도에서 떼어 만든 전장에만 있다 (DC-55).</summary>
+        private readonly HexMap _around;
         private readonly int _nx, _nz;
         private readonly Vector2 _origin;
         private readonly float[] _height;
         private readonly Color[] _mask;      // 길, 모래, 산, 숲
         private readonly Vector2[] _extra;   // 성 안 흙
+        /// <summary>전장에서 Rim칸 바깥까지의 지형</summary>
         private readonly Terrain[] _tiles;
+        private const int Rim = 12;
         private readonly List<(float2 A, float2 B)> _roads = new List<(float2, float2)>();
         /// <summary>산이 움푹 낮아진 골. 산길이 있는 골과 없는 골을 가리지 않는다 (DC-53).</summary>
         private readonly List<(float2 A, float2 B)> _folds = new List<(float2, float2)>();
@@ -51,7 +55,8 @@ namespace Sam11.View
             {
                 List<float2> cells = gate.Footprint.Select(Flat).ToList();
                 At = cells.Aggregate((a, b) => a + b) / cells.Count;
-                Along = math.normalizesafe(cells.OrderByDescending(c => c.y).First() - cells.OrderBy(c => c.y).First(), new float2(0, 1));
+                (float2 a, float2 b) ends = cells.SelectMany(a => cells.Select(b => (a, b))).OrderByDescending(x => math.distance(x.a, x.b)).ThenByDescending(x => x.b.y - x.a.y).First();
+                Along = math.normalizesafe(ends.b - ends.a, new float2(0, 1));
                 // 칸은 한 줄씩 어긋나 있으므로 성벽은 곧은 남북이나 칸의 결을 따른다.
                 if (math.abs(Along.y) > .9f) Along = new float2(0, 1);
             }
@@ -111,6 +116,9 @@ namespace Sam11.View
         /// <summary>그 자리에 전장의 바깥을 지나는 대륙의 강을 파 두었으면 참</summary>
         public bool Passes(Vector2 p) => _streams.Any(s => s.Bank(p) < 16);
 
+        /// <summary>전국 지도에서 떼어 낸 전장이면 참. 둘레의 땅까지 지도와 같다 (규칙서 RL-448).</summary>
+        public bool Mapped => _around != null;
+
         /// <summary>셰이더 전역 값으로만 쓰므로 여기서 붙잡아 둔다.</summary>
         private Texture2D _heights;
 
@@ -131,6 +139,7 @@ namespace Sam11.View
         public Ground(Scenario scenario, IReadOnlyList<Stream> streams = null)
         {
             _map = scenario.Map;
+            _around = scenario.Around;
             _streams = streams ?? new Stream[0];
             Vector3 first = Field.Center(Hex.FromOffset(0, 0));
             Vector3 last = Field.Center(Hex.FromOffset(_map.Width - 1, _map.Height - 1));
@@ -139,17 +148,14 @@ namespace Sam11.View
             _origin = new Vector2(first.x - Margin, last.z - Margin);
             Area = new Rect(_origin, new Vector2((_nx - 1) * Cell, (_nz - 1) * Cell));
 
-            _tiles = new Terrain[_map.Width * _map.Height];
-            foreach (HexCoord c in _map.Coords)
-            {
-                (int col, int row) = Hex.ToOffset(c);
-                _tiles[row * _map.Width + col] = _map[c];
-            }
+            _tiles = new Terrain[(_map.Width + 2 * Rim) * (_map.Height + 2 * Rim)];
+            for (int row = -Rim; row < _map.Height + Rim; row++)
+            for (int col = -Rim; col < _map.Width + Rim; col++) _tiles[(row + Rim) * (_map.Width + 2 * Rim) + col + Rim] = Look(col, row);
             foreach (City city in scenario.Cities) _castles.Add(Flat(city.Coord));
             foreach (Gate gate in scenario.Gates.Where(g => g.FactionId != null))
                 if (gate.IsPort) _quays.Add(new Quay(gate, _map));
                 else _passes.Add(new Pass(gate));
-            _boats = _quays.Count > 0;
+            _boats = _quays.Count > 0 || _map.Coords.Any(c => _map[c] == Terrain.Shore);
             LinkRoads(scenario);
             foreach (IReadOnlyList<HexCoord> fold in scenario.Folds)
                 for (int i = 1; i < fold.Count; i++) _folds.Add((Flat(fold[i - 1]), Flat(fold[i])));
@@ -369,11 +375,12 @@ namespace Sam11.View
         /// <summary>길을 선으로 잇는다. 세 칸이 서로 붙은 곳은 한 변을 빼서 삼각형이 생기지 않게 한다.</summary>
         private void LinkRoads(Scenario scenario)
         {
-            bool IsRoad(HexCoord c) => _map.TryGet(c, out Terrain t) && (t == Terrain.Road || t == Terrain.Ford);
+            HexMap land = _around ?? _map;
+            bool IsRoad(HexCoord c) => land.TryGet(c, out Terrain t) && (t == Terrain.Road || t == Terrain.Ford);
             var footprint = new Dictionary<HexCoord, HexCoord>();
             foreach (Stronghold place in scenario.Strongholds)
             foreach (HexCoord c in place.Footprint) footprint[c] = place.Coord;
-            foreach (HexCoord c in _map.Coords)
+            foreach (HexCoord c in land.Coords)
             {
                 if (!IsRoad(c)) continue;
                 for (int d = 0; d < 6; d++)
@@ -384,19 +391,23 @@ namespace Sam11.View
                         if (d == 1 && (IsRoad(Hex.Neighbor(c, 0)) || IsRoad(Hex.Neighbor(c, 2)))) continue;
                         _roads.Add((Flat(c), Flat(next)));
                     }
-                    else if (_map[c] == Terrain.Road && footprint.TryGetValue(next, out HexCoord castle)) _roads.Add((Flat(c), Flat(castle)));
+                    else if (land[c] == Terrain.Road && footprint.TryGetValue(next, out HexCoord castle)) _roads.Add((Flat(c), Flat(castle)));
                     // 지도 끝에서 끊기지 않게 밖으로 잇는다.
-                    else if (!_map.Contains(next) && (d == 0 || d == 3) && _map[c] == Terrain.Road)
+                    else if (_around == null && !_map.Contains(next) && (d == 0 || d == 3) && _map[c] == Terrain.Road)
                         _roads.Add((Flat(c), Flat(c) + (Flat(next) - Flat(c)) * 12));
                 }
             }
         }
 
-        /// <summary>그 칸의 지형. 지도 밖은 가장자리의 강과 산을 이어 주고, 숲은 줄무늬로 늘어나지 않게 드문드문 흩는다.</summary>
-        private Terrain TileAt(int col, int row)
+        private Terrain TileAt(int col, int row) =>
+            _tiles[(math.clamp(row, -Rim, _map.Height + Rim - 1) + Rim) * (_map.Width + 2 * Rim) + math.clamp(col, -Rim, _map.Width + Rim - 1) + Rim];
+
+        /// <summary>그 칸의 지형. 바깥을 모르는 전장이면 가장자리의 강과 산을 이어 주고, 숲은 줄무늬로 늘어나지 않게 드문드문 흩는다.</summary>
+        private Terrain Look(int col, int row)
         {
+            if (_around != null) return _around[Hex.FromOffset(col, row)];
             int x = math.clamp(col, 0, _map.Width - 1), y = math.clamp(row, 0, _map.Height - 1);
-            Terrain edge = _tiles[y * _map.Width + x];
+            Terrain edge = _map[Hex.FromOffset(x, y)];
             if (x == col && y == row || edge == Terrain.River || edge == Terrain.Mountain || edge == Terrain.Ford) return edge;
             return math.hash(new int2(col, row)) % 7 == 0 ? Terrain.Forest : Terrain.Plain;
         }
@@ -437,7 +448,7 @@ namespace Sam11.View
                 float d2 = math.lengthsq(Flat(Hex.FromOffset(col, row)) - warp);
                 float w = math.exp(-d2 / 46f), b = math.exp(-d2 / 420f);
                 Terrain t = TileAt(col, row);
-                if (t != Terrain.Mountain && col >= 0 && row >= 0 && col < _map.Width && row < _map.Height)
+                if (t != Terrain.Mountain && (_around != null || col >= 0 && row >= 0 && col < _map.Width && row < _map.Height))
                     open = math.min(open, math.distance(Flat(Hex.FromOffset(col, row)), p));
                 near += w;
                 wide += b;
@@ -462,7 +473,7 @@ namespace Sam11.View
             forest /= near;
             shore = Smooth(.06f, .42f, shore / near);
 
-            float north = Smooth(0, 90, p.y - Field.HexSize);      // 지도 북쪽 밖은 더 높은 산으로 막는다.
+            float north = _around != null ? 0 : Smooth(0, 90, p.y - Field.HexSize);      // 바깥을 모르면 지도 북쪽은 더 높은 산으로 막는다.
             float height = made.Field, rough = made.Ridge;
             // 부대가 설 수 있는 칸은 산에 둘러싸여 있어도 평평하게 둔다.
             float rise = Smooth(.30f, .95f, mountain) * Smooth(5f, 11.5f, open);
@@ -493,8 +504,8 @@ namespace Sam11.View
             {
                 const float size = Outpost.InField / Castle.Grown;
                 float2 off = pass.Off(p);
-                // 남쪽은 성벽이 끝나는 곳에서 바로 내려가, 바로 뒤에 선 부대를 가리지 않는다.
-                float end = p.y < pass.At.y ? Smooth(50, 37, off.x) : Smooth(64, 46, off.x);
+                // 남북으로 뻗은 성벽의 남쪽은 성벽이 끝나는 곳에서 바로 내려가, 바로 뒤에 선 부대를 가리지 않는다.
+                float end = p.y < pass.At.y && pass.Along.y > .4f ? Smooth(50, 37, off.x) : Smooth(64, 46, off.x);
                 height = math.lerp(height, .35f + 46 * size * Smooth(20 * size, 96 * size, off.x), Smooth(19, 9, off.y) * end);
                 // 문 앞뒤는 사람과 말이 다져 흙이 드러난다.
                 yard = math.max(yard, .9f * Smooth(21, 9, off.y + 2 * made.Road) * Smooth(15, 7, off.x + 2 * made.Road));

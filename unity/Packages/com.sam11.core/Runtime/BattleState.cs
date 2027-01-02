@@ -81,7 +81,7 @@ namespace Sam11.Core
         public IReadOnlyList<HexCoord> Cells { get; }
         public int MaxDefense { get; }
         public bool Thick { get; }
-        public int? Facing { get; }
+        public (double East, double South)? Facing { get; }
         public string FactionId { get; set; }
         public int Troops { get; set; }
         public int Defense { get; set; }

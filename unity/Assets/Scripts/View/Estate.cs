@@ -36,11 +36,14 @@ namespace Sam11.View
         private readonly List<Lot> _lots = new List<Lot>();
         private readonly MaterialPropertyBlock _block = new MaterialPropertyBlock();
         private float _distance;
+        /// <summary>싸우는 거점의 전장 안에 있으면 참. 싸움을 보는 동안에는 감춘다.</summary>
+        private readonly bool _inField;
 
         public Estate(NationCity city, Continent land, Art art, Transform parent)
         {
             _city = city;
             _land = land;
+            _inField = land.InField(city.Place.At);
             _art = art;
             _plot = Art.Load("Plot");
             _root = new GameObject(city.Name + "의 땅").transform;
@@ -96,7 +99,8 @@ namespace Sam11.View
         public void Follow(float distance)
         {
             _distance = distance;
-            if (_root.gameObject.activeSelf != distance < Until) _root.gameObject.SetActive(distance < Until);
+            bool shown = distance < Until && (!_inField || distance > Castle.FieldUntil);
+            if (_root.gameObject.activeSelf != shown) _root.gameObject.SetActive(shown);
             foreach (Lot lot in _lots) lot.Ring.enabled = distance < RingUntil && (lot.Glow != Glow.None || lot.Site.Facility == null);
         }
 

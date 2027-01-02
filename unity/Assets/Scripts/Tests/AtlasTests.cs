@@ -32,7 +32,7 @@ namespace Sam11.View.Tests
             long field = clock.ElapsedMilliseconds;
             _ways = new Passage(_map);
             long ways = clock.ElapsedMilliseconds;
-            _land = new Continent(_map, _ways, _field, _map.Cities.First(c => c.Id == goal.Id).At, Field.Center(goal.Coord));
+            _land = new Continent(_map, _ways, _field, _map.Place(goal.Id), _map.Place(goal.Id).At, Field.Center(goal.Coord));
             long land = clock.ElapsedMilliseconds;
             _domain = new Domain(_map);
             TestContext.WriteLine($"만드는 시간: 전장 {field}ms, 길 {ways - field}ms, 대륙 {land - ways}ms, 지배 구역 {clock.ElapsedMilliseconds - land}ms");
@@ -263,7 +263,7 @@ namespace Sam11.View.Tests
             var wet = new List<string>();
             var steep = new List<(string Name, float Rise)>();
             // 싸우는 동안 복양은 전장의 자세한 땅 위에 선다. 시설을 지을 때는 싸움이 없는 땅이므로 그 땅으로 본다.
-            var peace = new Continent(_map, _ways, null, new WorldPoint(0, 0), Vector3.zero);
+            var peace = new Continent(_map, _ways, null, null, new WorldPoint(0, 0), Vector3.zero);
             foreach (WorldCity city in _map.Cities)
                 foreach (Plot plot in new CityLand(_map, city).Plots)
                 {

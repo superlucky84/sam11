@@ -22,8 +22,9 @@ namespace Sam11.View
         private readonly CameraRig _rig;
         private readonly Director _director;
         private readonly Func<IEnumerator, Coroutine> _run;
-        /// <summary>이 싸움이 벌어진 천하. 연습 전투면 null (규칙서 RL-118)</summary>
+        /// <summary>이 싸움이 벌어진 천하와 그 싸움터. 연습 전투면 null (규칙서 RL-118)</summary>
         private readonly Campaign _war;
+        private readonly Front _front;
         /// <summary>연습 전투를 다시 하거나, 그만두고 하던 판으로 돌아간다.</summary>
         private readonly Action _retry, _leave;
 
@@ -65,11 +66,15 @@ namespace Sam11.View
         internal Func<IReadOnlyList<BattleEvent>> Passed = () => new BattleEvent[0];
         /// <summary>나라의 싸움이 끝났을 때 부른다.</summary>
         internal Action<Aftermath> Ended = after => { };
+        /// <summary>한 턴을 모두 보여 주고 다시 명령을 받을 때 부른다. 그사이 이 싸움이 끝났으면 Ended를 대신 부른다.</summary>
+        internal Action Turned = () => { };
+        /// <summary>다른 싸움터로 간다.</summary>
+        internal Action<Front> Visit = front => { };
         /// <summary>마지막으로 대응을 물은 싸움의 자리</summary>
         public Vector3 AskedAt { get; private set; }
 
         public CommandDesk(Battle battle, Scenario scenario, string player, Hud hud, HexPaint paint, CameraRig rig, Director director,
-            Func<IEnumerator, Coroutine> run, Campaign war, Action retry, Action leave)
+            Func<IEnumerator, Coroutine> run, Campaign war, Front front, Action retry, Action leave)
         {
             _battle = battle;
             _scenario = scenario;
@@ -80,6 +85,7 @@ namespace Sam11.View
             _director = director;
             _run = run;
             _war = war;
+            _front = front;
             _retry = retry;
             _leave = leave;
             if (Remember) _battle.Responding = PlayerPrefs.GetInt(ModeKey, 0) == 0 ? Responding.Ask : Responding.Officer;
@@ -201,10 +207,11 @@ namespace Sam11.View
             Clear();
             yield return Follow(_battle.EndTurn());
             yield return Others();
-            Aftermath end = _war?.Settle();
+            Aftermath end = _war?.Settle(_front);
             IReadOnlyList<BattleEvent> news = Passed();
             if (end == null) yield return _director.Play(news);
             Finish(end);
+            if (end == null) Turned();
         }
 
         /// <summary>싸움을 시작한다. 상대가 먼저인 싸움이면 상대의 차례부터 치른다.</summary>
@@ -334,7 +341,7 @@ namespace Sam11.View
         {
             Busy = false;
             Hurry = false;
-            end ??= _war?.Settle();
+            end ??= _war?.Settle(_front);
             Refresh();
             if (end != null) Ended(end);
         }
@@ -543,8 +550,11 @@ namespace Sam11.View
             List<string> idle = units.Where(u => u.Own.Duty == Duty.Idle).Select(u => u.Commander.Name).ToList();
             if (idle.Count > 0) rows.Add(("제자리", string.Join(", ", idle), Hud.Gold, Next));
             if (_war != null)
-                rows.AddRange(_war.Armies.Where(a => a.GoalId == _war.Front?.PlaceId).Select(a =>
+            {
+                rows.AddRange(_war.Armies.Where(a => a.GoalId == _front.PlaceId).Select(a =>
                     (a.Officers[0].Name, $"지원군 {a.Troops:N0}명이 {a.TurnsLeft}턴 뒤 닿습니다", Hud.Blue, (Action)null)));
+                rows.AddRange(_war.Fronts.Where(f => f != _front).Select(f => ("싸움터", $"{f.Place.Name}에서도 싸웁니다. 눌러서 보러 갑니다", Hud.Blue, (Action)(() => Visit(f)))));
+            }
             foreach (ShotForecast shot in _view.ExpectShots(_plan))
             {
                 KnownUnit target = _view.Unit(shot.TargetId);
@@ -713,7 +723,7 @@ namespace Sam11.View
         private void AddRetreat(Card card, KnownUnit unit)
         {
             RetreatForecast retreat = _view.PreviewRetreat(unit);
-            if (retreat.Error != null || !(_war.WayHome(unit) is (WorldCity home, int turns))) return;
+            if (retreat.Error != null || !(_war.WayHome(_front, unit) is (WorldCity home, int turns))) return;
             void Ask(bool sure)
             {
                 _leaving = sure;

@@ -23,21 +23,22 @@ namespace Sam11.Core.Tests
         /// <summary>전투의 한 턴과 나라의 열흘을 함께 보낸다.</summary>
         private static Tidings Turn(Campaign war)
         {
-            Battle battle = war.Front?.Battle;
+            Front front = war.Front;
+            Battle battle = front?.Battle;
             if (battle != null && battle.WinnerId == null)
             {
                 battle.Responding = Responding.Officer;
                 battle.EndTurn().Do();
                 if (battle.WinnerId == null) battle.RunAi(battle.ActiveFactionId).Do();
             }
-            return war.Pass();
+            return war.Pass(front);
         }
 
         /// <summary>싸움 없이 열흘만 보낸다. 들판의 부대를 그대로 두고 살림만 볼 때 쓴다.</summary>
         private static Tidings Wait(Campaign war, int turns = 1)
         {
             Tidings news = null;
-            for (int i = 0; i < turns; i++) news = war.Pass();
+            for (int i = 0; i < turns; i++) news = war.Pass(war.Front);
             return news;
         }
 
@@ -127,8 +128,9 @@ namespace Sam11.Core.Tests
             MusterOrder riders = FromChenliu(war, troops: 1000);
             riders.Branch = Branch.Cavalry;
             Assert.AreEqual(2, war.Plan(riders).Turns, "기병이 빠르다");
-            war.Map.Posts.First(p => p.Id == "liyang").FactionId = "lu";
-            MusterPlan shut = war.Plan(FromChenliu(war));
+            Campaign barred = New();
+            barred.Map.Posts.First(p => p.Id == "liyang").FactionId = "lu";
+            MusterPlan shut = barred.Plan(FromChenliu(barred));
             Assert.IsTrue(shut.Route == null || shut.Route.Posts.All(p => p.FactionId == "wei") && shut.Route.Length > plan.Route.Length);
         }
 
@@ -233,7 +235,7 @@ namespace Sam11.Core.Tests
             RetreatForecast cost = view.PreviewRetreat(view.Unit("wei-4"));
             Assert.AreEqual((true, 700), (cost.Chased, cost.Loss));
             Assert.AreEqual(0, view.PreviewRetreat(view.Unit("wei-3")).Loss);
-            (WorldCity home, int turns) = war.WayHome(view.Unit("wei-3")).Value;
+            (WorldCity home, int turns) = war.WayHome(war.Front, view.Unit("wei-3")).Value;
             Assert.AreEqual("chenliu", home.Id);
             battle.Withdraw("wei-4").Do();
             battle.Withdraw("wei-3").Do();
@@ -311,7 +313,7 @@ namespace Sam11.Core.Tests
             Assert.IsNull(plan.Error);
             Assert.IsNull(war.Send(again));
             Tidings news = Wait(war, plan.Turns);
-            Assert.AreEqual(war.Front, news.Opened);
+            Assert.AreEqual(war.Front, news.Opened.Single());
             FactionView view = war.Front.Battle.ViewFor("wei");
             Assert.AreEqual(1, view.Units.Count(u => u.FactionId == "wei"));
             Assert.AreEqual(3, view.Units.Count(u => u.FactionId == "lu"));

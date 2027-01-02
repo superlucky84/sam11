@@ -15,6 +15,7 @@ namespace Sam11.View
     /// -do "할 일; 할 일": look 열,행,회전,거리 | unit 장수 | cell 열,행 | press 단추 | key 글쇠 | idle (명령하거나 대응할 수 있을 때까지) | wait 초 | fps 초 | shot 이름
     /// city 도시나 길목,거리 | tap 도시나 길목 | plot 도시,땅 번호 (그 땅을 누른다) | pass 턴 (나라 살림만 보낸다)
     /// charge: 내 부대 모두에게 거점으로 진격하라고 맡긴다 | army 장수: 길 위의 그 부대를 누른다
+    /// send 출발 도시,갈 곳: 장수에게 맡겨 꾸린 부대를 보낸다 | visit 싸움터: 그 전장을 펼친다 (모두 영문 id)
     /// turn 글쇠: 진행하고, 대응을 물을 때마다 그 글쇠로 답해 다음 내 차례까지 간다
     /// eye 가로,세로 (화면 비율): 그 자리에 보이는 땅과 거리를 적는다 | zoom 가로,세로,양: 그 자리를 붙잡고 확대한다
     /// drag 시작x,시작y,끝x,끝y (화면 비율): 끌면서 잡은 땅이 마우스에서 얼마나 벗어나는지 잰다
@@ -93,6 +94,18 @@ namespace Sam11.View
                     for (int i = 0; i < int.Parse(with); i++) _field.Cities.Pass();
                     _field.Desk?.Renew();
                     yield return null;
+                    break;
+                case "send":
+                    MusterOrder order = Battlefield.War.Advise(with.Split(',')[0], with.Split(',')[1]);
+                    string error = order == null ? "꾸릴 수 없다" : Battlefield.War.Send(order);
+                    if (error != null) Debug.LogError($"[조작] {with}: {error}");
+                    _field.Armies.Refresh();
+                    _field.Cities.Renew();
+                    break;
+                case "visit":
+                    if (Battlefield.War.FrontAt(with) is Front front) _field.Visit(front);
+                    else Debug.LogError($"[조작] 싸움이 없다: {with}");
+                    yield return new WaitForSecondsRealtime(4);
                     break;
                 case "charge":
                     _field.Desk.Charge();

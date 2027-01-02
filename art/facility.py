@@ -307,6 +307,68 @@ def smithy(seed):
     return m
 
 
+def wheel(m, x, y, r_=.11):
+    """병기의 바퀴. 축은 y쪽이다."""
+    m.tube((x, y - .025, r_), (x, y + .025, r_), r_, r_, DARKWOOD, 10)
+
+
+def workshop(seed):
+    """병기창: 지붕만 있는 긴 작업장, 짜 맞추는 정란, 다 만든 충차와 통나무"""
+    m = City(seed)
+    pad(m, YARD)
+    m.next()                                # 작업장
+    for x in np.linspace(-1.28, .28, 4):
+        for y in (.52, 1.18):
+            m.tube((x, y, 0), (x, y, .46), .034, .030, DARKWOOD, 5, False)
+        m.box((x, .85, .46), (.05, .74, .05), DARKWOOD)
+    m.box((-.50, 1.20, .20), (1.66, .04, .40), PLASTER)
+    gable(m, (-.50, .85, .48), 1.78, .92, .30, TILE, 0, DARKWOOD, .10)
+    for x in (-1.0, -.46, .08):             # 작업대와 깎는 나무
+        m.next()
+        for px in (-.14, .14):
+            m.box((x + px, .78, .07), (.04, .20, .14), MUD)
+        m.tube((x - .22, .78, .17), (x + .22, .78, .17), .036, .036, MUD, 6)
+    m.next()                                # 짜 맞추는 정란: 위로 갈수록 좁은 틀과 반쯤 댄 널
+    cx, cy = .98, .62
+    for sx in (-1, 1):
+        for sy in (-1, 1):
+            m.tube((cx + .27 * sx, cy + .27 * sy, .12), (cx + .17 * sx, cy + .17 * sy, 1.34), .026, .022, DARKWOOD, 5, False)
+            wheel(m, cx + .27 * sx, cy + .32 * sy)
+    for z, s in ((.18, .27), (.56, .24), (.92, .21), (1.30, .18)):
+        for sx in (-1, 1):
+            m.tube((cx + s * sx, cy - s, z), (cx + s * sx, cy + s, z), .018, .018, DARKWOOD, 4, False)
+            m.tube((cx - s, cy + s * sx, z), (cx + s, cy + s * sx, z), .018, .018, DARKWOOD, 4, False)
+    m.box((cx, cy, 1.31), (.44, .44, .025), MUD)
+    m.box((cx, cy, .57), (.46, .46, .02), MUD)
+    m.box((cx, cy - .255, .37), (.48, .02, .34), MUD)      # 앞은 아래만 널을 댔다
+    m.tube((cx - .24, cy - .27, .18), (cx + .24, cy - .24, .92), .013, .013, DARKWOOD, 4, False)
+    m.next()                                # 기대어 둔 사다리
+    for s in (-.07, .07):
+        m.tube((cx - .78, cy + s, 0), (cx - .24, cy + s, 1.10), .013, .012, MUD, 4, False)
+    for t in np.linspace(.1, .9, 8):
+        m.tube((cx - .78 + .54 * t, cy - .07, 1.10 * t), (cx - .78 + .54 * t, cy + .07, 1.10 * t), .009, .009, MUD, 3, False)
+    m.next()                                # 다 만든 충차: 가죽 지붕 아래에 매단 통나무
+    x, y = -.62, -.62
+    for sx in (-.30, .30):
+        for sy in (-.20, .20):
+            wheel(m, x + sx, y + sy)
+            m.tube((x + sx, y + sy * .9, .12), (x + sx, y + sy * .55, .50), .022, .020, DARKWOOD, 5, False)
+    m.box((x, y, .13), (.80, .36, .04), DARKWOOD)
+    gable(m, (x, y, .46), .92, .52, .22, THATCH, 0, DARKWOOD, .05)
+    m.tube((x - .52, y, .28), (x + .66, y, .28), .050, .056, DARKWOOD, 8)
+    m.tube((x + .62, y, .28), (x + .80, y, .28), .066, .030, STONE, 8)
+    for bx, by, n in ((.42, -.62, 4), (.40, -1.20, 3)):       # 쌓아 둔 통나무
+        m.next()
+        for i in range(n):
+            for j in range(n - i):
+                b = by + .115 * j + .057 * i
+                m.tube((bx, b, .055 + .095 * i), (bx + .86, b, .055 + .095 * i), .054, .054, DARKWOOD if (i + j) % 3 else MUD, 7)
+    cart(m, -.20, -1.25, .15), crates(m, -1.30, -1.20, 5), crates(m, .52, 1.30, 4)
+    flag(m, -1.30, -.30)
+    m.next(), tree(m, -1.48, 1.30, 0, .95), m.next(), tree(m, 1.45, -.10, 0, .9)
+    return m
+
+
 def mine(seed):
     """광산: 바위 언덕에 뚫은 갱과 쇳돌 더미"""
     m = City(seed)
@@ -526,7 +588,7 @@ def work(seed):
 
 SITES = {
     'market': lambda: market(1), 'farm': lambda: farm(2), 'paddy': lambda: farm(3, True), 'granary': lambda: granary(4), 'dock': lambda: dock(5), 'quay': lambda: quay(6),
-    'barracks': lambda: barracks(7), 'smithy': lambda: smithy(8), 'mine': lambda: mine(9), 'stable': lambda: horses(10), 'work': lambda: work(11),
+    'barracks': lambda: barracks(7), 'smithy': lambda: smithy(8), 'workshop': lambda: workshop(16), 'mine': lambda: mine(9), 'stable': lambda: horses(10), 'work': lambda: work(11),
     'station': lambda: station(12), 'great_market': lambda: great_market(13), 'great_farm': lambda: great_farm(14), 'great_paddy': lambda: great_farm(15, True),
 }
 

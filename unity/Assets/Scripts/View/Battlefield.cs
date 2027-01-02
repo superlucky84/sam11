@@ -45,14 +45,18 @@ namespace Sam11.View
         public MusterDesk Muster { get; private set; }
         public ArmyDesk Armies { get; private set; }
 
+        internal static Campaign War => _kept.Value.War;
+
         /// <summary>전국 지도에서 대응을 물어 잠시 전장으로 왔으면 돌아갈 곳</summary>
         private (Vector3 Focus, float Yaw, float Distance)? _return;
         private Brushwork _brush;
 
         /// <summary>장면을 다시 열어도 이어지는 천하 (규칙서 RL-118, DC-54)</summary>
         private static (WorldMap Map, Task<Passage> Ways, Task<Domain> Domain, Campaign War)? _kept;
-        /// <summary>장면을 다시 열면 먼저 볼 도시. 없으면 첫 도시</summary>
+        /// <summary>장면을 다시 열면 먼저 볼 내 도시나 길목. 없으면 첫 도시</summary>
         private static string _visit;
+        /// <summary>장면을 다시 열면 전장을 펼칠 싸움터. 없으면 전국 지도만 세운다 (규칙서 RL-449).</summary>
+        private static string _watch;
 
         /// <summary>병사 수의 배율. 성능을 잴 때만 바꾼다.</summary>
         public static float Density = 1;
@@ -75,11 +79,13 @@ namespace Sam11.View
                 // 길을 찾는 데 시간이 걸리므로 땅을 만드는 동안 함께 셈한다.
                 Task<Passage> finding = Task.Run(() => new Passage(map));
                 _kept = (map, finding, Task.Run(() => new Domain(map)), new Campaign(Read, map, () => finding.Result, seed));
+                _watch = _kept.Value.War.Front?.PlaceId;
             }
             (WorldMap world, Task<Passage> ways, Task<Domain> domain, Campaign war) = _kept.Value;
             BattleSite practice = Battles.Chosen;
-            Battle battle = practice == null ? war.Front?.Battle : null;
-            GameData data = practice == null ? war.Front?.Data : GameData.Load(Read, practice.File);
+            Front front = practice == null && _watch != null ? war.FrontAt(_watch) : null;
+            Battle battle = front?.Battle;
+            GameData data = practice == null ? front?.Data : GameData.Load(Read, practice.File);
             if (practice != null) battle = new Battle(data, seed, Battles.Player);
             Castle castle = null;
             Outpost gate = null;
@@ -88,10 +94,10 @@ namespace Sam11.View
             else
             {
                 // 싸움이 없으면 온 땅이 전국 지도다.
-                _land = new Continent(world, ways.Result, null, new WorldPoint(0, 0), Vector3.zero);
+                _land = new Continent(world, ways.Result, null, null, new WorldPoint(0, 0), Vector3.zero);
                 rig.Limit = null;
-                string city = war.Mine.City(_visit ?? "") == null ? war.Mine.Cities[0].Id : _visit;
-                rig.Home = _land.Place(world.Cities.First(c => c.Id == city).At);
+                _visit ??= war.Mine.Cities[0].Id;
+                rig.Home = _land.Place(world.Place(_visit).At);
             }
             _land.Build(transform, art.Ground, art.Water);
             rig.Ground = _land;
@@ -100,33 +106,38 @@ namespace Sam11.View
 
             WorldFaction mine = world.Factions.First(f => f.Id == war.PlayerId);
             Hud = new Hud(document, practice != null ? "연습: " + practice.Name : data != null ? data.Scenario.Name : mine.Name + "군", amount => rig.Zoom(amount), () => Atlas.Toggle(), _brush = new Brushwork(_camera)) { Lasting = practice == null };
-            Atlas = new Atlas(world, ways.Result, domain.Result, _land, new Realm(world, domain.Result, _land), Hud, rig, art, transform, castle, gate, place, c => war.Mine.City(c.Id)?.Land);
+            Atlas = new Atlas(world, ways.Result, domain.Result, _land, new Realm(world, domain.Result, _land), Hud, rig, art, transform, castle, gate, place, id => practice == null && war.FrontAt(id) != null, c => war.Mine.City(c.Id)?.Land);
             if (battle != null)
             {
                 string player = practice == null ? war.PlayerId : Battles.Player;
                 FactionView view = battle.ViewFor(player);
                 rig.Home = Post(view, rig.Home);
                 Director = new Director(data.Scenario, view, _ground, new TrailPaths(_ground, data.Scenario.Map, transform), art, Hud, rig, _camera, Density);
-                Desk = new CommandDesk(battle, data.Scenario, player, Hud, _paint, rig, Director, StartCoroutine, practice == null ? war : null, Open, Leave);
+                Desk = new CommandDesk(battle, data.Scenario, player, Hud, _paint, rig, Director, StartCoroutine, practice == null ? war : null, front, Open, Leave);
             }
             Atlas.Begin = (site, side) =>
             {
                 Battles.Choose(site, side);
                 Open();
             };
-            BuildDesks(war, practice != null);
+            BuildDesks(war, front, practice != null);
             if (first)
             {
                 Hud.Log("내 부대를 누르고 파란 칸이나 적을 누르세요. 명령하지 않은 부대는 맡긴 일을 합니다.", Hud.Dim);
                 Hud.Log("끌기 이동, 휠·두 손가락 확대, 오른쪽 끌기 회전, Tab 다음 부대, Enter 진행", Hud.Dim);
-                Hud.Log("전국 지도(M)에서 내 도시를 누르면 시설을 짓고, 부대를 꾸려 지원군을 보낼 수 있습니다.", Hud.Dim);
+                Hud.Log("전국 지도(M)에서 내 도시를 누르면 시설을 짓고, 부대를 꾸려 길이 닿는 어디든 보낼 수 있습니다.", Hud.Dim);
             }
             if (battle != null)
             {
                 rig.Look(rig.Home, -14, 122, true);
                 Desk.Begin();
             }
-            else Cities.GoTo(_visit ?? war.Mine.Cities[0].Id, true);
+            else if (war.Mine.City(_visit) != null) Cities.GoTo(_visit, true);
+            else
+            {
+                rig.Look(rig.Home, 0, CityDesk.Visit, true);
+                if (war.Armies.FirstOrDefault(a => a.Camped && a.GoalId == _visit) is Army camped) Armies.Pick(camped.Id, false);
+            }
         }
 
         /// <summary>전장을 처음 볼 자리. 정해 둔 자리에 내 부대가 없으면(다시 쳐들어가거나 다른 길로 왔을 때) 내 부대를 본다.</summary>
@@ -146,26 +157,30 @@ namespace Sam11.View
             WorldPost post = world.Posts.FirstOrDefault(p => p.Id == goal.Id);
             Vector3 anchor = Field.Center(goal.Coord);
             bool port = goal is Gate entrance && entrance.IsPort;
-            if (port)
+            if (port && !scenario.Home.HasValue)
             {
                 // 지도의 항구는 강둑에서 떨어져 크게 그리므로, 강둑끼리 맞춰야 전장의 강이 대륙의 강으로 이어진다.
                 float turn = (float)post.Turn * Mathf.Deg2Rad;
                 anchor = new Ground.Quay(goal, scenario.Map).Bank - new Vector3(Mathf.Sin(turn), 0, Mathf.Cos(turn)) * (float)WorldMap.PortRoom;
             }
-            WorldPoint home = post?.At ?? world.Cities.First(c => c.Id == goal.Id).At;
+            WorldPlace spot = world.Place(goal.Id);
+            WorldPoint home = scenario.Home ?? spot.At;
             Vector3 a = Field.Center(Hex.FromOffset(0, scenario.Map.Height - 1)), b = Field.Center(Hex.FromOffset(scenario.Map.Width - 1, 0));
             Rect limit = Rect.MinMaxRect(a.x, a.z, b.x, b.z);
             rig.Limit = limit;
-            _ground = new Ground(scenario, Continent.Passing(world, home, anchor, limit));
+            _ground = new Ground(scenario, scenario.Around == null ? Continent.Passing(world, home, anchor, limit) : null);
             _ground.Build(transform, art.Ground, art.Water);
             _scatter = new Scatter(_ground, scenario, art);
             _paint = new HexPaint(scenario.Map, art.Ground, _ground.River);
-            _land = new Continent(world, ways.Result, _ground, home, anchor);
+            _land = new Continent(world, ways.Result, _ground, spot, home, anchor);
             rig.Home = Field.Center(scenario.Focus);
             Castle castle = null;
             foreach (City city in scenario.Cities)
             {
-                var built = new Castle(world.Cities.First(c => c.Id == city.Id), Field.Center(city.Coord) + Vector3.up * .35f, art, transform);
+                WorldCity real = world.Cities.First(c => c.Id == city.Id);
+                Vector3 at = Field.Center(city.Coord) + Vector3.up * .35f;
+                // 지도에서 떼어 만든 전장의 성은 지도와 같은 쪽을 본다.
+                var built = scenario.Home.HasValue ? new Castle(real, at, _land.Place(real.At), (float)world.Facing(real), art, transform) : new Castle(real, at, at, 0, art, transform);
                 castle ??= built;
             }
             Outpost gate = null;
@@ -175,7 +190,8 @@ namespace Sam11.View
                 // 관문의 앞은 바깥을 본다 (규칙서 RL-427).
                 var pass = new Ground.Pass(goal);
                 Vector3 side = pass.Across;
-                if (Vector3.Dot(Field.Center(Hex.Neighbor(goal.Coord, ((Gate)goal).Facing.Value)) - Field.Center(goal.Coord), side) < 0) side = -side;
+                (double east, double south) = ((Gate)goal).Facing.Value;
+                if (Vector3.Dot(new Vector3((float)east, 0, -(float)south), side) < 0) side = -side;
                 // 모델의 돌바닥은 묻고 전장의 흙을 보인다.
                 gate = new Outpost(world, post, pass.Middle + Vector3.down, Mathf.Atan2(side.x, side.z) * Mathf.Rad2Deg, art, transform);
             }
@@ -183,11 +199,12 @@ namespace Sam11.View
         }
 
         /// <summary>도시, 부대 꾸리기, 길 위의 부대를 다루는 창들을 세우고 서로 잇는다. 창은 한 번에 하나만 열린다.</summary>
-        private void BuildDesks(Campaign war, bool practice)
+        /// <param name="front">전장을 펼친 싸움. 연습이거나 전국 지도만 세웠으면 null</param>
+        private void BuildDesks(Campaign war, Front front, bool practice)
         {
-            Cities = new CityDesk(war, Hud, Atlas, rig, _land, Desk, practice, _art, transform, Leave, Again);
+            Cities = new CityDesk(war, Hud, Atlas, rig, _land, Desk, front, practice, _art, transform, Leave, Again);
             Muster = new MusterDesk(war, Hud, Atlas, rig, _land);
-            Armies = new ArmyDesk(war, Hud, Atlas, rig, _land);
+            Armies = new ArmyDesk(war, Hud, Atlas, rig, _land, front);
             Muster.KeepOff(Cities.Turn);
             void Clear()
             {
@@ -215,42 +232,99 @@ namespace Sam11.View
                 Armies.Refresh();
                 Cities.Renew();
             };
-            Atlas.Offer = (card, city) =>
+            Atlas.Offer = (card, place) =>
             {
-                if (!war.CanStrike(city.Id)) return;
-                bool fighting = war.Front?.PlaceId == city.Id;
-                string from = Muster.Nearest(city.Id);
-                card.Rows.Add((fighting ? "우리 부대가 싸우고 있습니다." : "길이 닿으면 쳐서 빼앗을 수 있습니다.", new List<Choice>
+                string guard = Words.Guard(war.HoldAt(place.Id));
+                if (place.FactionId == war.PlayerId)
                 {
-                    new Choice { Text = fighting ? "지원군 보내기" : "부대를 꾸려 치기", Strong = true, Blocked = from == null ? "이곳까지 갈 길이 없습니다." : null, Do = () => Muster.Begin(from, city.Id) },
-                }));
+                    if (place is WorldPost) card.Lines.Add(guard);
+                    return;
+                }
+                Front here = war.FrontAt(place.Id);
+                if (here != null) card.Rows.Add(("우리 부대가 싸우고 있습니다.", new List<Choice> { new Choice { Text = "전장으로", Strong = true, Do = () => Visit(here) } }));
+                string from = Muster.Nearest(place.Id);
+                WorldPlace barrier = from == null ? war.Mine.Cities.Select(c => war.Barrier(c.Id, place.Id)).FirstOrDefault(p => p != null && Muster.Nearest(p.Id) != null) : null;
+                if (from != null) card.Rows.Add((guard, new List<Choice> { new Choice { Text = here != null ? "지원군 보내기" : "부대를 꾸려 치기", Strong = here == null, Do = () => Muster.Begin(from, place.Id) } }));
+                else if (barrier != null) card.Rows.Add(($"{guard}. 가는 길을 {Korean.Subject(barrier.Name)} 막고 있습니다.", new List<Choice> { new Choice { Text = $"{barrier.Name}부터 치기", Strong = true, Do = () => Muster.Begin(Muster.Nearest(barrier.Id), barrier.Id) } }));
+                else card.Lines.Add(guard + ". 우리 도시에서 갈 길이 없습니다.");
             };
-            Cities.Opened = front => Hud.ShowEnd($"{NameOf(front.PlaceId)} 싸움", $"우리 부대가 {NameOf(front.PlaceId)}에 닿았습니다. 적이 성 밖으로 나와 맞섭니다.", new Choice { Text = "전장으로", Strong = true, Do = Open });
+            Cities.ToField = Armies.Visit = Visit;
+            Cities.Went = news => ShowNews(war, null, news);
             Armies.Refresh();
             if (practice || Desk == null) return;
-            Desk.Passed = () => Cities.Pass().Field;
-            Desk.Ended = end => ShowAftermath(war, end);
+            Tidings latest = null;
+            Desk.Visit = Visit;
+            Desk.Passed = () => (latest = Cities.Pass()).Field;
+            Desk.Turned = () =>
+            {
+                ShowNews(war, null, latest);
+                latest = null;
+            };
+            Desk.Ended = end =>
+            {
+                ShowNews(war, end, latest);
+                latest = null;
+            };
         }
 
-        private static string NameOf(string cityId) => _kept.Value.Map.Cities.First(c => c.Id == cityId).Name;
-
-        /// <summary>나라의 싸움이 끝나고 남은 것을 보여 준다 (규칙서 RL-440, RL-441).</summary>
-        private void ShowAftermath(Campaign war, Aftermath end)
+        /// <summary>그 싸움터로 간다. 이미 전장이 펼쳐져 있으면 그리로 날아가고, 아니면 장면을 다시 연다.</summary>
+        internal void Visit(Front front)
         {
-            string name = NameOf(end.PlaceId);
-            bool won = end.WinnerId == war.PlayerId;
-            var lines = new List<string>();
-            if (won && end.Taken)
+            if (Atlas.Fighting && _watch == front.PlaceId && Battles.Chosen == null)
             {
-                int built = end.City.Sites.Count(s => s.Facility != null);
-                lines.Add($"시설 {built}곳과 금 {end.City.Gold:N0}, 병량 {end.City.Food:N0}을 이어받았습니다.");
-                lines.Add($"이제 성에는 병사 {end.City.Troops:N0}명이 있습니다. 싸움에 시달려 치안은 {end.City.Order}입니다.");
+                Atlas.ToField(rig.Home);
+                return;
             }
-            else lines.Add(won ? $"{Korean.Object(name)} 지켜 냈습니다." : $"{Korean.Object(name)} 빼앗지 못했습니다. 장수들은 가까운 우리 도시로 돌아갑니다.");
-            if (end.FallenId != null) lines.Add($"도시를 모두 잃은 {Korean.Subject(war.Map.Factions.First(f => f.Id == end.FallenId).Name + "군")} 흩어졌습니다!");
+            _watch = front.PlaceId;
+            Open();
+        }
+
+        /// <summary>끝난 싸움과 새로 벌어진 싸움을 창 하나에 모아 알린다 (규칙서 RL-440, RL-441, RL-449).</summary>
+        /// <param name="watched">보고 있던 싸움이 끝났으면 그 결과, 아니면 null</param>
+        /// <param name="news">열흘 사이에 일어난 일. 열흘이 가기 전에 끝났으면 null</param>
+        private void ShowNews(Campaign war, Aftermath watched, Tidings news)
+        {
+            List<Aftermath> ends = (news?.Ended ?? new List<Aftermath>()).Where(e => e != watched).ToList();
+            if (watched != null) ends.Insert(0, watched);
+            List<Front> opened = news?.Opened ?? new List<Front>();
+            if (ends.Count + opened.Count == 0) return;
+            var lines = new List<string>();
+            foreach (Aftermath end in ends) lines.AddRange(Outcome(war, end));
+            foreach (Front front in opened)
+                lines.Add($"우리 부대가 {front.Place.Name}에 닿아 싸움이 벌어졌습니다. " + (front.Battle.ViewFor(war.PlayerId).Units.Any(u => u.Own == null) ? "적이 성 밖으로 나와 맞섭니다." : "적은 성벽 안에서 지킵니다."));
+            Aftermath taken = ends.FirstOrDefault(e => e.Taken && e.WinnerId == war.PlayerId);
+            var choices = opened.Select(f => new Choice { Text = f.Place.Name + " 전장으로", Strong = true, Do = () => Visit(f) }).ToList();
+            if (taken != null)
+                choices.Add(new Choice { Text = taken.City != null ? $"{taken.Place.Name} 다스리기" : $"{taken.Place.Name} 보기", Strong = true, Do = () =>
+                {
+                    (_watch, _visit) = (null, taken.PlaceId);
+                    Open();
+                } });
+            // 보던 싸움이 끝났거나 땅의 주인이 바뀌었으면 장면을 다시 세워야 한다.
+            if (watched != null) choices.Add(new Choice { Text = "나라로 돌아가기", Strong = choices.Count == 0, Do = () =>
+            {
+                (_watch, _visit) = (null, null);
+                Open();
+            } });
+            else choices.Add(new Choice { Text = opened.Count > 0 ? "나중에" : "계속하기", Strong = choices.Count == 0, Do = taken != null ? Open : () => { } });
+            string title = ends.Count + opened.Count > 1 ? "싸움터 소식" : opened.Count > 0 ? $"{opened[0].Place.Name} 싸움" : taken != null ? $"{taken.Place.Name} 점령" : ends[0].WinnerId == war.PlayerId ? "승리" : "패배";
+            Hud.ShowEnd(title, string.Join("\n", lines), choices.ToArray());
+        }
+
+        private IEnumerable<string> Outcome(Campaign war, Aftermath end)
+        {
+            string name = end.Place.Name;
+            bool won = end.WinnerId == war.PlayerId;
             Hud.Log(won ? end.Taken ? $"{Korean.Object(name)} 차지했습니다!" : $"{Korean.Object(name)} 지켰습니다." : $"{name} 싸움에서 졌습니다.", won ? Hud.Gold : Hud.Red);
-            _visit = end.City?.Id;
-            Hud.ShowEnd(won ? end.Taken ? $"{name} 점령" : "승리" : "패배", string.Join("\n", lines), new Choice { Text = end.City != null ? $"{name} 다스리기" : "나라로 돌아가기", Strong = true, Do = Open });
+            if (!won) yield return $"{Korean.Object(name)} 빼앗지 못했습니다. 장수들은 가까운 우리 도시로 돌아갑니다.";
+            else if (!end.Taken) yield return $"{Korean.Object(name)} 지켜 냈습니다.";
+            else if (end.City != null)
+            {
+                yield return $"{Korean.Object(name)} 빼앗아 시설 {end.City.Sites.Count(s => s.Facility != null)}곳과 금 {end.City.Gold:N0}, 병량 {end.City.Food:N0}을 이어받았습니다.";
+                yield return $"이제 성에는 병사 {end.City.Troops:N0}명이 있습니다. 싸움에 시달려 치안은 {end.City.Order}입니다.";
+            }
+            else yield return $"{Korean.Object(name)} 빼앗아 이제 우리 부대가 지나다닙니다. 부대는 그곳에 머물며 다음 명령을 기다립니다.";
+            if (end.FallenId != null) yield return $"도시를 모두 잃은 {Korean.Subject(war.Map.Factions.First(f => f.Id == end.FallenId).Name + "군")} 흩어졌습니다!";
         }
 
         /// <summary>연습을 그만두고 하던 판으로 돌아간다.</summary>
@@ -264,7 +338,7 @@ namespace Sam11.View
         private static void Again()
         {
             _kept = null;
-            _visit = null;
+            _visit = _watch = null;
             Hud.Forget();
             Leave();
         }
@@ -362,7 +436,8 @@ namespace Sam11.View
                 if (!rig.Clicked || Busy) return;
                 Vector2 panel = Hud.ToPanel(at);
                 // 부대를 꾸리는 동안 지도를 누르면 갈 곳을 고르는 것이다.
-                if (Muster.Open) Muster.Tap(Atlas.CityAt(panel, ground));
+                if (Muster.Open) Muster.Tap(Atlas.PlaceAt(panel, ground));
+                else if (Armies.Aiming) Armies.Aim(Atlas.PlaceAt(panel, ground));
                 else if (Armies.Tap(panel)) return;
                 else if (Cities.Tap(panel, ground)) Atlas.Cancel();
                 else

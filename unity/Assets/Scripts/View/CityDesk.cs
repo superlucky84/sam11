@@ -37,6 +37,8 @@ namespace Sam11.View
         private readonly Continent _land;
         /// <summary>벌어진 전투. 없으면 null</summary>
         private readonly CommandDesk _battle;
+        /// <summary>보고 있는 싸움터. 연습이거나 전국 지도만 세웠으면 null</summary>
+        private readonly Front _watched;
         /// <summary>나라와 따로 연습하는 중인지 (규칙서 RL-118)</summary>
         private readonly bool _practice;
         private readonly Action _leave, _again;
@@ -67,8 +69,10 @@ namespace Sam11.View
 
         /// <summary>그 도시에서 부대를 꾸리는 창을 연다.</summary>
         internal Action<string> Muster = city => { };
-        /// <summary>새 싸움이 벌어졌을 때 부른다.</summary>
-        internal Action<Front> Opened = front => { };
+        /// <summary>싸움을 보지 않고 열흘을 보냈을 때, 그사이의 일을 모두 보인 뒤에 부른다.</summary>
+        internal Action<Tidings> Went = news => { };
+        /// <summary>그 싸움터로 간다.</summary>
+        internal Action<Front> ToField = front => { };
         /// <summary>열흘이 갔을 때 부른다.</summary>
         internal Action Passed = () => { };
         /// <summary>다른 창을 닫아야 할 때 부른다.</summary>
@@ -87,11 +91,12 @@ namespace Sam11.View
         /// <param name="battle">벌어진 전투나 연습 전투. 없으면 null</param>
         /// <param name="leave">연습을 그만두고 하던 판으로 돌아간다.</param>
         /// <param name="again">천하를 처음부터 다시 시작한다.</param>
-        public CityDesk(Campaign war, Hud hud, Atlas atlas, CameraRig rig, Continent land, CommandDesk battle, bool practice, Art art, Transform parent, Action leave, Action again)
+        public CityDesk(Campaign war, Hud hud, Atlas atlas, CameraRig rig, Continent land, CommandDesk battle, Front watched, bool practice, Art art, Transform parent, Action leave, Action again)
         {
             _war = war;
             _nation = war.Mine;
             _practice = practice;
+            _watched = watched;
             _leave = leave;
             _again = again;
             _hud = hud;
@@ -257,13 +262,13 @@ namespace Sam11.View
         {
             if (Busy) return;
             if (_battle != null) _battle.EndTurn();
-            else if (Pass().Opened is Front front) Opened(front);
+            else Went(Pass());
         }
 
         /// <summary>열흘이 간다. 전투가 한 턴 지날 때도 함께 부른다.</summary>
         public Tidings Pass()
         {
-            Tidings news = _war.Pass();
+            Tidings news = _war.Pass(_watched);
             IReadOnlyList<CivicEvent> events = news.Civics;
             void Together(CivicEventKind kind, string what)
             {
@@ -283,6 +288,12 @@ namespace Sam11.View
                 _hud.Log(text, Hud.Blue);
                 if (_atlas.Wide) _hud.Notice(text);
             }
+            foreach (Skirmish s in news.Skirmishes.Where(s => s.OwnLost != 0 || s.FoeLost != 0 || s.DefenseLost != 0))
+            {
+                string Lost(int lost) => lost > 0 ? $"(−{lost:N0})" : lost < 0 ? $"(+{-lost:N0})" : "";
+                _hud.Log($"{s.Front.Place.Name} 싸움: 우리 {s.Own:N0}{Lost(s.OwnLost)}, 적 {s.Foe:N0}{Lost(s.FoeLost)}, 성벽 {s.Defense:N0}{Lost(s.DefenseLost)}", Hud.Dim);
+            }
+            _atlas.ShowWars();
             _sure = _restart = false;
             _hands.RemoveAll(id => _nation.Stewards.FirstOrDefault(s => s.Officer.Id == id)?.Task != null || _nation.Stewards.All(s => s.Officer.Id != id));
             if (_hands.Count == 0) _auto = true;
@@ -351,11 +362,15 @@ namespace Sam11.View
                 $"{_nation.City(t.CityId).Name} {What(t)} · {t.TurnsLeft}턴", Hud.Green, (Action)(() => Pick(t.CityId, t.Plot, true)))).ToList();
             foreach (NationCity city in _nation.Cities)
                 rows.AddRange(city.Sites.Where(s => s.Halt != null).Select(s => ("멈춘 공사", $"{city.Name} {What(s)}", Hud.Red, (Action)(() => Pick(city.Id, s.Plot.Index, true)))));
-            rows.AddRange(_war.Armies.Select(a => (a.Officers[0].Name, $"{Korean.Toward(_war.Map.Cities.First(c => c.Id == a.GoalId).Name)} {(a.Returning ? "돌아옴" : "행군")} · {a.TurnsLeft}턴", Hud.Blue, (Action)(() => Follow(a.Id)))));
+            rows.AddRange(_war.Armies.Select(a => (a.Officers[0].Name, a.Camped ? $"{_war.Map.Place(a.GoalId).Name}에 머묾 · 병량 {_war.FoodLasts(a)}턴"
+                : $"{Korean.Toward(_war.Map.Place(a.GoalId).Name)} {(a.Returning ? "돌아옴" : "행군")} · {a.TurnsLeft}턴", Hud.Blue, (Action)(() => Follow(a.Id)))));
             List<Steward> idle = _nation.Stewards.Where(s => s.Task == null).ToList();
             if (idle.Count > 0) rows.Add(("쉬는 중", Names(idle), Hud.Gold, () => Pick(idle[0].CityId, null, true)));
             Hud.Rows(_rows, $"나라 살림 · {Words.Of(_nation.Date)}", rows);
             if (_practice) Hud.AddRow(_modes, "연습 전투 중입니다. 나라의 시간은 멈춰 있고, 진행하면 연습만 한 턴 갑니다.", new List<Choice> { new Choice { Text = "하던 판으로 돌아가기", Do = _leave } });
+            List<Front> others = _practice ? new List<Front>() : _war.Fronts.Where(f => f != _watched).ToList();
+            if (others.Count > 0)
+                Hud.AddRow(_modes, "진행하면 이 싸움터들도 한 턴씩 싸웁니다. 보지 않으면 장수들이 알아서 합니다.", others.Select(f => new Choice { Text = f.Place.Name + " 전장으로", Do = () => ToField(f) }).ToList());
             if (_battle != null) Hud.AddRow(_modes, _practice ? "공격받으면 대응은" : "진행하면 전투도 열흘이 갑니다. 공격받으면 대응은", ModesHere());
             else _hud.ShowDate(Words.Of(_nation.Date), "");
             if (_practice) return;
@@ -447,7 +462,8 @@ namespace Sam11.View
                 {
                     $"금은 달마다 +{ledger.MonthlyGold:N0} ({ledger.TurnsToPay}턴 뒤),  병량은 석 달마다 +{ledger.Harvest:N0} ({ledger.TurnsToHarvest}턴 뒤)",
                     $"병사가 열흘마다 병량 {Korean.Object(ledger.Eaten.ToString("N0"))} 먹습니다." + (ledger.Lasts ? "" : " 추수 전에 병량이 떨어집니다!"),
-                    string.Join("   ", new[] { Branch.Spear, Branch.Halberd, Branch.Bow, Branch.Cavalry }.Select(b => $"{Words.Arms(b)} {city.Weapons[b]:N0}")),
+                    string.Join("   ", new[] { Branch.Spear, Branch.Halberd, Branch.Bow, Branch.Cavalry }.Select(b => $"{Words.Arms(b)} {city.Weapons[b]:N0}")
+                        .Concat(new[] { Branch.Ram, Branch.Belfry }.Where(b => city.Weapons[b] > 0).Select(b => $"{Words.Of(b)} {city.Weapons[b]}대"))),
                     $"병사의 기력 {city.Morale}   성벽 {city.Defense:N0}" + (city.Defense < city.MaxDefense ? $" / {city.MaxDefense:N0} (조금씩 고쳐집니다)" : ""),
                 },
             };
@@ -544,7 +560,7 @@ namespace Sam11.View
             var parts = new List<string>();
             if (plan.MonthlyGold > 0) parts.Add($"달마다 금 +{plan.MonthlyGold:N0}");
             if (plan.Harvest > 0) parts.Add($"추수 +{plan.Harvest:N0}");
-            if (parts.Count == 0) parts.Add(facility.Id == "granary" ? "이웃한 농장이 없음" : facility.Id == "station" ? "부른 장수가 바로 일함" : facility.Id == "barracks" ? "병사를 모음" : facility.Id == "smithy" ? "창·극·노" : facility.Id == "stable" ? "군마" : "");
+            if (parts.Count == 0) parts.Add(facility.Id == "granary" ? "이웃한 농장이 없음" : facility.Id == "station" ? "부른 장수가 바로 일함" : facility.Id == "barracks" ? "병사를 모음" : facility.Id == "smithy" ? "창·극·노" : facility.Id == "workshop" ? "충차·정란" : facility.Id == "stable" ? "군마" : "");
             parts.AddRange(plan.Links.Select(l => l.Link.Name).Distinct());
             return string.Join(" · ", parts);
         }

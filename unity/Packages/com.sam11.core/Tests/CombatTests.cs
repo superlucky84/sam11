@@ -35,7 +35,7 @@ namespace Sam11.Core.Tests
             public int Defense => 3000;
             public int MaxDefense => 3000;
             public bool Thick => false;
-            public int? Facing => null;
+            public (double East, double South)? Facing => null;
             public int Towers => 0;
             public int Chains => 0;
         }

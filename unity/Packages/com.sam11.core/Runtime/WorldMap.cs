@@ -53,18 +53,23 @@ namespace Sam11.Core
         public string Color;
     }
 
-    public sealed class WorldCity
+    /// <summary>빼앗고 지킬 수 있는 곳: 도시와 길목</summary>
+    public abstract class WorldPlace
     {
         public string Id;
         public string Name;
         public string Hanja;
-        /// <summary>이 해에 쓰던 이름이 널리 알려진 이름과 다르면 그 이름과 한자. 같으면 null</summary>
-        public string Then;
         /// <summary>지금의 주인. Campaign만 바꾼다 (DC-54).</summary>
         public string FactionId { get; internal set; }
+        public WorldPoint At;
+    }
+
+    public sealed class WorldCity : WorldPlace
+    {
+        /// <summary>이 해에 쓰던 이름이 널리 알려진 이름과 다르면 그 이름과 한자. 같으면 null</summary>
+        public string Then;
         /// <summary>성의 모습. 앞부분은 지역 양식이고 뒷부분은 번호나 도시 이름이다 (예: plain_1, river_moling).</summary>
         public string Castle;
-        public WorldPoint At;
 
         /// <summary>성의 지역 양식 (capital, plain, river, mountain, frontier, south)</summary>
         public string Style => Castle.Split('_')[0];
@@ -73,22 +78,27 @@ namespace Sam11.Core
     /// <summary>길목의 종류 (규칙서 RL-401)</summary>
     public enum PostKind { Pass, Port }
 
-    /// <summary>산줄기를 가르는 고개의 관문이나, 큰 강의 강둑에 있는 항구 (규칙서 RL-806, RL-807)</summary>
-    public sealed class WorldPost
+    /// <summary>산줄기를 가르는 고개의 관문이나, 큰 강의 강둑에 있는 항구 (규칙서 RL-806, RL-807). 처음의 주인을 따로 적지 않으면 딸린 도시의 주인 것이다 (RL-401).</summary>
+    public sealed class WorldPost : WorldPlace
     {
-        public string Id;
-        public string Name;
-        public string Hanja;
         public PostKind Kind;
         /// <summary>딸린 도시</summary>
         public WorldCity City;
-        /// <summary>지금의 주인. 따로 적지 않으면 처음에는 딸린 도시의 주인 것이다 (규칙서 RL-401). Campaign만 바꾼다.</summary>
-        public string FactionId { get; internal set; }
-        public WorldPoint At;
         /// <summary>관문이면 산줄기를 가르는 골짜기. 항구면 null</summary>
         public IReadOnlyList<WorldPoint> Way;
         /// <summary>관문은 골짜기가 뻗은 방향, 항구는 물 쪽. 북쪽이 0이고 위에서 볼 때 시계 방향이 양수다 (도).</summary>
         public double Turn;
+
+        /// <summary>앞이 보는 방향 (북쪽이 0, 시계 방향). 관문은 딸린 도시의 바깥쪽을, 항구는 물 쪽을 본다.</summary>
+        public double Front
+        {
+            get
+            {
+                if (Kind == PostKind.Port) return Turn;
+                double turn = Turn * Math.PI / 180;
+                return Math.Sin(turn) * (At.X - City.At.X) + Math.Cos(turn) * (At.Z - City.At.Z) > 0 ? Turn : Turn + 180;
+            }
+        }
     }
 
     /// <summary>강이나 산줄기처럼 선을 따라 이어지는 땅</summary>
@@ -169,6 +179,9 @@ namespace Sam11.Core
         public IReadOnlyList<WorldBand> Rivers { get; private set; }
         public IReadOnlyList<WorldBand> Ridges { get; private set; }
         public IReadOnlyList<WorldLake> Lakes { get; private set; }
+
+        /// <summary>그 도시나 길목</summary>
+        public WorldPlace Place(string id) => Cities.Concat<WorldPlace>(Posts).First(p => p.Id == id);
 
         private double _lon, _lat, _reach, _spread, _stretch, _scale;
 

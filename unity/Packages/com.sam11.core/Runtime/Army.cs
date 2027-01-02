@@ -27,10 +27,12 @@ namespace Sam11.Core
         public bool Fresh { get; internal set; }
         /// <summary>싸움터에서 물러났거나 돌아오라는 명령을 받아 제 도시로 오는 중인지</summary>
         public bool Returning { get; internal set; }
+        /// <summary>길목에 머물며 명령을 기다리는지 (규칙서 RL-446). 그 길목이 GoalId다.</summary>
+        public bool Camped { get; internal set; }
 
         public string Name => Officers[0].Name + (Troops > 0 ? " 부대" : Officers.Count > 1 ? " 일행" : "");
 
-        public int TurnsLeft => TurnsFor(Route.Length - Walked, Pace);
+        public int TurnsLeft => Camped ? 0 : TurnsFor(Route.Length - Walked, Pace);
 
         internal static int TurnsFor(double length, double pace) => Math.Max(1, (int)Math.Ceiling(length / pace - 1e-9));
 
@@ -73,6 +75,8 @@ namespace Sam11.Core
         public Route Route;
         /// <summary>닿기까지 걸리는 턴. Route가 없으면 0</summary>
         public int Turns;
+        /// <summary>치러 가서 배를 탄 채 싸움터에 닿는지 (규칙서 RL-437)</summary>
+        public bool Afloat;
         /// <summary>보낸 뒤 도시에 남는 것</summary>
         public int LeftTroops, LeftFood, LeftOfficers;
         /// <summary>장수가 떠나 도시에서 줄어드는 수입</summary>
@@ -82,11 +86,23 @@ namespace Sam11.Core
     /// <summary>부대가 갈 수 있는 곳</summary>
     public sealed class MusterGoal
     {
-        public WorldCity City;
-        /// <summary>쳐서 빼앗을 곳인지. 거짓이면 내 도시다.</summary>
+        public WorldPlace Place;
+        /// <summary>쳐서 빼앗을 곳인지. 거짓이면 내 도시나 길목이다.</summary>
         public bool Hostile;
-        /// <summary>길이 없으면 null</summary>
+        /// <summary>가는 데 드는 힘. 길이 없으면 double.MaxValue</summary>
+        public double Length;
+
+        public bool Reachable => Length < double.MaxValue;
+    }
+
+    /// <summary>길 위의 부대나 머무는 부대를 다른 곳으로 보내면 어떻게 되는지 (규칙서 RL-447)</summary>
+    public sealed class Diversion
+    {
+        /// <summary>보낼 수 없으면 그 이유</summary>
+        public string Error;
         public Route Route;
+        /// <summary>닿기까지 걸리는 턴과, 지닌 병량이 버티는 턴</summary>
+        public int Turns, Lasts;
     }
 
     /// <summary>부대를 꾸리는 계산 (규칙서 RL-430~434). 사람과 AI가 함께 쓴다.</summary>
@@ -109,8 +125,9 @@ namespace Sam11.Core
             List<Steward> hands = order.OfficerIds.Distinct().Select(id => nation.Stewards.First(s => s.Officer.Id == id)).ToList();
             var plan = new MusterPlan { Morale = city.Morale, Route = route, Food = 0, LeftOfficers = nation.Stewards.Count(s => s.CityId == city.Id && !hands.Contains(s)) };
             bool armed = city.Stock.TryGetValue(order.Branch, out int arms);
-            plan.Most = armed ? Math.Min(arms, city.Troops) : city.Troops;
-            plan.Limit = armed && arms < city.Troops ? $"{Arms(order.Branch)} {arms:N0}뿐입니다." : $"{city.Name}의 병사는 {city.Troops:N0}명입니다.";
+            bool engine = order.Branch.IsEngine();
+            plan.Most = engine ? arms > 0 ? city.Troops : 0 : armed ? Math.Min(arms, city.Troops) : city.Troops;
+            plan.Limit = engine && arms == 0 ? $"{Arms(order.Branch)} 없습니다. 병기창에서 만듭니다." : !engine && armed && arms < city.Troops ? $"{Arms(order.Branch)} {arms:N0}뿐입니다." : $"{city.Name}의 병사는 {city.Troops:N0}명입니다.";
             if (hands.Count > 0)
             {
                 Officer commander = hands[0].Officer;
@@ -142,7 +159,7 @@ namespace Sam11.Core
             return plan;
         }
 
-        private static string Arms(Branch branch) => branch == Branch.Spear ? "창이" : branch == Branch.Halberd ? "극이" : branch == Branch.Bow ? "노가" : "군마가";
+        private static string Arms(Branch branch) => branch == Branch.Spear ? "창이" : branch == Branch.Halberd ? "극이" : branch == Branch.Bow ? "노가" : branch == Branch.Ram ? "충차가" : branch == Branch.Belfry ? "정란이" : "군마가";
 
         /// <summary>
         /// 장수에게 맡겨 꾸린 부대 (규칙서 RL-430). 가장 센 부대가 되는 주장과 병과를 고르고, 눈에 띄게 세지는 부장만 더한다. 도시에는 장수 한 명을 남긴다.
@@ -195,7 +212,8 @@ namespace Sam11.Core
 
         /// <summary>지원군이 들어설 칸 (규칙서 RL-437). 온 쪽의 가장자리에서 거점까지 가장 편히 가는 칸이고, 찼으면 가장 가까운 빈칸이다.</summary>
         /// <param name="toward">거점에서 본, 지원군이 오는 쪽 (동쪽, 남쪽)</param>
-        public static HexCoord Entry(IBattlefield field, HexCoord castle, MoveProfile move, (double East, double South) toward)
+        /// <param name="afloat">배를 타고 와서 물 위에 나타나는지</param>
+        public static HexCoord Entry(IBattlefield field, HexCoord castle, MoveProfile move, (double East, double South) toward, bool afloat = false)
         {
             const double Side = .8;
             Dictionary<HexCoord, int> ways = Movement.TravelCostField(field.Map, castle, move);
@@ -204,8 +222,10 @@ namespace Sam11.Core
                 (double x, double y) = Hex.ToPlane(c - castle, 1);
                 return (x * toward.East + y * toward.South) / Math.Sqrt((x * x + y * y) * (toward.East * toward.East + toward.South * toward.South));
             }
-            List<HexCoord> open = Standing(field, move).Where(ways.ContainsKey).ToList();
-            List<HexCoord> edge = open.Where(c => Hex.Directions.Any(d => !field.Map.Contains(c + d))).ToList();
+            bool Rim(HexCoord c) => Hex.Directions.Any(d => !field.Map.Contains(c + d));
+            List<HexCoord> open = afloat ? field.Map.Coords.Where(c => field.Afloat(c) && ways.ContainsKey(c)).ToList() : new List<HexCoord>();
+            if (!open.Any(Rim)) open = Standing(field, move).Where(ways.ContainsKey).ToList();
+            List<HexCoord> edge = open.Where(Rim).ToList();
             double widest = edge.Max(Facing);
             HexCoord gate = edge.Where(c => Facing(c) >= Math.Min(widest, Side)).OrderBy(c => ways[c]).ThenBy(c => c.Q).ThenBy(c => c.R).First();
             return Nearest(field, open, gate);

@@ -16,6 +16,8 @@ namespace Sam11.View
         private readonly GameObject _near, _far;
         /// <summary>전장의 관문이면 참. 전국 지도로 물러나는 동안 다른 길목과 같은 크기로 커진다.</summary>
         private readonly bool _home;
+        /// <summary>다른 거점의 전장 안에 있으면 참. 싸움을 보는 동안에는 감추고, 물러나면 함께 커진다.</summary>
+        private readonly bool _inField;
         /// <summary>전장의 항구가 물과 만나는 강둑. 크기가 바뀌어도 여기에 붙어 있다.</summary>
         private readonly Vector3? _bank;
         /// <summary>항구 모델의 가운데에서 강둑까지 (art/post.py의 SHORE)와, 마당에서 물까지의 높이(DEEP)</summary>
@@ -25,7 +27,7 @@ namespace Sam11.View
 
         /// <summary>전국 지도의 길목</summary>
         public Outpost(WorldMap map, WorldPost post, Continent land, Art art, Transform parent)
-            : this(map, post, land.Place(post.At), Front(post), art, parent, false) { }
+            : this(map, post, land.Place(post.At), (float)post.Front, art, parent, false) => _inField = land.InField(post.At);
 
         /// <summary>전장의 관문</summary>
         /// <param name="front">앞이 보는 방향 (북쪽이 0)</param>
@@ -59,15 +61,6 @@ namespace Sam11.View
             }
         }
 
-        /// <summary>앞이 보는 방향 (북쪽이 0). 관문은 딸린 도시의 바깥쪽을, 항구는 물 쪽을 본다.</summary>
-        public static float Front(WorldPost post)
-        {
-            if (post.Kind == PostKind.Port) return (float)post.Turn;
-            double turn = post.Turn * Mathf.Deg2Rad;
-            bool outward = System.Math.Sin(turn) * (post.At.X - post.City.At.X) + System.Math.Cos(turn) * (post.At.Z - post.City.At.Z) > 0;
-            return (float)post.Turn + (outward ? 0 : 180);
-        }
-
         /// <summary>서쪽 산의 관문은 막돌로 쌓고, 장강의 항구는 흰 벽이다.</summary>
         public static string Model(WorldMap map, WorldPost post) => post.Kind == PostKind.Pass
             ? post.City.Style == "mountain" || post.City.Style == "frontier" ? "pass_2" : "pass_1"
@@ -75,7 +68,9 @@ namespace Sam11.View
 
         public void Follow(float distance)
         {
-            float scale = _home ? Castle.Near(InField, distance) : Castle.Scale(distance);
+            bool shown = !_inField || distance > CameraRig.Wide;
+            if (_root.gameObject.activeSelf != shown) _root.gameObject.SetActive(shown);
+            float scale = _home || _inField ? Castle.Near(InField, distance) : Castle.Scale(distance);
             _root.localScale = Vector3.one * scale;
             if (_bank.HasValue)
                 _root.position = _bank.Value - _root.right * (Shore * scale) + Vector3.up * (Ground.WaterLevel + Drop * scale);

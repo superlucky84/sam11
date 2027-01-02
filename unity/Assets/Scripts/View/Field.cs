@@ -6,7 +6,7 @@ namespace Sam11.View
     /// <summary>헥스 좌표와 Unity 공간을 잇는다. 1단위는 1미터이고 북쪽이 +z다 (DC-34).</summary>
     public static class Field
     {
-        public const float HexSize = 9f;
+        public const float HexSize = (float)FieldMaker.CellSize;
         public const float HexWidth = 15.588457f;
 
         public static Vector3 Center(HexCoord c)

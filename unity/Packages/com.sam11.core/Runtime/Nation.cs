@@ -24,29 +24,53 @@ namespace Sam11.Core
         public double Left { get; internal set; }
     }
 
-    public sealed class NationCity
+    /// <summary>병사와 성벽으로 지키는 거점 하나. 도시와 길목이 함께 쓴다 (DC-55).</summary>
+    public abstract class Hold
+    {
+        public abstract WorldPlace Seat { get; }
+        public int Troops { get; internal set; }
+        public int Defense { get; internal set; }
+        public int MaxDefense { get; internal set; }
+        public bool Thick { get; internal set; }
+        /// <summary>싸움이 벌어졌는지. 그동안 성벽이 저절로 고쳐지지 않고 수비병도 차지 않는다.</summary>
+        public bool Besieged { get; internal set; }
+
+        public string Id => Seat.Id;
+        public string Name => Seat.Name;
+
+        /// <summary>열흘 동안 성벽을 고친다 (규칙서 RL-443).</summary>
+        internal void Mend(double share)
+        {
+            if (!Besieged) Defense = Math.Min(MaxDefense, Defense + (int)Math.Floor(MaxDefense * share + .5));
+        }
+    }
+
+    /// <summary>길목의 수비병과 성벽 (규칙서 RL-446)</summary>
+    public sealed class Garrison : Hold
+    {
+        public WorldPost Post { get; internal set; }
+        /// <summary>온전한 수비병</summary>
+        public int Full { get; internal set; }
+
+        public override WorldPlace Seat => Post;
+    }
+
+    public sealed class NationCity : Hold
     {
         public WorldCity Place { get; internal set; }
+        public override WorldPlace Seat => Place;
         public CityLand Land { get; internal set; }
         public int Gold { get; internal set; }
         public int Food { get; internal set; }
-        public int Troops { get; internal set; }
         /// <summary>치안 (0~100)</summary>
         public int Order { get; internal set; }
         /// <summary>병사의 기력. 여기서 꾸린 부대는 이 기력으로 나간다 (규칙서 RL-434).</summary>
         public int Morale { get; internal set; }
-        public int Defense { get; internal set; }
-        public int MaxDefense { get; internal set; }
-        public bool Thick { get; internal set; }
-        /// <summary>성에서 싸움이 벌어졌는지. 그동안 성벽이 저절로 고쳐지지 않는다.</summary>
-        public bool Besieged { get; internal set; }
+        /// <summary>병과마다의 무기와, 병기의 수</summary>
         public IReadOnlyDictionary<Branch, int> Weapons => Stock;
         public IReadOnlyList<Site> Sites { get; internal set; }
 
         internal readonly Dictionary<Branch, int> Stock = new Dictionary<Branch, int>();
-
-        public string Id => Place.Id;
-        public string Name => Place.Name;
     }
 
     /// <summary>나라 살림을 맡을 수 있는 장수. 부대를 이끌고 나간 장수는 들어 있지 않다.</summary>
@@ -186,6 +210,7 @@ namespace Sam11.Core
                 };
                 foreach (Branch branch in new[] { Branch.Spear, Branch.Halberd, Branch.Bow, Branch.Cavalry })
                     city.Stock[branch] = c["weapons"][branch.ToString().ToLowerInvariant()].AsInt;
+                city.Stock[Branch.Ram] = city.Stock[Branch.Belfry] = 0;
                 foreach (JsonValue f in c["facilities"].Items) Settle(city, Find(f.AsString));
                 _cities.Add(city);
                 _stewards.AddRange(c["officerIds"].Items.Select(o => new Steward
@@ -202,7 +227,7 @@ namespace Sam11.Core
         {
             city.Troops -= army.Troops;
             city.Food -= army.Food;
-            if (city.Stock.ContainsKey(army.Branch)) city.Stock[army.Branch] -= army.Troops;
+            if (city.Stock.ContainsKey(army.Branch)) city.Stock[army.Branch] -= Uses(army);
             _stewards.RemoveAll(s => army.Officers.Contains(s.Officer));
         }
 
@@ -213,9 +238,12 @@ namespace Sam11.Core
             if (!counted) city.Troops += army.Troops;
             if (army.Troops > 0) city.Morale = Round(((double)city.Morale * (city.Troops - army.Troops) + army.Morale * army.Troops) / city.Troops);
             city.Food += army.Food;
-            if (city.Stock.ContainsKey(army.Branch)) city.Stock[army.Branch] += army.Troops;
+            if (city.Stock.ContainsKey(army.Branch)) city.Stock[army.Branch] += Uses(army);
             _stewards.AddRange(army.Officers.Select(o => new Steward { Officer = o, CityId = city.Id }));
         }
+
+        /// <summary>부대가 쓰는 무기의 수. 병기는 한 대다 (규칙서 RL-451).</summary>
+        private static int Uses(Army army) => army.Branch.IsEngine() ? Math.Min(1, army.Troops) : army.Troops;
 
         /// <summary>도시를 잃는다. 짓던 것은 멈춘 공사로 남는다 (규칙서 RL-440).</summary>
         /// <returns>그 도시에 있다가 쫓겨난 장수</returns>
@@ -468,15 +496,20 @@ namespace Sam11.Core
             if (site != null && ready) amount *= Bonus(site, job.Facility, city, Standing);
             if (job.Yield == Yield.Troops) amount *= OrderShare(city) * TraitFactor(city, "recruitMultiplier", hands, cityId);
             else if (job.Yield != Yield.Order && job.Yield != Yield.Morale) amount *= TraitFactor(city, "weaponYieldMultiplier", hands, cityId);
+            if (job.Single) amount = 1;
             return new CivicPlan
             {
                 Error = !ready ? $"{Korean.Subject(job.Facility?.Name ?? "도시")} 있어야 합니다." : TaskAt(cityId, plot) != null ? "이미 일을 하고 있습니다."
                     : job.Yield == Yield.Order && city.Order >= 100 ? "치안이 더 오르지 않습니다."
                     : job.Yield == Yield.Morale && city.Troops == 0 ? "훈련할 병사가 없습니다." : job.Yield == Yield.Morale && city.Morale >= 100 ? "기력이 더 오르지 않습니다." : Trouble(city, job.Gold, hands),
-                Gold = job.Gold, Travels = travels, Turns = job.Turns + (travels ? 1 : 0), OrderLoss = job.Order, Left = Leaving(hands, cityId),
-                Amount = job.Yield == Yield.Order ? Math.Min(100 - city.Order, Round(amount)) : job.Yield == Yield.Morale ? Math.Min(100 - city.Morale, Round(amount)) : Round(amount / 10) * 10,
+                Gold = job.Gold, Travels = travels, Turns = (int)Math.Ceiling(job.Turns / Pace(city, job, hands) - 1e-9) + (travels ? 1 : 0), OrderLoss = job.Order, Left = Leaving(hands, cityId),
+                Amount = job.Yield == Yield.Order ? Math.Min(100 - city.Order, Round(amount)) : job.Yield == Yield.Morale ? Math.Min(100 - city.Morale, Round(amount)) : job.Single ? 1 : Round(amount / 10) * 10,
             };
         }
+
+        /// <summary>열흘에 나아가는 일의 양. 하나씩 만드는 일은 솜씨가 좋을수록 빨리 끝나고, 다른 일은 많이 얻는다.</summary>
+        private double Pace(NationCity city, Job job, IReadOnlyList<Steward> hands) => !job.Single || hands.Count == 0 ? 1
+            : (.5 + Civics.Of(job.Talent, hands[0].Officer.Stats) / 100.0) * TraitFactor(city, "weaponYieldMultiplier", hands, city.Id);
 
         /// <returns>맡길 수 없으면 그 이유, 맡겼으면 null</returns>
         public string Begin(string cityId, int? plot, string jobId, string officerId)
@@ -484,7 +517,8 @@ namespace Sam11.Core
             CivicPlan plan = PlanJob(cityId, plot, jobId, officerId);
             if (plan.Error != null) return plan.Error;
             Job job = Rules.Jobs.First(j => j.Id == jobId);
-            return Begin(City(cityId), plan, new Undertaking { Plot = plot, Job = job, Hands = Hands(new[] { officerId }), Left = job.Turns, Pace = 1 });
+            List<Steward> hands = Hands(new[] { officerId });
+            return Begin(City(cityId), plan, new Undertaking { Plot = plot, Job = job, Hands = hands, Left = job.Turns, Pace = Pace(City(cityId), job, hands) });
         }
 
         // ── 장수 자동 고르기 (규칙서 RL-517) ─────────────────────────────
@@ -685,7 +719,7 @@ namespace Sam11.Core
                     events.Add(new CivicEvent { Kind = CivicEventKind.Harvest, CityId = city.Id, Amount = food, Text = $"{city.Name}에서 병량 {Korean.Object(food.ToString("N0"))} 거두었습니다." });
                 }
                 city.Order = Clamp(city.Order + regen - (Date.IsPayday ? Rules.OrderDrift : 0));
-                if (!city.Besieged) city.Defense = Math.Min(city.MaxDefense, city.Defense + Round(city.MaxDefense * Rules.War.WallRepair));
+                city.Mend(Rules.War.WallRepair);
                 if (Date.IsPayday && city.Order < Rules.BanditsBelow && _rng.Chance((Rules.BanditsBelow - city.Order) * Rules.BanditsPerPoint)) Raid(city, events);
             }
             return events;
@@ -746,7 +780,7 @@ namespace Sam11.Core
             {
                 Branch branch = (Branch)Enum.Parse(typeof(Branch), task.Job.Yield.ToString());
                 city.Stock[branch] += task.Amount;
-                got = $"{(branch == Branch.Spear ? "창" : branch == Branch.Halberd ? "극" : branch == Branch.Bow ? "노" : "군마")} {task.Amount:N0}{(branch == Branch.Cavalry ? "마리를 길렀습니다." : "자루를 만들었습니다.")}";
+                got = branch.IsEngine() ? $"{(branch == Branch.Ram ? "충차" : "정란")} 한 대를 만들었습니다." : $"{(branch == Branch.Spear ? "창" : branch == Branch.Halberd ? "극" : branch == Branch.Bow ? "노" : "군마")} {task.Amount:N0}{(branch == Branch.Cavalry ? "마리를 길렀습니다." : "자루를 만들었습니다.")}";
             }
             events.Add(new CivicEvent { Kind = CivicEventKind.Done, CityId = city.Id, Plot = task.Plot, Amount = task.Amount, Text = $"{Korean.Subject(who)} {city.Name}에서 {got}" });
         }

@@ -35,7 +35,7 @@ namespace Sam11.Core
         /// <summary>성벽이 두꺼워 맨손으로는 잘 허물지 못하는지 (규칙서 RL-409)</summary>
         bool Thick { get; }
         /// <summary>관문이 보는 방향 (Hex.Directions의 번호). 성과 항구는 null (규칙서 RL-427)</summary>
-        int? Facing { get; }
+        (double East, double South)? Facing { get; }
         /// <summary>남은 재료로 지을 수 있는 화살탑과 쇠사슬의 수 (규칙서 RL-416)</summary>
         int Towers { get; }
         int Chains { get; }
@@ -110,8 +110,8 @@ namespace Sam11.Core
         public static bool Behind(this ICastle castle, HexCoord coord)
         {
             if (!castle.Facing.HasValue) return false;
-            HexCoord front = Hex.Directions[castle.Facing.Value], off = coord - castle.Coord;
-            return 2 * (off.Q * front.Q + off.R * front.R) + off.Q * front.R + off.R * front.Q < 0;
+            (double x, double y) = Hex.ToPlane(coord - castle.Coord, 1);
+            return x * castle.Facing.Value.East + y * castle.Facing.Value.South < -1e-6;
         }
 
         /// <summary>그 칸에 서면 배를 탄 것인지 (규칙서 RL-411)</summary>

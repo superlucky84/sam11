@@ -51,10 +51,11 @@ namespace Sam11.View
         public Rect Area { get; }
 
         /// <param name="field">전장의 자세한 땅. 싸움이 없으면 null이고, 온 땅을 똑같이 그린다.</param>
-        /// <param name="home">전장의 거점이 지도에서 있는 자리. 도시이거나 길목이다.</param>
+        /// <param name="goal">싸우는 도시나 길목. 싸움이 없으면 null</param>
+        /// <param name="home">전장의 거점이 지도에서 있는 자리. 물가의 거점은 지도에 그린 자리보다 강에 가깝다.</param>
         /// <param name="anchor">장면에서 그 거점이 선 자리. home과 겹친다.</param>
         /// <param name="ways">땅에 낼 길</param>
-        public Continent(WorldMap map, Passage ways, Ground field, WorldPoint home, Vector3 anchor)
+        public Continent(WorldMap map, Passage ways, Ground field, WorldPlace goal, WorldPoint home, Vector3 anchor)
         {
             _field = field;
             _shift = new Vector2(anchor.x - (float)home.X, anchor.z - (float)home.Z);
@@ -103,7 +104,7 @@ namespace Sam11.View
             using var all = new NativeArray<float2>(points.ToArray(), Allocator.TempJob);
             using var wide = new NativeArray<float>(halves.ToArray(), Allocator.TempJob);
             using var lakes = new NativeArray<float3>(map.Lakes.Select(l => new float3(Flat(l.At), (float)l.Radius)).ToArray(), Allocator.TempJob);
-            List<WorldCity> others = map.Cities.Where(c => field == null || c.At.DistanceTo(home) > 1).ToList();
+            List<WorldCity> others = map.Cities.Where(c => c != goal).ToList();
             using var cities = new NativeArray<float3>(others.Select(c => new float3(Flat(c.At), Yard(c))).ToArray(), Allocator.TempJob);
             using var coast = new NativeArray<float>(_shore, Allocator.TempJob);
             using var height = new NativeArray<float>(_height.Length, Allocator.TempJob, NativeArrayOptions.UninitializedMemory);
@@ -204,6 +205,9 @@ namespace Sam11.View
 
         /// <summary>지도의 자리를 장면의 땅 위로 옮긴다.</summary>
         public Vector3 Place(WorldPoint p) => On((float)p.X + _shift.x, (float)p.Z + _shift.y);
+
+        /// <summary>전장의 자세한 땅 안에 드는 자리인지. 싸움을 보는 동안에는 그곳의 다른 성과 길목을 감춘다.</summary>
+        public bool InField(WorldPoint p) => _field != null && _field.Area.Contains(new Vector2((float)p.X, (float)p.Z) + _shift);
 
         public WorldPoint ToMap(Vector3 scene) => new WorldPoint(scene.x - _shift.x, scene.z - _shift.y);
 
@@ -427,7 +431,14 @@ namespace Sam11.View
             int z0 = Mathf.FloorToInt((f.yMin - Seam - Area.yMin) / Cell), z1 = Mathf.CeilToInt((f.yMax + Seam - Area.yMin) / Cell);
             // 가장자리에서 거울처럼 되비추면 높이가 이어지면서도 가장자리의 모양이 바깥으로 길게 늘어나지 않는다.
             float Mirror(float v, float min, float max) => v < min ? 2 * min - v : v > max ? 2 * max - v : v;
+            var raw = (float[])_height.Clone();
             _sunk = (float[])_height.Clone();
+            float Raw(Vector2 p)
+            {
+                float fx = (p.x - Area.xMin) / Cell, fz = (p.y - Area.yMin) / Cell;
+                int ix = (int)fx, n = (int)fz * _nx + ix;
+                return Mathf.Lerp(Mathf.Lerp(raw[n], raw[n + 1], fx - ix), Mathf.Lerp(raw[n + _nx], raw[n + _nx + 1], fx - ix), fz - (int)fz);
+            }
             float[] wet = Wet(x0, x1, z0, z1);
             for (int z = z0; z <= z1; z++)
             for (int x = x0; x <= x1; x++)
@@ -436,14 +447,24 @@ namespace Sam11.View
                 var at = new Vector2(Area.xMin + x * Cell, Area.yMin + z * Cell);
                 var inside = new Vector2(Mirror(at.x, f.xMin, f.xMax), Mirror(at.y, f.yMin, f.yMax));
                 var edge = new Vector2(Mathf.Clamp(at.x, f.xMin, f.xMax), Mathf.Clamp(at.y, f.yMin, f.yMax));
-                float away = Vector2.Distance(at, edge), near = 1 - Smooth(0, Seam, away);
+                float away = Vector2.Distance(at, edge), near = 1 - Smooth(0, _field.Mapped ? 90 : Seam, away);
                 // 전장의 산을 되비춘 것이 이웃 성이나 강을 덮지 않게 한다. 전장에 맞닿은 곳은 그대로 맞춘다.
                 float flow = wet[(z - z0) * (x1 - x0 + 1) + x - x0], open = flow;
                 foreach ((Vector2 city, float yard) in yards) open = Mathf.Max(open, Smooth(yard * 1.75f, yard, Vector2.Distance(at, city)));
                 near = Mathf.Min(near, Mathf.Max(1 - open, 1 - Smooth(0, Mathf.Lerp(70, 16, flow), away)));
                 float reflected = _field.Height(inside.x, inside.y), rim = _field.Height(edge.x, edge.y);
                 // 가장자리와 나란히 흐르는 강을 되비추면 강이 하나 더 생긴다. 가장자리를 넘어가는 강만 이어 준다.
-                if (_height[k] > 0 && (rim > 0 || _field.Passes(inside))) reflected = Mathf.Max(reflected, Mathf.Min(rim, 1));
+                // 지도에서 떼어 낸 전장은 산과 강이 이미 이어져 있다. 되비추지 않고 가장자리에서 어긋난 만큼만 맞춘다.
+                if (_field.Mapped)
+                {
+                    float was = Raw(edge);
+                    reflected = raw[k] + rim - was;
+                    // 뭍에서는 높이의 비로 맞춘다. 차이로 맞추면 산 옆의 낮은 땅이 물에 잠겨 없던 못이 생긴다.
+                    if (raw[k] > Ground.WaterLevel && rim > Ground.WaterLevel)
+                        reflected = Mathf.Max(was > 0 ? (raw[k] + 4) * (rim + 4) / (was + 4) - 4 : reflected, Mathf.Min(raw[k], 1));
+                    inside = edge;
+                }
+                else if (_height[k] > 0 && (rim > 0 || _field.Passes(inside))) reflected = Mathf.Max(reflected, Mathf.Min(rim, 1));
                 _height[k] = Mathf.Lerp(_height[k], reflected, near);
                 _mask[k] = Color.Lerp(_mask[k], _field.Mask(inside.x, inside.y), near);
                 _extra[k] *= 1 - near;
