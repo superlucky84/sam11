@@ -615,7 +615,7 @@ Files:
 
 ## Phase 20 — Unity 첫 전투판: 규칙과 화면을 함께 (진행 중)
 
-Refs: RQ-20, RQ-21, RQ-22, RQ-24, RQ-25, RQ-27, RQ-29, RQ-30, RQ-31, RQ-32, RQ-33, RQ-34, RQ-35, RQ-36, DC-21, DC-22, DC-23, DC-24, DC-25, DC-27, DC-28, DC-30, DC-32, DC-33, DC-34, DC-35, DC-36, DC-37, DC-38, DC-39, DC-40, DC-41, DC-42, DC-43, DC-44, M-21, M-22, M-24, M-25, M-27, M-29, M-30, M-31, M-32, M-33, M-34, M-35, M-36, M-37
+Refs: RQ-20, RQ-21, RQ-22, RQ-24, RQ-25, RQ-27, RQ-29, RQ-30, RQ-31, RQ-32, RQ-33, RQ-34, RQ-35, RQ-36, RQ-37, DC-21, DC-22, DC-23, DC-24, DC-25, DC-27, DC-28, DC-30, DC-32, DC-33, DC-34, DC-35, DC-36, DC-37, DC-38, DC-39, DC-40, DC-41, DC-42, DC-43, DC-44, DC-45, M-21, M-22, M-24, M-25, M-27, M-29, M-30, M-31, M-32, M-33, M-34, M-35, M-36, M-37, M-38
 
 진입 조건은 Phase 19 완료다. 엔진을 다 만든 뒤 화면을 붙이지 않고, 작은 전투 하나를 규칙과 화면까지 함께 만들어 일찍 해 본다.
 
@@ -629,6 +629,7 @@ Refs: RQ-20, RQ-21, RQ-22, RQ-24, RQ-25, RQ-27, RQ-29, RQ-30, RQ-31, RQ-32, RQ-3
 - [x] Phase 20-7: 도시마다 다른 성을 만든다. 지역 양식 여섯과 이름난 도시의 건물, 성 밖의 밭·마을·나루를 블렌더 코드로 만들고, 전국 지도에서 성을 크게 보여 준다(RQ-35, DC-43).
 - [x] Phase 20-8: 전국 지도에서 내 도시의 땅에 시설을 짓는다. 땅의 종류, 시설의 이어짐, 수입과 병량, 병사와 무기, 치안을 엔진에 만들고, 시설 모델과 명령 화면을 붙인다(RL-501~516, RQ-36, DC-44).
 - [x] Phase 20-9: 일을 맡을 장수를 도시 상황에 맞게 자동으로 고른다. 사용자가 시설과 일을 정하면 사람 수와 장수를 골라 까닭과 함께 보여 주고, 직접 바꿀 수 있게 한다(RL-517, RQ-36).
+- [x] Phase 20-10: 전국 지도의 정보창을 왼쪽으로 옮기고, 끌어서 옮기기와 접기를 넣는다. 오른쪽 위의 기록을 한 줄로 접을 수 있게 한다(RQ-37, DC-45).
 - [ ] 지형이 만드는 전법, 계략, 불, 성의 사격을 데이터 파일 기반으로 구현한다.
 - [ ] 병과 숙련과 진화(규칙서 15장)를 기병과 노병에서 시험한다. 노병의 단계별 효과는 만들기 전에 규칙서에 먼저 적는다.
 - [ ] 둑, 언 강, 진창, 불탄 숲을 칸의 상태로 구현한다.
@@ -1404,6 +1405,33 @@ Files:
 - `unity/Packages/com.sam11.core/Runtime/Civics.cs` (modified)
 - `unity/Packages/com.sam11.core/Runtime/Nation.cs` (modified)
 - `unity/Packages/com.sam11.core/Tests/NationTests.cs` (modified)
+
+### Phase 20-10 결과 (2027-01-02)
+
+도시를 누르면 뜨는 정보창이 화면 가운데를 가려 불편하다는 사용자 의견을 받았다.
+
+- **처음 뜨는 자리**: 왼쪽 목록의 옆(220)에서 왼쪽 목록의 아래(16)로 옮겼다. 창이 길거나 목록이 길어 겹치면 전처럼 목록 옆에 뜬다.
+- **끌기**: 단추가 아닌 곳이면 어디를 잡아도 끌린다. 화면 밖으로 나가지 않고, [진행] 칸과 겹치면 비켜난다. 도시·땅·시설·나라 창이 옮긴 자리를 함께 쓴다.
+- **접기**: 이름과 금·병량·병사·치안만 남는다. 접은 채로 [진행]해도 그대로이고, 다른 도시나 땅을 누르면 펴진다.
+- **기록**: 오른쪽 위의 [접기]를 누르면 마지막 한 줄만 보인다. 접어도 기록은 쌓여서, 펴면 전처럼 아홉 줄까지 보인다. 전장과 전국 지도가 같은 기록을 쓴다.
+- **화면을 보고 고친 것**: 창을 오른쪽 아래로 끌면 [진행] 칸이 창의 단추를 덮던 것.
+- **확인**: 명령줄 시험 99개, Unity 시험 141개 통과. 새 시험은 옮긴 자리를 저장하고 그대로 읽는지, 저장한 것이 깨졌을 때 정해진 자리로 돌아가는지 따진다. M4 앱에서 네 귀퉁이로 끌고 접는 것을 눈으로 보았다.
+- **미검증**: 게임을 껐다 켰을 때 자리와 접은 상태가 그대로인지는 앱으로 확인하지 않았다. 실제 마우스와 트랙패드의 느낌은 사용자 확인 대기.
+- **알려진 점**: 전장의 부대 카드는 옮기거나 접을 수 없다. 창을 왼쪽 위나 오른쪽 위로 끌면 목록이나 기록을 가릴 수 있다.
+
+Files:
+- `docs/DESIGN.md` (modified)
+- `docs/IMPLEMENT.md` (modified)
+- `docs/MANUAL_TEST_CHECKLIST.md` (modified)
+- `docs/REQUIREMENTS.md` (modified)
+- `handsoff.md` (modified)
+- `unity/Assets/Scripts/Tests/PaneTests.cs` (added)
+- `unity/Assets/Scripts/Tests/PaneTests.cs.meta` (added)
+- `unity/Assets/Scripts/View/Atlas.cs` (modified)
+- `unity/Assets/Scripts/View/CityDesk.cs` (modified)
+- `unity/Assets/Scripts/View/Hud.cs` (modified)
+- `unity/Assets/Scripts/View/Pane.cs` (added)
+- `unity/Assets/Scripts/View/Pane.cs.meta` (added)
 
 ## Phase 21 — C# 규칙 엔진 2: 거점·내정·인물·작전·외교·AI (예정)
 

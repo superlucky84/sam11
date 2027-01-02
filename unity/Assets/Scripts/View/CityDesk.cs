@@ -36,7 +36,8 @@ namespace Sam11.View
         private readonly Continent _land;
         private readonly CommandDesk _battle;
         private readonly Dictionary<string, Estate> _estates;
-        private readonly VisualElement _card, _turn, _rows, _modes;
+        private readonly Pane _card;
+        private readonly VisualElement _turn, _rows, _modes;
         private readonly Button _go;
         private readonly List<Tag> _tags = new List<Tag>();
 
@@ -52,6 +53,8 @@ namespace Sam11.View
         private string _why;
         /// <summary>카드가 놓인 뒤 고른 땅이 가렸는지 살필 때까지 남은 화면 수</summary>
         private int _look;
+        /// <summary>새로 누른 것이라 접힌 창을 편다.</summary>
+        private bool _fresh;
         /// <summary>허물거나 그만두기를 한 번 눌러 다시 묻는 중인지</summary>
         private bool _sure;
 
@@ -66,9 +69,11 @@ namespace Sam11.View
             _land = land;
             _battle = battle;
             _estates = nation.Cities.ToDictionary(c => c.Id, c => new Estate(c, land, art, parent));
-            _card = Hud.Box(hud.Root, Atlas.CardLeft, null, null, 16);
+            _card = new Pane(hud, hud.CardSpot, atlas.List);
             _turn = Hud.Box(hud.Root, null, null, 16, 16);
             _turn.style.width = 300;
+            hud.CardSpot.Keep = _turn;
+            _turn.RegisterCallback<GeometryChangedEvent>(_ => _card.Place());
             _turn.style.backgroundColor = Hud.Thick;
             Hud.Pad(_turn, 12, 10);
             _rows = new VisualElement();
@@ -129,6 +134,7 @@ namespace Sam11.View
             // 아래쪽 땅이 카드에 덜 가리게 성을 조금 위에 둔다.
             if (fly && (_rig.Distance > 900 || !Seen(city))) _rig.Fly(_land.Place(_nation.City(city).Place.At) + Vector3.back * 26, 0, Visit);
             Start();
+            _fresh = true;
             Refresh();
             return true;
         }
@@ -232,8 +238,8 @@ namespace Sam11.View
         private void Refresh()
         {
             foreach (Estate estate in _estates.Values) estate.Refresh();
-            _card.Clear();
-            if (City != null) _card.Add(Hud.Build(!_plot.HasValue ? CityCard(City) : City.Sites[_plot.Value] is Site site && site.Facility == null ? EmptyCard(City, site) : SiteCard(City, City.Sites[_plot.Value])));
+            _card.Show(City == null ? null : !_plot.HasValue ? CityCard(City) : City.Sites[_plot.Value] is Site site && site.Facility == null ? EmptyCard(City, site) : SiteCard(City, City.Sites[_plot.Value]), _fresh);
+            _fresh = false;
             _atlas.ShowList();
             ShowTags();
             ShowTurn();
@@ -551,8 +557,12 @@ namespace Sam11.View
         {
             Vector3 at = _estates[_city].At(_plot.Value), v = camera.WorldToScreenPoint(at);
             if (!_hud.Covers(v)) return;
-            float left = _card.worldBound.xMax / _hud.Root.layout.width;
-            _rig.Uncover(at, at, Rect.MinMaxRect(left + .06f, .34f, .94f, .86f));
+            // 창이 왼쪽에 있으면 그 오른쪽, 오른쪽에 있으면 목록과 창 사이로 옮긴다.
+            float all = _hud.Root.layout.width, left = .17f, right = .94f;
+            Rect card = _card.Box.worldBound;
+            if (card.center.x < all / 2) left = Mathf.Max(left, card.xMax / all + .06f);
+            else right = Mathf.Min(right, card.xMin / all - .06f);
+            _rig.Uncover(at, at, Rect.MinMaxRect(left, .34f, right, .86f));
         }
 
         /// <param name="ground">마우스가 가리키는 땅. 카드 위거나 하늘이면 null</param>
@@ -570,11 +580,11 @@ namespace Sam11.View
             float distance = _rig.Distance;
             foreach (Estate estate in _estates.Values) estate.Follow(distance);
             DisplayStyle shown = _atlas.Wide ? DisplayStyle.Flex : DisplayStyle.None;
-            _card.style.display = _turn.style.display = shown;
+            _card.Box.style.display = _turn.style.display = shown;
             if (!_atlas.Wide) return;
             _go.SetEnabled(!_battle.Busy);
             _go.text = _battle.Busy ? "진행 중" : "진행";
-            _card.SetEnabled(!_battle.Busy);
+            _card.Enable(!_battle.Busy);
             if (_look > 0 && --_look == 0 && City != null && _plot.HasValue) Uncover(camera);
             foreach (Tag tag in _tags)
             {

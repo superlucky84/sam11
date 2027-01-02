@@ -107,6 +107,7 @@ namespace Sam11.View
 
         internal const float BarHeight = 34;
         private const int LogLines = 9;
+        private const string LogKey = "sam11.log";
         /// <summary>카드 안 목록의 한 칸 너비</summary>
         private const float ItemWidth = 204;
         /// <summary>공격 결과 표의 칸 너비</summary>
@@ -119,14 +120,20 @@ namespace Sam11.View
             public float Born;
         }
 
-        private readonly VisualElement _root, _plates, _air, _cards, _turn, _turnRows, _modes, _log, _ask, _roster;
+        private readonly VisualElement _root, _plates, _air, _cards, _turn, _turnRows, _modes, _log, _lines, _ask, _roster;
         private readonly Label _date, _goal, _fps, _notice;
         private readonly Button _go;
         private readonly Dictionary<string, Plate> _list = new Dictionary<string, Plate>();
         private readonly List<Pop> _pops = new List<Pop>();
         private float _noticeUntil;
+        /// <summary>기록을 접어 마지막 한 줄만 보이는지</summary>
+        private bool _brief;
+        private Button _foldLog;
 
         internal VisualElement Root => _root;
+
+        /// <summary>전국 지도의 정보창들이 함께 쓰는 자리</summary>
+        internal Spot CardSpot { get; } = Spot.Load();
 
         /// <param name="zoom">확대 단추를 누르면 부른다. 양수면 가까이</param>
         /// <param name="map">전국 지도 단추를 누르면 부른다.</param>
@@ -170,8 +177,21 @@ namespace Sam11.View
 
             _log = Box(_root, null, BarHeight + 10, 16, null);
             _log.pickingMode = PickingMode.Ignore;
-            _log.style.width = 380;
-            _log.style.alignItems = Align.FlexEnd;
+            _log.style.flexDirection = FlexDirection.Row;
+            _log.style.alignItems = Align.FlexStart;
+            _lines = new VisualElement { pickingMode = PickingMode.Ignore };
+            _lines.style.width = 380;
+            _lines.style.alignItems = Align.FlexEnd;
+            _log.Add(_lines);
+            _brief = CommandDesk.Remember && PlayerPrefs.GetInt(LogKey, 0) == 1;
+            _foldLog = Small(_log, "", "기록", () =>
+            {
+                _brief = !_brief;
+                if (CommandDesk.Remember) PlayerPrefs.SetInt(LogKey, _brief ? 1 : 0);
+                ShowLog();
+            });
+            _foldLog.style.marginLeft = 5;
+            ShowLog();
 
             _turn = Box(_root, null, null, 16, 16);
             _turn.style.width = 330;
@@ -290,6 +310,20 @@ namespace Sam11.View
             return button;
         }
 
+        /// <summary>창이나 기록을 접는 작은 단추</summary>
+        /// <param name="what">무엇을 접는지. 시험에서 단추를 찾는 이름이 된다.</param>
+        internal static Button Small(VisualElement parent, string text, string what, Action act)
+        {
+            var button = new Button(act) { text = text, name = what };
+            Dress(button, false);
+            button.style.fontSize = 11;
+            button.style.marginRight = 0;
+            button.style.flexShrink = 0;
+            Pad(button, 6, 1);
+            parent.Add(button);
+            return button;
+        }
+
         // ── 이름표 ─────────────────────────────
 
         public Plate AddPlate(string id, string name, Color color, Texture2D face, Func<Vector3> at)
@@ -369,7 +403,8 @@ namespace Sam11.View
             foreach (Card card in cards.Where(c => c != null)) _cards.Add(Build(card));
         }
 
-        internal static VisualElement Build(Card card)
+        /// <param name="folded">접었으면 이름과 주요 수치만 그린다.</param>
+        internal static VisualElement Build(Card card, bool folded = false)
         {
             var box = new VisualElement();
             box.style.backgroundColor = Thick;
@@ -382,7 +417,7 @@ namespace Sam11.View
             var head = new VisualElement();
             head.style.flexDirection = FlexDirection.Row;
             box.Add(head);
-            if (card.Face != null)
+            if (card.Face != null && !folded)
             {
                 var face = new Image { image = card.Face, scaleMode = ScaleMode.ScaleAndCrop };
                 face.style.width = face.style.height = 84;
@@ -405,6 +440,7 @@ namespace Sam11.View
                     Text(powers, value, 19, Gold, true).style.marginRight = 12;
                 }
             }
+            if (folded) return box;
             foreach (string line in card.Lines)
             {
                 Label label = Text(words, line, 13, line.StartsWith("→") ? Green : Paper);
@@ -622,14 +658,28 @@ namespace Sam11.View
 
         public void Log(string text, Color? color = null)
         {
-            Label line = Text(_log, text, 12, color ?? Paper);
+            Label line = Text(_lines, text, 12, color ?? Paper);
             line.style.backgroundColor = Ink;
-            line.style.whiteSpace = WhiteSpace.Normal;
+            line.style.overflow = Overflow.Hidden;
+            line.style.textOverflow = TextOverflow.Ellipsis;
             line.style.marginBottom = 2;
             line.style.maxWidth = Length.Percent(100);
             Pad(line, 8, 3);
-            while (_log.childCount > LogLines) _log.RemoveAt(0);
-            for (int i = 0; i < _log.childCount; i++) _log[i].style.opacity = Mathf.Lerp(.45f, 1, (i + 1f) / _log.childCount);
+            while (_lines.childCount > LogLines) _lines.RemoveAt(0);
+            ShowLog();
+        }
+
+        /// <summary>접었으면 마지막 줄만, 폈으면 모두 보인다. 접어도 기록은 쌓인다.</summary>
+        private void ShowLog()
+        {
+            _foldLog.text = _brief ? "펴기" : "접기";
+            for (int i = 0, count = _lines.childCount; i < count; i++)
+            {
+                IStyle line = _lines[i].style;
+                line.display = _brief && i < count - 1 ? DisplayStyle.None : DisplayStyle.Flex;
+                line.whiteSpace = _brief ? WhiteSpace.NoWrap : WhiteSpace.Normal;
+                line.opacity = Mathf.Lerp(.45f, 1, (i + 1f) / count);
+            }
         }
 
         public void Notice(string text)

@@ -26,12 +26,13 @@ namespace Sam11.View
         private readonly Realm _realm;
         private readonly Hud _hud;
         private readonly CameraRig _rig;
-        private readonly VisualElement _layer, _list, _rows, _card;
+        private readonly VisualElement _layer, _list, _rows;
+        private readonly Pane _card;
         private readonly List<Sign> _signs = new List<Sign>();
         private readonly List<Castle> _castles = new List<Castle>();
         private WorldFaction _chosen;
-        /// <summary>목록의 오른쪽, 카드를 놓는 자리</summary>
-        internal const float CardLeft = 220;
+        /// <summary>왼쪽 목록. 정보창이 그 아래에 뜬다.</summary>
+        internal VisualElement List => _list;
 
         /// <summary>목록에 내 도시 대신 세력을 보여 주는 중인지</summary>
         private bool _factions;
@@ -73,7 +74,7 @@ namespace Sam11.View
             _list.style.backgroundColor = Hud.Thick;
             Hud.Pad(_list, 6, 6);
             _rows = new VisualElement();
-            _card = Hud.Box(hud.Root, CardLeft, null, null, 16);
+            _card = new Pane(hud, hud.CardSpot, _list);
             ShowList();
             Show(false);
         }
@@ -230,8 +231,11 @@ namespace Sam11.View
             if (faction != _chosen) _realm.Choose(faction);
             _chosen = faction;
             ShowList();
-            _card.Clear();
-            if (faction == null) return;
+            if (faction == null)
+            {
+                _card.Show(null, true);
+                return;
+            }
             List<string> cities = _map.Cities.Where(c => c.FactionId == faction.Id).Select(c => c.Name).ToList();
             var card = new Card
             {
@@ -240,7 +244,7 @@ namespace Sam11.View
                 Lines = { string.Join(", ", cities) },
             };
             if (city != null) card.Lines.Insert(0, $"{city.Name}({city.Hanja})의 땅");
-            _card.Add(Hud.Build(card));
+            _card.Show(card, true);
         }
 
         /// <summary>왼쪽 목록. [내 도시]와 [세력]을 오간다.</summary>
@@ -290,7 +294,7 @@ namespace Sam11.View
         {
             Wide = wide;
             _hud.ShowBattle(!wide);
-            _list.style.display = _card.style.display = _layer.style.display = wide ? DisplayStyle.Flex : DisplayStyle.None;
+            _list.style.display = _card.Box.style.display = _layer.style.display = wide ? DisplayStyle.Flex : DisplayStyle.None;
         }
 
         public void Update(Camera camera)
