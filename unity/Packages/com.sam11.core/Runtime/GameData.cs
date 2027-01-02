@@ -161,6 +161,8 @@ namespace Sam11.Core
     {
         /// <summary>항구인지. 지도에 그린 칸이 정한다.</summary>
         public bool IsPort;
+        /// <summary>관문이 보는 바깥쪽 (Hex.Directions의 번호). 주인이 있는 관문에만 적는다 (규칙서 RL-427).</summary>
+        public int? Facing;
     }
 
     /// <summary>전장의 목표와 기한 (규칙서 RL-114). 공격하는 쪽이 기한 안에 거점을 차지해야 이긴다.</summary>
@@ -187,6 +189,10 @@ namespace Sam11.Core
         public IReadOnlyList<UnitSetup> Units;
         /// <summary>쇠사슬을 칠 수 있는 물목 (규칙서 RL-418)</summary>
         public IReadOnlyList<Narrow> Narrows;
+        /// <summary>숨은 산길 (규칙서 RL-424). 지도에는 산으로 적혀 있다. 화면은 이것을 읽지 말고 FactionView.Trails를 본다 (DC-53).</summary>
+        internal IReadOnlyList<Trail> Trails;
+        /// <summary>산이 움푹 낮아진 골. 산길이 있는 골과 없는 골이 섞여 있다. 땅의 모양을 만들 때 쓴다 (DC-53).</summary>
+        public IReadOnlyList<IReadOnlyList<HexCoord>> Folds;
         /// <summary>정해진 목표가 없는 시나리오는 null</summary>
         public Objective Objective;
         /// <summary>처음에 화면 가운데에 둘 칸</summary>
@@ -430,6 +436,7 @@ namespace Sam11.Core
                     Troops = g.Find("troops")?.AsInt ?? 0,
                     Defense = g["defense"].AsInt,
                     MaxDefense = g["maxDefense"].AsInt,
+                    Facing = g.Find("facing")?.AsInt,
                     Thick = g.Find("thick")?.AsBool ?? false,
                     Towers = g.Find("towers")?.AsInt ?? 0,
                     Chains = g.Find("chains")?.AsInt ?? 0,
@@ -439,6 +446,14 @@ namespace Sam11.Core
                     Name = n["name"].AsString,
                     Cells = n["cells"].Items.Select(ReadCoord).ToList(),
                 }).ToList() ?? new List<Narrow>(),
+                Trails = json.Find("trails")?.Items.Select(t => new Trail
+                {
+                    Id = t["id"].AsString,
+                    Name = t["name"].AsString,
+                    Cells = t["cells"].Items.Select(ReadCoord).ToList(),
+                    KnownBy = t["knownBy"].Items.Select(f => f.AsString).ToList(),
+                }).ToList() ?? new List<Trail>(),
+                Folds = json.Find("folds")?.Items.Select(f => (IReadOnlyList<HexCoord>)f.Items.Select(ReadCoord).ToList()).ToList() ?? new List<IReadOnlyList<HexCoord>>(),
                 Focus = json.Find("focus") is JsonValue focus ? ReadCoord(focus) : Hex.FromOffset(map.Width / 2, map.Height / 2),
             };
 
@@ -463,6 +478,7 @@ namespace Sam11.Core
                 if (gate.FactionId != null && !factions.ContainsKey(gate.FactionId)) errors.Add($"관문 {gate.Id}: 모르는 세력 {gate.FactionId}");
                 gate.IsPort = map.TryGet(gate.Coord, out Terrain place) && place == Terrain.Port;
                 CheckTile(gate.Id, gate.Coord, gate.IsPort ? Terrain.Port : Terrain.Gate);
+                if (gate.FactionId != null && !gate.IsPort && !(gate.Facing >= 0 && gate.Facing < 6)) errors.Add($"관문 {gate.Id}: 바라보는 방향(facing)이 0~5가 아니다");
                 gate.Footprint = tileOwners.Where(t => t.Value == gate.Id).Select(t => t.Key)
                     .OrderBy(c => Hex.Distance(c, gate.Coord)).ThenBy(c => c.R).ThenBy(c => c.Q).ToList();
             }
@@ -473,6 +489,30 @@ namespace Sam11.Core
                 for (int i = 1; i < narrow.Cells.Count; i++)
                     if (Hex.Distance(narrow.Cells[i - 1], narrow.Cells[i]) != 1) errors.Add($"물목 {narrow.Name}: {i + 1}번째 칸이 앞 칸과 이어지지 않는다");
             }
+
+            var walker = new MoveProfile(Branch.Sword);
+            foreach (Trail trail in scenario.Trails)
+            {
+                if (trail.Cells.Count < 5) errors.Add($"산길 {trail.Name}: 한 턴에 다 지날 만큼 짧다");
+                if (trail.KnownBy.Any(f => !factions.ContainsKey(f))) errors.Add($"산길 {trail.Name}: 모르는 세력이 있다");
+                for (int i = 0; i < trail.Cells.Count; i++)
+                {
+                    HexCoord cell = trail.Cells[i];
+                    bool end = i == 0 || i == trail.Cells.Count - 1;
+                    if (!map.TryGet(cell, out Terrain terrain) || terrain != Terrain.Mountain) errors.Add($"산길 {trail.Name}: {i + 1}번째 칸이 산이 아니다");
+                    if (i > 0 && Hex.Distance(trail.Cells[i - 1], cell) != 1) errors.Add($"산길 {trail.Name}: {i + 1}번째 칸이 앞 칸과 이어지지 않는다");
+                    bool open = Hex.Directions.Any(d => map.TryGet(cell + d, out Terrain near) && Movement.TerrainCost(near, walker) != Movement.Impassable);
+                    if (open != end) errors.Add($"산길 {trail.Name}: 들판에 닿는 것은 양 끝의 칸이어야 한다 ({i + 1}번째 칸)");
+                }
+            }
+
+            foreach (IReadOnlyList<HexCoord> fold in scenario.Folds)
+                for (int i = 0; i < fold.Count; i++)
+                {
+                    if (!map.TryGet(fold[i], out Terrain terrain) || terrain != Terrain.Mountain) errors.Add($"골 {fold[i]}: 산이 아니다");
+                    if (i > 0 && Hex.Distance(fold[i - 1], fold[i]) != 1) errors.Add($"골 {fold[i]}: 앞 칸과 이어지지 않는다");
+                }
+            scenario.Folds = scenario.Folds.Concat(scenario.Trails.Select(t => t.Cells)).OrderBy(f => f[0].R).ThenBy(f => f[0].Q).ToList();
 
             List<JsonValue> setups = json.Find("units")?.Items.ToList() ?? new List<JsonValue>();
             var inField = new HashSet<string>();

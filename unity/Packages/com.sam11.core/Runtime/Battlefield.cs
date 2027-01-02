@@ -34,6 +34,8 @@ namespace Sam11.Core
         int MaxDefense { get; }
         /// <summary>성벽이 두꺼워 맨손으로는 잘 허물지 못하는지 (규칙서 RL-409)</summary>
         bool Thick { get; }
+        /// <summary>관문이 보는 방향 (Hex.Directions의 번호). 성과 항구는 null (규칙서 RL-427)</summary>
+        int? Facing { get; }
         /// <summary>남은 재료로 지을 수 있는 화살탑과 쇠사슬의 수 (규칙서 RL-416)</summary>
         int Towers { get; }
         int Chains { get; }
@@ -47,6 +49,8 @@ namespace Sam11.Core
     {
         Rules Rules { get; }
         HexMap Map { get; }
+        /// <summary>그 세력이 아는 지도. 모르는 산길은 산이다 (규칙서 RL-424, DC-53).</summary>
+        HexMap MapOf(string factionId);
         IReadOnlyList<ICombatant> Units { get; }
         IReadOnlyList<ICastle> Castles { get; }
         IReadOnlyList<IWork> Works { get; }
@@ -102,12 +106,20 @@ namespace Sam11.Core
 
         public static string Title(this IShooter place) => place is ICastle castle ? castle.Title() : Works.Name(((IWork)place).Kind);
 
+        /// <summary>그 칸이 관문의 안쪽인지. 성과 항구는 늘 아니다 (규칙서 RL-427).</summary>
+        public static bool Behind(this ICastle castle, HexCoord coord)
+        {
+            if (!castle.Facing.HasValue) return false;
+            HexCoord front = Hex.Directions[castle.Facing.Value], off = coord - castle.Coord;
+            return 2 * (off.Q * front.Q + off.R * front.R) + off.Q * front.R + off.R * front.Q < 0;
+        }
+
         /// <summary>그 칸에 서면 배를 탄 것인지 (규칙서 RL-411)</summary>
         public static bool Afloat(this IBattlefield field, HexCoord coord) => field.Map.TryGet(coord, out Terrain terrain) && terrain == Terrain.River;
 
         /// <summary>여러 턴이 걸리더라도 그 칸까지 길이 이어지는지. 부대와 거점이 막는 것은 보지 않는다.</summary>
         public static bool Leads(this IBattlefield field, ICombatant unit, HexCoord to) =>
-            Movement.TravelCostField(field.Map, unit.Coord, unit.Profile.Move, outward: true).ContainsKey(to);
+            Movement.TravelCostField(field.MapOf(unit.FactionId), unit.Coord, unit.Profile.Move, outward: true).ContainsKey(to);
 
         public static ICombatant UnitAt(this IBattlefield field, HexCoord coord) =>
             field.Units.FirstOrDefault(u => u.Coord == coord);
@@ -115,15 +127,15 @@ namespace Sam11.Core
         public static ICastle CastleAt(this IBattlefield field, HexCoord coord) =>
             field.Castles.FirstOrDefault(c => c.Cells.Contains(coord));
 
-        /// <summary>밀려나거나 물러나 들어설 수 있는 칸인지. 물과 뭍을 넘나들지 않는다 (규칙서 RL-413).</summary>
+        /// <summary>밀려나거나 물러나 들어설 수 있는 칸인지. 물과 뭍을 넘나들지 않고(규칙서 RL-413), 좁은 산길로는 들어서지 못한다 (RL-425).</summary>
         public static bool IsFree(this IBattlefield field, HexCoord coord, ICombatant mover) =>
             field.Map.TryGet(coord, out Terrain terrain)
-            && Movement.TerrainCost(terrain, mover.Profile.Move) != Movement.Impassable && field.Afloat(coord) == field.Afloat(mover.Coord)
+            && Movement.TerrainCost(terrain == Terrain.Trail ? Terrain.Mountain : terrain, mover.Profile.Move) != Movement.Impassable && field.Afloat(coord) == field.Afloat(mover.Coord)
             && field.CastleAt(coord) == null && field.WorkAt(coord) == null && field.UnitAt(coord) == null;
 
         public static MoveQuery Query(this IBattlefield field, ICombatant mover) => new MoveQuery
         {
-            Map = field.Map,
+            Map = field.MapOf(mover.FactionId),
             Units = field.Units,
             FactionId = mover.FactionId,
             UnitId = mover.Id,

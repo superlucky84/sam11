@@ -18,6 +18,24 @@ namespace Sam11.Core
     {
         public string UnitId { get; internal set; }
         public IReadOnlyList<HexCoord> Path { get; internal set; }
+        /// <summary>산길을 지나며 잃은 병사와 기력 (규칙서 RL-425). 산길이 아니면 0</summary>
+        public int Loss { get; internal set; }
+        public int MoraleLoss { get; internal set; }
+        public int Troops { get; internal set; }
+    }
+
+    /// <summary>부장이 산길을 찾으러 나갔거나(Left) 돌아왔다 (규칙서 RL-426). 제 편만 안다.</summary>
+    public sealed class ScoutMoved : BattleEvent
+    {
+        public string UnitId { get; internal set; }
+        public string OfficerId { get; internal set; }
+        public bool Left { get; internal set; }
+    }
+
+    /// <summary>한 세력이 산길을 새로 알게 되었다 (규칙서 RL-424). 그 세력만 안다.</summary>
+    public sealed class TrailFound : BattleEvent
+    {
+        public Trail Trail { get; internal set; }
     }
 
     public sealed class UnitAttacked : BattleEvent
@@ -61,6 +79,8 @@ namespace Sam11.Core
         public int WallDamage { get; internal set; }
         public int TroopsDamage { get; internal set; }
         public int CounterDamage { get; internal set; }
+        /// <summary>얇은 안쪽에서 쳤는지 (규칙서 RL-427)</summary>
+        public bool Behind { get; internal set; }
         public int AttackerTroops { get; internal set; }
         public int Defense { get; internal set; }
         public int Garrison { get; internal set; }

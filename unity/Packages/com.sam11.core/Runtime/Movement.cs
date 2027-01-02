@@ -66,6 +66,8 @@ namespace Sam11.Core
         private const int ZocDetourPenalty = 4;
         /// <summary>배로 한 턴에 가는 칸 수</summary>
         private const int BoatMoves = 4;
+        /// <summary>산길로 한 턴에 가는 칸 수 (규칙서 RL-425)</summary>
+        private const int TrailMoves = 3;
 
         public static int BaseMove(Branch branch)
         {
@@ -91,7 +93,7 @@ namespace Sam11.Core
         {
             int cost;
             // 바퀴가 구를 수 있는 땅으로만 간다 (규칙서 RL-422).
-            if (profile.Branch.IsEngine() && (terrain == Terrain.River || terrain == Terrain.Forest || terrain == Terrain.Ford || terrain == Terrain.Mountain))
+            if (profile.Branch.IsEngine() && (terrain == Terrain.River || terrain == Terrain.Forest || terrain == Terrain.Ford || terrain == Terrain.Mountain || terrain == Terrain.Trail))
                 return Impassable;
             switch (terrain)
             {
@@ -108,6 +110,8 @@ namespace Sam11.Core
                     break;
                 case Terrain.River:
                     return BaseMove(profile.Branch) / BoatMoves;
+                case Terrain.Trail:
+                    return BaseMove(profile.Branch) / TrailMoves;
                 case Terrain.Forest:
                     cost = profile.IgnoreForestPenalty ? 4 : profile.Branch == Branch.Cavalry ? 9 : 6;
                     break;

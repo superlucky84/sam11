@@ -52,7 +52,7 @@ namespace Sam11.View
                 float slope = new Vector2(ground.Height(x + 1, z) - y, ground.Height(x, z + 1) - y).magnitude;
                 float density = Mathf.Max(mask.a * .40f, mask.b * Mathf.InverseLerp(1.35f, .55f, slope) * .24f);
                 density = Mathf.Max(density, .007f + Mathf.InverseLerp(.55f, .8f, clump) * .11f);
-                bool blocked = mask.r > .05f || mask.g > .35f || y < Ground.WaterLevel + .6f || ground.Built(x, z, 23);
+                bool blocked = mask.r > .05f || mask.g > .35f || y < Ground.WaterLevel + .6f || ground.Built(x, z, 23) || ground.InFold(x, z);
                 // 들판 칸의 가운데는 부대가 설 자리라 비워 둔다.
                 bool open = mask.a < .3f && mask.b < .2f
                             && (Field.Center(Field.At(x, z)) - new Vector3(x, 0, z)).magnitude < 6.8f;

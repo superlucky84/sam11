@@ -8,7 +8,7 @@ namespace Sam11.View
     public static class Words
     {
         private static readonly string[] Branches = { "검병", "창병", "극병", "노병", "기병", "충차", "정란" };
-        private static readonly string[] Terrains = { "평지", "숲", "산", "강", "여울", "길", "성", "관문", "구획", "모래톱", "항구" };
+        private static readonly string[] Terrains = { "평지", "숲", "산", "강", "여울", "길", "성", "관문", "구획", "모래톱", "항구", "산길" };
         private static readonly string[] Responses = { "맞받아치기", "굳게 지키기", "흘려 물러나기" };
         private static readonly string[] Meanings = { "다 맞더라도 세게 되친다", "맞지만 덜 다치고 버틴다", "잘 피하지만 맞으면 크게 다친다" };
         private static readonly string[] Modes = { "내가 선택", "장수가 알아서" };
@@ -127,7 +127,7 @@ namespace Sam11.View
 
         public static string Percent(double chance) => $"{chance * 100:0}%";
 
-        /// <summary>강과 모래톱이 하는 일 (규칙서 RL-411, RL-412)</summary>
+        /// <summary>강, 모래톱, 산길이 하는 일 (규칙서 RL-411, RL-412, RL-425). 산에는 산길의 소문을 적는다.</summary>
         public static IEnumerable<string> About(FactionView view, Terrain terrain)
         {
             if (terrain == Terrain.River && !view.Castles.Any(c => c.IsPort)) yield return "항구가 없어 건너지 못합니다.";
@@ -141,7 +141,39 @@ namespace Sam11.View
                 yield return "배를 댈 수 있는 모래톱입니다. 내리면 그 턴의 이동이 끝나고, 다시 배를 타지는 못합니다.";
                 yield return $"여기 선 부대는 피해를 {Percent(view.Rules.Terrain[terrain] - 1)} 더 받습니다.";
             }
+            else if (terrain == Terrain.Trail)
+            {
+                yield return $"산을 넘어 관문의 뒤로 가는 길입니다. 한 턴에 세 칸을 가고, 한 칸마다 병사 {Percent(view.Rules.Trail.TroopsLoss)}와 기력 {view.Rules.Trail.MoraleLoss:0}을 잃습니다.";
+                yield return $"여기 선 부대는 피해를 {Percent(view.Rules.Terrain[terrain] - 1)} 더 받고 물러나지 못합니다. 공성 병기는 못 갑니다.";
+            }
+            else if (terrain == Terrain.Mountain && view.TrailRumor && view.Trails.Count == 0)
+                yield return "이 둘레의 산에 숨은 길이 있다는 소문이 돕니다. 부장을 보내 찾을 수 있습니다.";
         }
+
+        /// <summary>산길로 가면서 잃는 것 (규칙서 RL-425)</summary>
+        public static string Toll(FactionView view, KnownUnit unit, int steps) =>
+            $"산길을 {steps}칸 지나며 병사 {Trails.TroopsLost(view.Rules, unit.Troops, steps):N0}명과 기력 {Korean.Object(Trails.MoraleLost(view.Rules, unit.Morale, steps).ToString())} 잃습니다. 이동을 취소할 수 없습니다.";
+
+        /// <summary>부장이 나간 동안 부대가 잃는 것 (규칙서 RL-426)</summary>
+        public static string Without(KnownUnit unit, KnownOfficer officer)
+        {
+            var lost = new List<string>();
+            void Drop(string name, System.Func<OfficerStats, int> of)
+            {
+                int now = unit.Officers.Max(o => of(o.Stats)), then = unit.Officers.Where(o => o != officer).Max(o => of(o.Stats));
+                if (then < now) lost.Add($"{name} {now}→{then}");
+            }
+            Drop("통솔", s => s.Lead);
+            Drop("무력", s => s.Might);
+            Drop("지력", s => s.Intel);
+            lost.Add($"특기 {officer.Trait.Name} 없음");
+            return string.Join(", ", lost);
+        }
+
+        /// <summary>싸움을 시작할 때 산길에 대해 아는 것</summary>
+        public static string Rumor(FactionView view) => view.Trails.Count > 0
+            ? $"우리만 아는 길이 있습니다: {string.Join(", ", view.Trails.Select(t => t.Name))}. 적이 부장을 보내면 찾아낼 수 있습니다."
+            : "이 둘레의 산에 숨은 길이 있다는 소문이 돕니다. 부대의 [산길 찾기]로 부장을 보내 알아보세요.";
 
         /// <summary>배를 탄 부대에게 알리는 말 (규칙서 RL-413)</summary>
         public static string Aboard(FactionView view, KnownUnit unit)
@@ -163,13 +195,13 @@ namespace Sam11.View
             yield return $"{(ours ? "우리" : "저쪽")} 차례가 끝날 때 성벽에서 {rules.ShotRange}칸 안의 적 하나를 쏩니다.";
             if (castle.IsPort) yield return ours ? "우리 부대는 여기서 배를 타고 내립니다. 이 칸에 멈추지는 못합니다." : "배에서도 칠 수 있지만, 함락은 뭍에 내린 부대만 합니다.";
             else if (castle.IsPost) yield return ours ? "우리 부대는 지나갈 수 있지만 이 칸에 멈추지는 못합니다." : "함락하기 전에는 지나가지 못합니다.";
-            if (castle.Thick) yield return $"성벽이 두껍습니다. 충차나 정란이 아니면 피해가 {Percent(1 - rules.ThickWall)} 줄어듭니다.";
+            if (castle.Thick) yield return $"성벽이 두껍습니다. 충차나 정란이 아니면 피해가 {Percent(1 - rules.ThickWall)} 줄어듭니다." + (castle.Facing.HasValue ? " 안쪽은 두껍지 않습니다." : "");
             if (ours) yield return $"바로 옆에 선 노병은 성벽에 올라 {2 + rules.WallReach}칸까지 쏘고 피해가 {rules.WallPower:0.#}배입니다.";
         }
 
         public static IEnumerable<string> Of(SiegeForecast f)
         {
-            yield return $"성벽 −{f.WallDamage:N0},  수비병 −{f.TroopsDamage:N0}";
+            yield return $"성벽 −{f.WallDamage:N0},  수비병 −{f.TroopsDamage:N0}" + (f.Behind ? "  (뒤쪽이라 두껍지 않음)" : "");
             yield return f.Falls ? "함락됩니다!" : f.CounterDamage > 0 ? $"성벽의 반격 {f.CounterDamage:N0}" : "성벽의 반격이 닿지 않습니다.";
             if (f.Afloat) yield return "배에서는 함락하지 못합니다. 뭍에 내린 부대가 쳐야 합니다.";
         }

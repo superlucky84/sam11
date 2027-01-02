@@ -912,7 +912,8 @@ namespace Sam11.Core.Tests
         [Test]
         public void 관문_앞에는_두_부대만_붙는다()
         {
-            FactionView view = TestBattle.Hulao(1).ViewFor("wei");
+            // 산길을 모르는 쪽의 지도로 본다 (규칙서 RL-424).
+            FactionView view = TestBattle.Hulao(1).ViewFor("lu");
             KnownCastle gate = view.Castle("hulao");
             HexCoord outside = TestBattle.At(12, 8);
             Dictionary<HexCoord, int> open = Movement.TravelCostField(view.Map, outside, new MoveProfile(Branch.Spear), new HashSet<HexCoord>(gate.Cells));

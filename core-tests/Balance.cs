@@ -34,6 +34,12 @@ internal static class Balance
             FactionView view = battle.ViewFor(player);
             KnownUnit unit = view.Unit(id);
             if (battle.WinnerId != null || unit == null || unit.Own.Duty == Duty.Confused) continue;
+            if (Strategist.ScoutFor(view, unit) is string officer)
+            {
+                battle.SendScout(id, officer);
+                view = battle.ViewFor(player);
+                unit = view.Unit(id);
+            }
             AutoStep step = Strategist.Build(view, unit);
             if (step == null)
             {
@@ -44,7 +50,7 @@ internal static class Balance
                 battle.SetOrder(id, null);
             }
             if (focus && step.Action.Kind != ActionKind.Wait && step.Action.Kind != ActionKind.Build) battle.Focus(id);
-            if (step.MoveTo.HasValue) battle.Move(id, step.MoveTo.Value);
+            if (step.MoveTo.HasValue) count(battle.Move(id, step.MoveTo.Value));
             count(battle.Act(id, step.Action));
         }
     }
@@ -54,14 +60,17 @@ internal static class Balance
         GameData data = GameData.Load(TestFiles.ReadData, file);
         var wins = new Dictionary<string, int>();
         var turns = new List<int>();
-        int attacks = 0, tactics = 0, questions = 0, walls = 0, falls = 0;
+        int attacks = 0, tactics = 0, questions = 0, walls = 0, falls = 0, raids = 0, behind = 0;
         for (uint seed = 1; seed <= battles; seed++)
         {
             var battle = new Battle(data, seed, player) { Responding = way };
+            bool raided = false, pierced = false;
             while (battle.WinnerId == null)
             {
                 void Count(Outcome o)
                 {
+                    raided |= o.Events.OfType<UnitMoved>().Any(m => m.Loss > 0);
+                    pierced |= o.Events.OfType<CastleAttacked>().Any(a => a.Behind);
                     List<UnitAttacked> hits = o.Events.OfType<UnitAttacked>().ToList();
                     attacks += hits.Count;
                     tactics += hits.Count(h => h.Tactic != null);
@@ -82,12 +91,14 @@ internal static class Balance
                     Count(outcome);
                 }
             }
+            if (raided) raids++;
+            if (pierced) behind++;
             wins[battle.WinnerId] = (wins.TryGetValue(battle.WinnerId, out int n) ? n : 0) + 1;
             turns.Add(Math.Min(battle.Turn, data.Scenario.Objective.LastTurn));
         }
         turns.Sort();
         string rates = string.Join(", ", data.Scenario.Factions.Select(f => $"{f.Name} {100.0 * (wins.TryGetValue(f.Id, out int n) ? n : 0) / battles:0}%"));
         Console.WriteLine($"{label,-10} {rates}  걸린 턴: 가운데 {turns[battles / 2]}, 열 판 중 여덟 판이 {turns[battles / 10]}~{turns[battles * 9 / 10]}"
-            + $"  전법 {100.0 * tactics / attacks:0}%" + (falls > 0 ? $"  함락 {falls}번 가운데 성벽이 무너져서 {walls}번" : "") + (questions > 0 ? $"  한 턴에 묻는 횟수 {(double)questions / turns.Sum():0.0}" : ""));
+            + $"  전법 {100.0 * tactics / attacks:0}%" + (falls > 0 ? $"  함락 {falls}번 가운데 성벽이 무너져서 {walls}번" : "") + (raids > 0 ? $"  산길로 간 판 {raids}, 뒤에서 친 판 {behind}" : "") + (questions > 0 ? $"  한 턴에 묻는 횟수 {(double)questions / turns.Sum():0.0}" : ""));
     }
 }

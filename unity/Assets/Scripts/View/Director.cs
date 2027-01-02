@@ -30,6 +30,7 @@ namespace Sam11.View
         private readonly Arrows _arrows = new Arrows();
         private readonly Marks _marks;
         private readonly Barriers _barriers;
+        private readonly TrailPaths _trails;
         private readonly Dictionary<string, Actor> _actors = new Dictionary<string, Actor>();
         private readonly List<Squad> _leaving = new List<Squad>();
         private readonly Dictionary<string, Plate> _castlePlates = new Dictionary<string, Plate>();
@@ -38,10 +39,11 @@ namespace Sam11.View
 
         public int Soldiers => _actors.Values.Sum(a => a.Squad.Count);
 
-        public Director(Scenario scenario, Ground ground, Art art, Hud hud, CameraRig rig, Camera camera, float density)
+        public Director(Scenario scenario, Ground ground, TrailPaths trails, Art art, Hud hud, CameraRig rig, Camera camera, float density)
         {
             _scenario = scenario;
             _ground = ground;
+            _trails = trails;
             _hud = hud;
             _rig = rig;
             _camera = camera;
@@ -81,6 +83,7 @@ namespace Sam11.View
         /// <summary>이름표를 지금 아는 정보로 맞춘다.</summary>
         public void Refresh(FactionView view)
         {
+            foreach (Trail trail in view.Trails) _trails.Show(trail);
             foreach (KnownUnit unit in view.Units)
             {
                 Actor actor = _actors[unit.Id];
@@ -94,6 +97,7 @@ namespace Sam11.View
                 if (actor.States.Count > 0) (tag, color) = Mark(actor);
                 else if (unit.Own != null && view.ActiveFactionId == view.FactionId)
                     (tag, color) = unit.Own.Duty == Duty.Commanded ? ("명령함", Hud.Dim) : unit.Own.Duty == Duty.Auto ? ("자동", Hud.Green) : ("대기", Hud.Gold);
+                else if (unit.Own == null && unit.Away != null) (tag, color) = ("부장 없음", Hud.Gold);
                 actor.Plate.Show($"{Words.Of(unit.Profile.Branch)} {unit.Troops:N0} · 기력 {unit.Morale}", (float)unit.Troops / unit.MaxTroops, tag, color);
             }
             foreach (KnownCastle castle in view.Castles) ShowCastle(castle.Id, castle.Troops, castle.Defense, castle.MaxDefense);
@@ -151,7 +155,7 @@ namespace Sam11.View
                 if (e.Text != null) _hud.Log(e.Text, e is UnitRouted || e is CastleFell ? Hud.Red : e is Told ? Hud.Blue : (Color?)null);
                 switch (e)
                 {
-                    case UnitMoved move: yield return March(_actors[move.UnitId], move.Path); break;
+                    case UnitMoved move: yield return March(move); break;
                     case UnitAttacked attack: yield return Fight(attack); break;
                     case CastleAttacked siege: yield return Siege(siege); break;
                     case ShotFired shot: yield return Shoot(shot); break;
@@ -208,6 +212,21 @@ namespace Sam11.View
                         yield return new WaitForSeconds(.9f);
                         break;
                     case UnitEntered entered: yield return Enter(entered); break;
+                    case ScoutMoved scout:
+                        Actor sender = _actors[scout.UnitId];
+                        string officer = _scenario.Units.First(u => u.Id == scout.UnitId).Deputies.First(o => o.Id == scout.OfficerId).Name;
+                        _rig.Reveal(sender.Squad.Centre, _camera);
+                        _hud.Rise(Above(sender), $"{officer} {(scout.Left ? "떠남" : "돌아옴")}", Hud.Gold, 24);
+                        yield return new WaitForSeconds(.8f);
+                        break;
+                    case TrailFound found:
+                        _trails.Show(found.Trail);
+                        Vector3 middle = Field.Center(found.Trail.Cells[found.Trail.Cells.Count / 2]);
+                        middle = _ground.On(middle.x, middle.z);
+                        _rig.Reveal(middle, _camera);
+                        _hud.Rise(middle + Vector3.up * 5, found.Trail.Name + "!", Hud.Gold, 30);
+                        yield return new WaitForSeconds(1.4f);
+                        break;
                     case TurnBegan turn:
                         _hud.Notice($"{turn.Turn}턴 · {_scenario.Factions.First(f => f.Id == turn.FactionId).Name} 차례");
                         yield return new WaitForSeconds(.5f);
@@ -272,11 +291,17 @@ namespace Sam11.View
         public void PutBack(string unitId, HexCoord cell)
         {
             _actors[unitId].Cell = cell;
+            _actors[unitId].Squad.Width = Room(cell);
             Settle();
         }
 
-        private IEnumerator March(Actor actor, IReadOnlyList<HexCoord> path)
+        /// <summary>그 칸에 선 부대의 너비. 산길에서는 줄지어 선다.</summary>
+        private float Room(HexCoord cell) => _trails.Has(cell) ? .45f : 1;
+
+        private IEnumerator March(UnitMoved move)
         {
+            Actor actor = _actors[move.UnitId];
+            IReadOnlyList<HexCoord> path = move.Path;
             _rig.Reveal(Field.Center(path[path.Count - 1]), _camera);
             actor.Squad.Pose(Act.Idle, Act.Idle, 0, 0);
             Vector3 at = actor.Squad.Centre;
@@ -286,17 +311,25 @@ namespace Sam11.View
             for (int i = 1; i < path.Count; i++)
             {
                 Vector3 from = at, next = Through(path[i]);
-                float yaw = from == next ? 0 : YawTo(from, next);
+                float yaw = from == next ? 0 : YawTo(from, next), narrow = actor.Squad.Width, whole = Vector3.Distance(from, next);
                 while (at != next)
                 {
-                    at = Vector3.MoveTowards(at, next, actor.Squad.Speed * Time.deltaTime);
+                    at = Vector3.MoveTowards(at, next, actor.Squad.Speed * (_trails.Has(path[i]) ? .6f : 1) * Time.deltaTime);
+                    actor.Squad.Width = Mathf.Lerp(Room(path[i]), narrow, Vector3.Distance(at, next) / whole);
                     if (gate != null) actor.Squad.Width = Mathf.Lerp(.25f, 1, Mathf.InverseLerp(5, 15, Vector3.Distance(at, Field.Center(gate.Coord))));
                     actor.Squad.Move(at, yaw);
                     yield return null;
                 }
             }
-            actor.Squad.Width = 1;
             actor.Cell = path[path.Count - 1];
+            actor.Squad.Width = Room(actor.Cell);
+            if (move.Loss > 0)
+            {
+                actor.Squad.Shrink(move.Troops);
+                ShowTroops(actor, move.Troops);
+                _hud.Rise(Above(actor), $"산길 −{move.Loss:N0} · 기력 −{move.MoraleLoss}", Hud.Gold, 20);
+                yield return new WaitForSeconds(.4f);
+            }
             actor.Facing = Hex.DirectionIndex(path[path.Count - 2], actor.Cell);
             yield return new WaitForSeconds(.35f);
         }
@@ -329,6 +362,7 @@ namespace Sam11.View
             if (e.YieldedTo.HasValue)
             {
                 d.Cell = e.YieldedTo.Value;
+                d.Squad.Width = Room(d.Cell);
                 d.Squad.Move(Field.Center(d.Cell), YawTo(Field.Center(d.Cell), a.Squad.Centre));
             }
             if (shoot) yield return new WaitForSeconds(_arrows.Volley(a.Squad.Archers(), aim) - .2f);
@@ -362,11 +396,13 @@ namespace Sam11.View
             {
                 effects.Add("밀려남");
                 d.Cell = e.PushedTo.Value;
+                d.Squad.Width = Room(d.Cell);
                 d.Squad.Move(Field.Center(d.Cell), YawTo(Field.Center(d.Cell), a.Squad.Centre));
             }
             if (e.FollowedTo.HasValue)
             {
                 a.Cell = e.FollowedTo.Value;
+                a.Squad.Width = Room(a.Cell);
                 a.Squad.Move(Field.Center(a.Cell), YawTo(Field.Center(a.Cell), Field.Center(d.Cell)));
             }
             if (e.Crushed) effects.Add("부딪힘");

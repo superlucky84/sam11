@@ -12,6 +12,7 @@
 |---|---|---|
 | Phase 0~18-1 | 브라우저에서 만든 웹판 (동결) | [history/web.md](history/web.md), 그때의 요구사항과 설계는 [history/web-contract.md](history/web-contract.md) |
 | Phase 19~20 | Unity 기반, 첫 전투, 전국 지도, 나라 살림, 길목의 싸움(성의 사격, 관문, 항구와 배, 화살탑과 쇠사슬) | [history/unity-first-battle.md](history/unity-first-battle.md) |
+| Phase 21 | 공성: 충차와 정란, 수도의 두꺼운 성벽, 관문을 돌아가는 숨은 산길 | [history/siege.md](history/siege.md) |
 
 ## 문서를 쓰는 법
 
@@ -20,72 +21,6 @@
 - 규칙서는 아직 한 파일로 둔다. Phase 22에서 도시를 빼앗고 부대를 내보내게 되면 전투, 나라 살림, 지도와 인물의 세 파일로 나눈다. 규칙 번호(RL)는 그대로 쓴다.
 - 규칙서의 "대조 필요" 항목은 그 규칙을 만들기 전에 대조한다.
 - 검사는 `docatlas check docs/IMPLEMENT.md docs/history/*.md --strict`로 한다.
-
-## Phase 21 — 공성: 병기와 성벽 (진행 중)
-
-Refs: RQ-38, DC-48, DC-50, DC-51, DC-52, M-43, M-45, M-46, M-47
-
-진입 조건은 Phase 20 완료다. 길목의 싸움(RQ-38)에서 남은 성벽 쪽을 마친다.
-
-- [x] Phase 21-1: 충차와 정란을 만들고, 수도의 두꺼운 성벽을 병기로 무너뜨리는 낙양 전장을 만든다(RL-404, RL-409, RL-420~423).
-- [ ] Phase 21-2: 막힌 관문을 돌아가는 숨은 산길을 만든다. 규칙서 16장의 후보를 먼저 규칙으로 옮긴다.
-
-종료 조건은 큰 성을 사람 손으로 칠 때와 병기로 칠 때의 차이가 뚜렷하고, 지키는 쪽과 치는 쪽의 승률이 크게 기울지 않는 것이다.
-
-### Phase 21-1 결과 (2027-01-02)
-
-- **충차와 정란**: 병과 둘을 더했다. 충차는 성벽에 붙어 크게 깎고, 정란은 세 칸 떨어져 수비병을 쏜다. 둘 다 무력 대신 지력을 쓰고, 숲·여울·산·강에 못 가며, 흘려 물러나지 못하고 전법이 없다. 부대 카드에 쓰임과 못 가는 땅을 적었다. AI는 충차로 성벽을, 정란으로 수비병을 치고, 정란은 성의 화살이 닿지 않는 세 칸 자리를 먼저 고른다.
-- **낙양 공방**: 두꺼운 성벽(RL-117)의 수도를 조조군으로 지키거나 원술군으로 친다. 전국 지도에서 낙양을 눌러 시작한다. 낙양은 내 도시라 상대 도시의 카드에만 있던 전투 단추를 내 도시의 카드에도 넣었다.
-- **모습**: 병사들이 병기 두 대를 에워싸고 민다. 바퀴는 간 거리만큼 구르고, 충차의 통나무는 흔들려 성벽을 치며, 정란은 마루에 오른 병사가 쏜다. 병력이 반으로 줄면 한 대가 기울며 무너지고 나머지가 가운데로 모인다.
-- **낙양의 승률** (300판, 조조군/원술군): AI끼리 54/46, 조조군을 지휘하면 59/41, 원술군을 지휘하면 55/45, 가운데 11~12턴. 함락 139번 가운데 59번은 성벽이 무너져서다. 병기를 같은 병력의 창병과 노병으로 바꾸면 원술군의 승률이 61%에서 7%로 떨어졌다(병력을 마지막으로 맞추기 전의 값). 조조군이 대응 하나만 고집하면 맞받아치기 86%, 굳게 지키기 20%, 흘려 물러나기 34%다. 복양 38/62, 호로관 48/52, 연진 58/42는 그대로다.
-- **전국 지도**: 전장의 산이 바깥 여백까지 이어져 황하를 끊던 것을, 전장의 칸 밖을 지나는 강을 전장의 땅에도 파서 고쳤다(`Continent.Passing`, `Ground.Stream`). 호로관 옆의 황하도 함께 이어졌다.
-- **남은 것**: 낙수는 전장에만 있고 전국 지도의 강에는 없어, 전장의 양쪽 산골짜기에서 시작하고 끝난다. 전국 지도에 넣으면 낙양 둘레의 땅과 맹진의 자리가 바뀌어 시험 넷이 깨지므로 미뤘다.
-- **속도** (M4, 2880×1790, 담채): 낙양은 보는 거리에 따라 평균 44~56, 같은 때 잰 호로관은 46~56, 복양은 43~49 FPS.
-- **확인**: 명령줄 시험 157개, Unity 시험 222개 통과. M4 앱에서 충차가 성벽을 치는 것, 정란의 사격, 조조군의 공격으로 충차 한 대가 무너지는 것, 부대 카드와 도시 카드, 전국 지도를 보았다. 병기를 지키고 부수는 재미와 난이도는 사용자가 볼 것(M-47).
-
-Files:
-- `art/build.py` (modified)
-- `art/engine.py` (added)
-- `core-tests/Balance.cs` (modified)
-- `docs/DESIGN.md` (modified)
-- `docs/IMPLEMENT.md` (modified)
-- `docs/MANUAL_TEST_CHECKLIST.md` (modified)
-- `docs/REQUIREMENTS.md` (modified)
-- `docs/RULES.md` (modified)
-- `handsoff.md` (modified)
-- `unity/Assets/Art/Resources/Models/engine_belfry.fbx` (added)
-- `unity/Assets/Art/Resources/Models/engine_belfry_axle.fbx` (added)
-- `unity/Assets/Art/Resources/Models/engine_ram.fbx` (added)
-- `unity/Assets/Art/Resources/Models/engine_ram_axle.fbx` (added)
-- `unity/Assets/Art/Resources/Models/engine_ram_log.fbx` (added)
-- `unity/Assets/Art/Resources/Shaders/Building.shader` (modified)
-- `unity/Assets/Scripts/Tests/Sam11.View.Tests.asmdef` (modified)
-- `unity/Assets/Scripts/Tests/SiegeEngineTests.cs` (added)
-- `unity/Assets/Scripts/View/Atlas.cs` (modified)
-- `unity/Assets/Scripts/View/Battlefield.cs` (modified)
-- `unity/Assets/Scripts/View/Battles.cs` (modified)
-- `unity/Assets/Scripts/View/CityDesk.cs` (modified)
-- `unity/Assets/Scripts/View/CommandDesk.cs` (modified)
-- `unity/Assets/Scripts/View/Continent.cs` (modified)
-- `unity/Assets/Scripts/View/Director.cs` (modified)
-- `unity/Assets/Scripts/View/Ground.cs` (modified)
-- `unity/Assets/Scripts/View/SiegeEngine.cs` (added)
-- `unity/Assets/Scripts/View/Troops.cs` (modified)
-- `unity/Assets/Scripts/View/Words.cs` (modified)
-- `unity/Assets/StreamingAssets/Data/battle-luoyang.json` (added)
-- `unity/Assets/StreamingAssets/Data/rules.json` (modified)
-- `unity/Packages/com.sam11.core/Runtime/AutoPilot.cs` (modified)
-- `unity/Packages/com.sam11.core/Runtime/Battlefield.cs` (modified)
-- `unity/Packages/com.sam11.core/Runtime/Combat.cs` (modified)
-- `unity/Packages/com.sam11.core/Runtime/Engines.cs` (added)
-- `unity/Packages/com.sam11.core/Runtime/FactionView.cs` (modified)
-- `unity/Packages/com.sam11.core/Runtime/GameData.cs` (modified)
-- `unity/Packages/com.sam11.core/Runtime/HexMap.cs` (modified)
-- `unity/Packages/com.sam11.core/Runtime/Movement.cs` (modified)
-- `unity/Packages/com.sam11.core/Runtime/Rules.cs` (modified)
-- `unity/Packages/com.sam11.core/Runtime/Strategist.cs` (modified)
-- `unity/Packages/com.sam11.core/Tests/EngineTests.cs` (added)
-- `unity/Packages/com.sam11.core/Tests/TestBattle.cs` (modified)
 
 ## Phase 22 — 나라 살림과 전쟁 잇기 (예정)
 

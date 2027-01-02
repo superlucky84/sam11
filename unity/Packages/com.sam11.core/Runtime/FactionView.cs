@@ -51,8 +51,12 @@ namespace Sam11.Core
         public bool CanMove { get; }
         /// <summary>이대로 차례를 마치면 쉬는 것인지 (규칙서 RL-220)</summary>
         public bool Resting { get; }
+        /// <summary>이번 이동을 취소할 수 있는지 (규칙서 RL-425, RL-426)</summary>
+        public bool CanUndo { get; }
+        /// <summary>나간 부장이 돌아올 때까지 남은 턴. 나간 부장이 없으면 null (규칙서 RL-426)</summary>
+        public int? ScoutBack { get; }
 
-        internal OwnUnit(UnitState unit)
+        internal OwnUnit(UnitState unit, int turn)
         {
             RemainingMove = unit.RemainingMove;
             Moved = unit.MovedFrom.HasValue;
@@ -65,6 +69,8 @@ namespace Sam11.Core
                 : Order != null ? Duty.Auto : Duty.Idle;
             CanMove = !Moved && !Acted && !unit.Bound && unit.Composure != Composure.Confused;
             Resting = unit.Resting;
+            CanUndo = Moved && !Acted && !unit.Settled;
+            ScoutBack = unit.Scout?.Back - turn;
         }
     }
 
@@ -72,7 +78,10 @@ namespace Sam11.Core
     {
         public string Id { get; }
         public string FactionId { get; }
+        /// <summary>지금 부대에 있는 장수. 주장이 맨 앞이다.</summary>
         public IReadOnlyList<KnownOfficer> Officers { get; }
+        /// <summary>자리를 비운 부장. 상대도 빈자리는 알아보지만 까닭은 모른다 (규칙서 RL-426). 없으면 null</summary>
+        public KnownOfficer Away { get; }
         public UnitProfile Profile { get; }
         public HexCoord Coord { get; }
         public int Troops { get; }
@@ -88,12 +97,14 @@ namespace Sam11.Core
         public KnownOfficer Commander => Officers[0];
         public string Name => Commander.Name + " 부대";
 
-        internal KnownUnit(UnitState unit, string viewerId, ICollection<string> known)
+        internal KnownUnit(UnitState unit, string viewerId, ICollection<string> known, int turn)
         {
             bool own = unit.FactionId == viewerId;
             Id = unit.Id;
             FactionId = unit.FactionId;
-            Officers = unit.Officers.Select(o => new KnownOfficer(o, own || known.Contains(o.Id))).ToList();
+            KnownOfficer Know(Officer o) => new KnownOfficer(o, own || known.Contains(o.Id));
+            Officers = unit.Officers.Select(Know).ToList();
+            Away = unit.Scout == null ? null : Know(unit.Scout.Officer);
             Profile = unit.Profile;
             Coord = unit.Coord;
             Troops = unit.Troops;
@@ -103,18 +114,19 @@ namespace Sam11.Core
             Focused = unit.Focused;
             Bound = unit.Bound;
             Opened = unit.Opened;
-            Own = own ? new OwnUnit(unit) : null;
+            Own = own ? new OwnUnit(unit, turn) : null;
         }
 
-        private KnownUnit(KnownUnit unit, HexCoord coord, int troops)
+        private KnownUnit(KnownUnit unit, HexCoord coord, int troops, int morale)
         {
             Id = unit.Id;
             FactionId = unit.FactionId;
             Officers = unit.Officers;
+            Away = unit.Away;
             Profile = unit.Profile;
             Troops = troops;
             MaxTroops = unit.MaxTroops;
-            Morale = unit.Morale;
+            Morale = morale;
             Composure = unit.Composure;
             Focused = unit.Focused;
             Bound = unit.Bound;
@@ -123,8 +135,8 @@ namespace Sam11.Core
             Coord = coord;
         }
 
-        internal KnownUnit At(HexCoord coord) => new KnownUnit(this, coord, Troops);
-        internal KnownUnit After(int loss) => new KnownUnit(this, Coord, Troops - loss);
+        internal KnownUnit At(HexCoord coord, int lost, int tired) => new KnownUnit(this, coord, Troops - lost, Morale - tired);
+        internal KnownUnit After(int loss) => new KnownUnit(this, Coord, Troops - loss, Morale);
     }
 
     public sealed class KnownCastle : ICastle
@@ -140,6 +152,7 @@ namespace Sam11.Core
         public int Defense { get; }
         public int MaxDefense { get; }
         public bool Thick { get; }
+        public int? Facing { get; }
         public int Towers { get; }
         public int Chains { get; }
 
@@ -156,6 +169,7 @@ namespace Sam11.Core
             Defense = castle.Defense;
             MaxDefense = castle.MaxDefense;
             Thick = castle.Thick;
+            Facing = castle.Facing;
             Towers = castle.Towers;
             Chains = castle.Chains;
         }
@@ -168,7 +182,12 @@ namespace Sam11.Core
     {
         public string FactionId { get; }
         public Rules Rules { get; }
+        /// <summary>내가 아는 지도. 모르는 산길은 산으로 보인다 (규칙서 RL-424).</summary>
         public HexMap Map { get; }
+        /// <summary>아는 산길</summary>
+        public IReadOnlyList<Trail> Trails { get; }
+        /// <summary>이 둘레 어딘가에 산길이 있다는 소문이 도는 전장인지. 더 있는지는 모른다.</summary>
+        public bool TrailRumor { get; }
         public IReadOnlyList<KnownUnit> Units { get; }
         public IReadOnlyList<KnownCastle> Castles { get; }
         public IReadOnlyList<KnownWork> Works { get; }
@@ -179,6 +198,7 @@ namespace Sam11.Core
         /// <summary>아직 끝나지 않았으면 null</summary>
         public string WinnerId { get; }
 
+        HexMap IBattlefield.MapOf(string factionId) => Map;
         IReadOnlyList<ICombatant> IBattlefield.Units => Units;
         IReadOnlyList<ICastle> IBattlefield.Castles => Castles;
         IReadOnlyList<IWork> IBattlefield.Works => Works;
@@ -187,8 +207,10 @@ namespace Sam11.Core
         {
             FactionId = factionId;
             Rules = state.Rules;
-            Map = state.Map;
-            Units = state.Units.Select(u => new KnownUnit(u, factionId, state.KnownDispositions[factionId])).ToList();
+            Map = state.MapOf(factionId);
+            Trails = state.TrailsOf(factionId);
+            TrailRumor = state.Scenario.Trails.Count > 0;
+            Units = state.Units.Select(u => new KnownUnit(u, factionId, state.KnownDispositions[factionId], state.Turn)).ToList();
             Castles = state.Castles.Select(c => new KnownCastle(c)).ToList();
             Works = state.Works.Select(w => new KnownWork(w)).ToList();
             Narrows = state.Narrows;
@@ -203,6 +225,8 @@ namespace Sam11.Core
             FactionId = view.FactionId;
             Rules = view.Rules;
             Map = view.Map;
+            Trails = view.Trails;
+            TrailRumor = view.TrailRumor;
             Castles = view.Castles;
             Works = view.Works;
             Narrows = view.Narrows;
@@ -213,9 +237,14 @@ namespace Sam11.Core
             Units = units;
         }
 
-        /// <summary>부대 하나가 그 칸으로 옮겨 갔다고 치고 본 전장</summary>
-        public FactionView WithUnitAt(string unitId, HexCoord coord) =>
-            new FactionView(this, Units.Select(u => u.Id == unitId ? u.At(coord) : u).ToList());
+        /// <summary>부대 하나가 그 칸으로 옮겨 갔다고 치고 본 전장. 산길로 가면 가면서 잃을 병사와 기력도 뺀다 (규칙서 RL-425).</summary>
+        public FactionView WithUnitAt(string unitId, HexCoord coord)
+        {
+            KnownUnit unit = Unit(unitId);
+            int trail = TrailSteps(unit, coord);
+            KnownUnit there = unit.At(coord, Core.Trails.TroopsLost(Rules, unit.Troops, trail), Core.Trails.MoraleLost(Rules, unit.Morale, trail));
+            return new FactionView(this, Units.Select(u => u.Id == unitId ? there : u).ToList());
+        }
 
         public KnownUnit Unit(string id) => Units.FirstOrDefault(u => u.Id == id);
         public KnownUnit UnitOn(HexCoord coord) => Units.FirstOrDefault(u => u.Coord == coord);
@@ -229,6 +258,15 @@ namespace Sam11.Core
         public IEnumerable<ReachableHex> Reachable(KnownUnit unit) =>
             Movement.Reachable(unit.Coord, unit.Bound ? 0 : unit.Own?.RemainingMove ?? unit.Profile.MoveBudget, this.Query(unit)).Values
                 .Where(r => r.CanEndHere && r.Coord != unit.Coord);
+
+        /// <summary>이번 턴에 그 칸으로 가면서 들어설 산길의 칸 수. 갈 수 없으면 0 (규칙서 RL-425)</summary>
+        public int TrailSteps(KnownUnit unit, HexCoord to)
+        {
+            // 산길은 한 턴에 다 지나지 못하므로, 떠나는 곳이나 닿는 곳이 산길일 때만 지난다.
+            bool near = Map[unit.Coord] == Terrain.Trail || Map.TryGet(to, out Terrain goal) && goal == Terrain.Trail;
+            HexPath path = !near || unit.Bound ? null : Movement.ReachablePath(unit.Coord, to, unit.Own?.RemainingMove ?? unit.Profile.MoveBudget, this.Query(unit));
+            return path == null ? 0 : Core.Trails.Count(Map, path);
+        }
 
         /// <summary>
         /// 이번 턴에 그 적을 칠 수 있는 자리 (규칙서 RL-115). 지금 닿으면 제자리, 닿을 수 없으면 null이다.

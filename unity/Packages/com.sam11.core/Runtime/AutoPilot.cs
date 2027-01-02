@@ -128,11 +128,8 @@ namespace Sam11.Core
                 List<(HexCoord Coord, int Cost)> posts = _spots.Where(s => Gap(s.Coord) <= room && !_view.Afloat(s.Coord)).Select(s => (s.Coord, s.Cost)).ToList();
                 if (Gap(_unit.Coord) <= room + 1) posts.Add((_unit.Coord, 0));
                 if (posts.Count == 0) return March();
-                // 적이 관문을 지나지 않고 올 수 있는 쪽이 바깥이다.
-                Dictionary<HexCoord, int> open = _castle.IsPost && !_castle.IsPort
-                    ? Movement.TravelCostField(_view.Map, _enemies.Select(e => e.Coord).ToList(), _unit.Profile.Move, new HashSet<HexCoord>(_castle.Cells), true) : null;
-                // 항구는 어디로든 돌아올 수 있으므로 배가 닿는 모래톱 곁이 바깥이다.
-                bool Outside(HexCoord c) => _castle.IsPort ? Hex.Spiral(c, 1).Any(n => _view.Map.TryGet(n, out Terrain t) && t == Terrain.Shore) : open != null && open.ContainsKey(c);
+                // 관문은 보는 쪽이 바깥이다. 항구는 어디로든 돌아올 수 있으므로 배가 닿는 모래톱 곁이 바깥이다.
+                bool Outside(HexCoord c) => _castle.IsPort ? Hex.Spiral(c, 1).Any(n => _view.Map.TryGet(n, out Terrain t) && t == Terrain.Shore) : _castle.Facing.HasValue && !_castle.Behind(c);
                 bool front = !Shoots && _unit.Troops >= _unit.MaxTroops * FrontTroops;
                 double Place(HexCoord c) => (Outside(c) ? front ? FrontValue : -FrontValue : 0) - (Gap(c) > room ? WaitCost : 0)
                     - ExposedValue * _enemies.Count(e => Hex.Distance(e.Coord, c) <= 1);

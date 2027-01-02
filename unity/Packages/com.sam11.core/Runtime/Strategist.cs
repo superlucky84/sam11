@@ -18,6 +18,97 @@ namespace Sam11.Core
         /// <summary>성을 지키던 부대가 병기를 치러 나가는 거리. 정란이 쏘기 시작하는 세 칸보다 하나 멀다.</summary>
         private const int SortieRange = 4;
 
+        /// <summary>산길로 돌아갈 만큼, 또 출구를 막을 만큼 성한 병력의 비율</summary>
+        private const double RaidTroops = .6;
+
+        /// <summary>관문 앞에 남길 부대와 산길로 돌릴 부대의 수</summary>
+        private const int FrontUnits = 3, Raiders = 2;
+
+        /// <summary>부장이 돌아온 뒤 산길을 지나 관문의 뒤를 치기까지 남아 있어야 하는 턴</summary>
+        private const int RaidTurns = 5;
+
+        /// <summary>
+        /// 관문을 칠 때 산길을 찾으러 보낼 부장의 이름표 (규칙서 RL-428). 가장 빨리 돌아올 사람을 둘레에 산이 많은 부대에서 보낸다.
+        /// 보낼 까닭이 없거나 다른 부대가 보낼 차례면 null
+        /// </summary>
+        public static string ScoutFor(FactionView view, KnownUnit unit)
+        {
+            Objective goal = view.Objective;
+            if (!view.TrailRumor || view.Trails.Count > 0 || goal == null || goal.AttackerId != view.FactionId || view.Units.Any(u => view.IsOwn(u) && u.Away != null)) return null;
+            KnownOfficer Quickest(KnownUnit u) => u.Officers.Skip(1).OrderBy(o => Trails.ScoutTurns(view.Rules, o.Stats)).First();
+            int Turns(KnownUnit u) => Trails.ScoutTurns(view.Rules, Quickest(u).Stats);
+            int Hills(KnownUnit u) => view.Map.Coords.Count(c => view.Map[c] == Terrain.Mountain && Trails.InReach(view.Rules, u.Coord, c));
+            KnownUnit best = view.Units.Where(u => view.IsOwn(u) && u.Officers.Count > 1 && u.Composure != Composure.Confused && Hills(u) > 0
+                && view.Turn + Turns(u) + RaidTurns <= goal.LastTurn).OrderBy(Turns).ThenByDescending(Hills).FirstOrDefault();
+            return best?.Id == unit.Id ? Quickest(unit).Id : null;
+        }
+
+        private static bool OnTrail(FactionView view, KnownUnit unit) => view.Map[unit.Coord] == Terrain.Trail;
+
+        /// <summary>
+        /// 산길로 관문의 뒤를 치러 갈 일 (규칙서 RL-428). 가까운 부대부터 한둘만 돌린다. 돌아갈 까닭이 없거나 이미 뒤에 있으면 null
+        /// </summary>
+        private static Order Raid(FactionView view, KnownUnit unit, KnownCastle post)
+        {
+            if (view.Trails.Count == 0) return null;
+            bool Around(KnownUnit u) => OnTrail(view, u) || post.Behind(u.Coord);
+            // 관문 바로 뒤에서 가장 빨리 닿는 칸과 그 비용. 뒤가 적으로 차 있으면 그 적을 칠 수 있는 한 칸 밖
+            (HexCoord Cell, int Cost)? Way(KnownUnit u) => view.Ways(u, new[] { u.Coord }, outward: true)
+                .Where(c => post.Behind(c.Key) && Battlefields.Distance(c.Key, post) <= 2 && (c.Key == u.Coord || view.UnitOn(c.Key) == null))
+                .OrderBy(c => Battlefields.Distance(c.Key, post)).ThenBy(c => c.Value).ThenBy(c => c.Key.Q).ThenBy(c => c.Key.R).Select(c => ((HexCoord, int)?)(c.Key, c.Value)).FirstOrDefault();
+
+            if (OnTrail(view, unit))
+            {
+                KnownUnit inWay = view.Units.Where(u => !view.IsOwn(u) && Around(u) && view.SpotAgainst(unit, u).HasValue).OrderBy(u => u.Troops).FirstOrDefault();
+                if (inWay != null) return Order.Destroy(inWay.Id);
+            }
+            else if (Around(unit)) return null;
+            else
+            {
+                // 관문 앞은 좁으므로 앞에서 싸울 부대를 빼고, 뒤에서 차례를 기다리는 부대를 돌린다. 노병은 앞에서도 너머로 쏠 수 있어 남긴다.
+                List<KnownUnit> army = view.Units.Where(u => view.IsOwn(u) && !u.Profile.Branch.IsEngine()).ToList();
+                var front = new HashSet<string>(army.Where(u => !u.Profile.Branch.Shoots() && !Around(u)).OrderBy(u => Battlefields.Distance(u.Coord, post))
+                    .ThenByDescending(u => view.PreviewSiege(u, post).WallDamage).Take(FrontUnits).Select(u => u.Id));
+                int wanted = Raiders - army.Count(Around);
+                bool Free(KnownUnit u) => !Around(u) && !front.Contains(u.Id) && !u.Profile.Branch.Shoots() && u.Troops >= u.MaxTroops * RaidTroops
+                    && view.Units.All(e => view.IsOwn(e) || Hex.Distance(e.Coord, u.Coord) > 1);
+                if (wanted <= 0 || !Free(unit)) return null;
+                List<(KnownUnit Unit, int Cost)> line = army.Where(Free).Select(u => (u, Way(u)?.Cost ?? int.MaxValue)).OrderBy(u => u.Item2).Take(wanted).ToList();
+                int cost = line.Where(u => u.Unit.Id == unit.Id).Select(u => u.Cost).DefaultIfEmpty(int.MaxValue).First();
+                if (cost == int.MaxValue || view.Turn + cost / unit.Profile.MoveBudget + 2 > view.Objective.LastTurn) return null;
+            }
+            return view.SpotAgainst(unit, post) is HexCoord spot && post.Behind(spot) ? Order.Capture(post.Id)
+                : Way(unit) is (HexCoord, int) way ? Order.March(way.Cell) : null;
+        }
+
+        /// <summary>
+        /// 산길로 오는 적이나 관문의 뒤로 나온 적을 막으러 갈 일 (규칙서 RL-428). 산길마다, 뒤로 나온 적마다 가장 가까운 부대 하나가 맡는다.
+        /// 막을 적이 없거나 다른 부대가 맡으면 null
+        /// </summary>
+        private static Order Block(FactionView view, KnownUnit unit, KnownCastle post)
+        {
+            var free = view.Units.Where(u => view.IsOwn(u) && u.Composure != Composure.Confused && u.Troops >= u.MaxTroops * AutoPilot.FrontTroops).ToList();
+            foreach (IGrouping<string, KnownUnit> party in view.Units.Where(u => !view.IsOwn(u) && (OnTrail(view, u) || post.Behind(u.Coord)))
+                .GroupBy(u => view.Trails.FirstOrDefault(t => t.Cells.Contains(u.Coord))?.Id ?? u.Id))
+            {
+                Trail trail = view.Trails.FirstOrDefault(t => t.Id == party.Key);
+                HexCoord exit = trail == null ? party.First().Coord : new[] { trail.Cells[0], trail.Cells[trail.Cells.Count - 1] }.OrderBy(c => post.Behind(c) ? 0 : 1).First();
+                KnownUnit near = free.OrderBy(u => Hex.Distance(u.Coord, exit)).ThenByDescending(u => u.Troops).FirstOrDefault();
+                if (near == null) return null;
+                free.Remove(near);
+                if (near.Id != unit.Id) continue;
+
+                KnownUnit foe = party.Where(u => view.SpotAgainst(unit, u) is HexCoord spot && view.Map[spot] != Terrain.Trail).OrderBy(u => Hex.Distance(u.Coord, exit)).FirstOrDefault();
+                if (foe != null || trail == null) return Order.Destroy((foe ?? party.First()).Id);
+                // 아직 닿지 않으면 출구의 바로 앞을 막고 기다린다.
+                Dictionary<HexCoord, int> costs = view.Ways(unit, new[] { unit.Coord }, outward: true);
+                HexCoord? stand = Hex.Directions.Select(d => exit + d).Where(c => costs.ContainsKey(c) && view.Map[c] != Terrain.Trail && (c == unit.Coord || view.UnitOn(c) == null))
+                    .OrderBy(c => costs[c]).Cast<HexCoord?>().FirstOrDefault();
+                return stand.HasValue ? Order.March(stand.Value) : null;
+            }
+            return null;
+        }
+
         /// <summary>여러 적에게 맞을 자리에 있으면 집중한다 (규칙서 RL-219).</summary>
         public static bool WantsFocus(FactionView view, KnownUnit unit)
         {
@@ -91,7 +182,9 @@ namespace Sam11.Core
 
             // 병력이 모자라면 들로 나가지 않고 관문과 항구, 두꺼운 성을 지킨다 (규칙서 RL-117).
             Objective goal = view.Objective;
-            KnownCastle post = goal == null || goal.AttackerId == view.FactionId ? null : view.Castle(goal.CastleId);
+            KnownCastle aim = goal == null ? null : view.Castle(goal.CastleId);
+            if (aim?.Facing != null && (goal.AttackerId == view.FactionId ? Raid(view, unit, aim) : Block(view, unit, aim)) is Order turn) return turn;
+            KnownCastle post = goal == null || goal.AttackerId == view.FactionId ? null : aim;
             if (post != null && (post.IsPost || post.Thick) && post.FactionId == view.FactionId
                 && view.Units.Where(view.IsOwn).Sum(u => u.Troops) < view.Units.Where(u => !view.IsOwn(u)).Sum(u => u.Troops))
             {

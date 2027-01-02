@@ -103,6 +103,17 @@ namespace Sam11.Core
         public double AutoDelay;
     }
 
+    /// <summary>숨은 산길 (규칙서 RL-425, RL-426)</summary>
+    public sealed class TrailRules
+    {
+        /// <summary>한 칸 들어설 때마다 잃는 병사의 비율과 기력</summary>
+        public double TroopsLoss, MoraleLoss;
+        /// <summary>보낸 부장이 뒤지는 거리</summary>
+        public double ScoutReach;
+        /// <summary>한 턴, 두 턴 만에 돌아오는 지력. 그보다 낮으면 세 턴 걸린다.</summary>
+        public double QuickIntel, FairIntel;
+    }
+
     public sealed class ConfuseRules
     {
         public double MoraleCost, MinMoraleCost, Range, Base, PerIntel, Min, Max;
@@ -144,6 +155,7 @@ namespace Sam11.Core
         public SiegeRules Siege { get; private set; }
         public EngineRules Engine { get; private set; }
         public WorkRules Works { get; private set; }
+        public TrailRules Trail { get; private set; }
         public ConfuseRules Confuse { get; private set; }
         public TurnRules Turn { get; private set; }
         public JudgeRules Judge { get; private set; }
@@ -164,6 +176,7 @@ namespace Sam11.Core
             Siege = Numbers<SiegeRules>(json["siege"]),
             Engine = Numbers<EngineRules>(json["engine"]),
             Works = Numbers<WorkRules>(json["works"]),
+            Trail = Numbers<TrailRules>(json["trail"]),
             Confuse = Numbers<ConfuseRules>(json["confuse"]),
             Turn = Numbers<TurnRules>(json["turn"]),
             Judge = Numbers<JudgeRules>(json["judge"]),

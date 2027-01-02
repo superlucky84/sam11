@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.Linq;
 using Sam11.Core;
 using UnityEngine;
+using Terrain = Sam11.Core.Terrain;
 
 namespace Sam11.View
 {
@@ -36,6 +37,10 @@ namespace Sam11.View
         /// <summary>지을 자리를 고르는 중인 시설과, 이번 턴에 지을 수 있는 칸 (규칙서 RL-416)</summary>
         private WorkKind? _build;
         private List<HexCoord> _sites = new List<HexCoord>();
+        /// <summary>산길을 찾으러 보낼 부장을 고르는 중인지 (규칙서 RL-426)</summary>
+        private bool _scout;
+        /// <summary>자리를 비운 것을 이미 알린 적의 부장</summary>
+        private readonly HashSet<string> _away = new HashSet<string>();
         /// <summary>왼쪽 목록에 거점을 보여 주는 중인지</summary>
         private bool _places;
 
@@ -96,15 +101,19 @@ namespace Sam11.View
                 _target = null;
                 _way = null;
                 _build = null;
+                _scout = false;
             }
-            else if (_build == null && CanMove(mine) && _view.Reachable(mine).Any(r => r.Coord == cell.Value))
+            // 산길로 들어서면 병사를 잃고 취소할 수도 없으므로 바로 움직이지 않고 묻는다 (규칙서 RL-425).
+            else if (_build == null && CanMove(mine) && _view.Reachable(mine).Any(r => r.Coord == cell.Value) && _view.TrailSteps(mine, cell.Value) == 0)
             {
+                _scout = false;
                 _target = null;
                 Do(_battle.Move(mine.Id, cell.Value));
                 return;
             }
             else
             {
+                _scout = false;
                 _target = _target == cell ? null : cell;
                 if (_target.HasValue) _run(Uncover(mine?.Coord ?? cell.Value, cell.Value));
             }
@@ -137,6 +146,7 @@ namespace Sam11.View
             if (Busy) return;
             if (_target.HasValue) _target = null;
             else if (_build.HasValue) _build = null;
+            else if (_scout) _scout = false;
             else _selected = null;
             Show();
         }
@@ -157,6 +167,7 @@ namespace Sam11.View
             _target = null;
             _way = null;
             _build = null;
+            _scout = false;
             _rig.Look(Field.Center(unit.Coord));
             Show();
         }
@@ -166,6 +177,7 @@ namespace Sam11.View
         {
             if (Busy) return;
             _build = null;
+            _scout = false;
             _target = cell;
             _rig.Look(Field.Center(cell));
             Show();
@@ -182,6 +194,7 @@ namespace Sam11.View
             _selected = null;
             _target = null;
             _build = null;
+            _scout = false;
             Busy = true;
             _run(PassTurn());
         }
@@ -198,6 +211,7 @@ namespace Sam11.View
         /// <summary>싸움을 시작한다. 상대가 먼저인 싸움이면 상대의 차례부터 치른다.</summary>
         public void Begin()
         {
+            if (_view.TrailRumor) _hud.Log(Words.Rumor(_view), Hud.Gold);
             if (_battle.ActiveFactionId == _player) return;
             Busy = true;
             _run(Opening());
@@ -369,6 +383,9 @@ namespace Sam11.View
             _plan = _view.PlanAuto();
             if (Selected == null || _view.WinnerId != null) _selected = null;
             _director.Refresh(_view);
+            foreach (Trail trail in _view.Trails)
+            foreach (HexCoord cell in trail.Cells) _paint.Open(cell);
+            NoticeAway();
             Objective goal = _view.Objective;
             _hud.ShowDate($"{_view.Turn}턴 · {Words.Of(_today())}", goal == null ? ""
                 : goal.AttackerId == _player ? $"{goal.LastTurn}턴 안에 {Korean.Object(_view.Castle(goal.CastleId).Name)} 차지하면 승리"
@@ -378,6 +395,15 @@ namespace Sam11.View
                 _hud.ShowEnd(_view.WinnerId == _player ? "승리" : "패배", $"{_scenario.Factions.First(f => f.Id == _view.WinnerId).Name}이 이겼습니다.",
                     new Choice { Text = "나라 살림 이어 가기", Strong = true, Do = _home }, new Choice { Text = "이 전투만 다시", Do = _retry },
                     new Choice { Text = "처음부터 다시", Do = Again });
+        }
+
+        /// <summary>적의 부장이 자리를 비우면 알린다. 까닭은 알 수 없다 (규칙서 RL-426).</summary>
+        private void NoticeAway()
+        {
+            List<KnownUnit> missing = _view.Units.Where(u => u.Own == null && u.Away != null).ToList();
+            _away.IntersectWith(missing.Select(u => u.Away.Id));
+            foreach (KnownUnit unit in missing.Where(u => _away.Add(u.Away.Id)))
+                _hud.Log($"{unit.Name}의 부장 {Korean.Subject(unit.Away.Name)} 자리를 비웠습니다. 무엇을 하러 갔는지는 모릅니다.", Hud.Gold);
         }
 
         private void Show()
@@ -453,7 +479,14 @@ namespace Sam11.View
                 foreach (HexCoord cell in _view.Map.Coords.Where(c => _view.CoveredBy(c) != null && Open(c))) _paint.Warn(cell);
             foreach (AutoStep step in _plan)
                 if (step.MoveTo.HasValue) _paint.Set(step.MoveTo.Value, Mark.Plan);
-            if (mine != null && _build.HasValue)
+            if (mine != null && _scout)
+            {
+                // 부장이 뒤질 산을 칠한다.
+                _paint.Clear(Mark.Plan);
+                foreach (HexCoord cell in Hex.Spiral(mine.Coord, (int)_view.Rules.Trail.ScoutReach).Where(c => _view.Map.TryGet(c, out Terrain t) && t == Terrain.Mountain)) _paint.Set(cell, Mark.Plan);
+                _paint.Set(mine.Coord, Mark.Select);
+            }
+            else if (mine != null && _build.HasValue)
             {
                 _paint.Clear(Mark.Plan);
                 foreach (HexCoord site in _sites) _paint.Set(site, Mark.Plan);
@@ -573,6 +606,8 @@ namespace Sam11.View
                 card.Lines.Add("전법 " + string.Join(", ", unit.Profile.Tactics.Select(t => t.MinMorale > t.MoraleCost ? $"{t.Name}(기력 {t.MinMorale}부터)" : t.Name)));
             card.Lines.AddRange(Words.About(_view, unit.Profile.Branch));
             if (_view.Afloat(unit.Coord)) card.Lines.Insert(1, Words.Aboard(_view, unit));
+            if (unit.Away != null) card.Lines.Insert(1, unit.Own == null ? $"부장 {Korean.Subject(unit.Away.Name)} 자리를 비웠습니다. 무엇을 하러 갔는지는 모릅니다."
+                : $"부장 {Korean.Subject(unit.Away.Name)} 산길을 찾으러 나갔습니다. {unit.Own.ScoutBack}턴 뒤 돌아옵니다.");
             foreach (KnownOfficer officer in unit.Officers)
                 card.Officers.Add((Art.Portrait(officer.PortraitKey), (officer == leader ? "주장 " : "부장 ") + officer.Name,
                     $"통솔 {officer.Stats.Lead}  무력 {officer.Stats.Might}  지력 {officer.Stats.Intel}  특기 {officer.Trait.Name}"));
@@ -593,7 +628,7 @@ namespace Sam11.View
             if (unit.Bound) card.Lines.Add("발이 묶여 이번 턴은 이동하지 못합니다.");
             if (confused) card.Lines.Add("혼란에 빠져 이번 턴은 명령을 듣지 못합니다.");
             else if (own.Acted) card.Lines.Add("이번 턴의 행동을 마쳤습니다.");
-            else if (own.Moved) card.Lines.Add("이동했습니다. 행동을 고르거나 이동을 취소하세요.");
+            else if (own.Moved) card.Lines.Add(own.CanUndo ? "이동했습니다. 행동을 고르거나 이동을 취소하세요." : "이동했습니다. 행동을 고르세요.");
             AutoStep step = _plan.FirstOrDefault(s => s.UnitId == unit.Id);
             if (step != null) card.Lines.Add("→ 진행하면: " + step.Reason);
 
@@ -608,7 +643,7 @@ namespace Sam11.View
                 Text = unit.Focused ? "집중하는 중" : $"집중 (정신력 {_view.Rules.Focus.Cost})", Chosen = unit.Focused, Blocked = unit.Focused ? "" : tired,
                 Do = () => Do(_battle.Focus(unit.Id)),
             });
-            if (own.Moved && !own.Acted) acts.Add(new Choice { Text = "이동 취소", Do = () => Undo(unit) });
+            if (own.CanUndo) acts.Add(new Choice { Text = "이동 취소", Do = () => Undo(unit) });
             if (own.Order != null) acts.Add(new Choice { Text = "맡긴 일 취소", Do = () => Order(null) });
             card.Rows.Add((own.Order == null ? null : "맡긴 일: " + _view.Describe(own.Order), acts));
             List<Choice> works = own.Acted || confused || brief && _build == null ? new List<Choice>() : Enum.GetValues(typeof(WorkKind)).Cast<WorkKind>()
@@ -622,6 +657,7 @@ namespace Sam11.View
                     },
                 }).ToList();
             if (works.Count > 0) card.Rows.Add((_build == null ? "옆 칸에 짓기" : _sites.Count > 0 ? "초록색 자리 가운데 지을 곳을 누르세요" : "이번 턴에 지을 수 있는 자리가 없습니다", works));
+            if (!brief && _build == null && _view.TrailRumor && !confused && unit.Away == null && unit.Officers.Count > 1) AddScouts(card, unit);
             if (brief)
             {
                 card.Face = null;
@@ -632,6 +668,38 @@ namespace Sam11.View
             double change = _view.Rules.Focus.Hit;
             card.Rows.Add(($"집중하면 다음 내 차례까지 내 명중 +{Words.Percent(change)}, 적의 명중 −{Words.Percent(change)}. 굳게 지키면 피해도 더 줄어듭니다.", new List<Choice>()));
             return card;
+        }
+
+        /// <summary>산길을 찾으러 보낼 부장을 고르는 단추. 몇 턴이 걸리고 그동안 무엇을 잃는지 함께 보인다 (규칙서 RL-426).</summary>
+        private void AddScouts(Card card, KnownUnit unit)
+        {
+            int reach = (int)_view.Rules.Trail.ScoutReach;
+            card.Rows.Add((_scout ? $"부장을 보내 {reach}칸 안의 산(초록색)을 뒤집니다. 이동과 행동은 쓰지 않습니다." : null, new List<Choice>
+            {
+                new Choice
+                {
+                    Text = "산길 찾기", Chosen = _scout, Do = () =>
+                    {
+                        _scout = !_scout;
+                        // 뒤질 산이 한눈에 들어오게 물러난다.
+                        if (_scout) _rig.Look(Field.Center(unit.Coord), _rig.Goal.Yaw, Mathf.Max(_rig.Goal.Distance, 200));
+                        Show();
+                    },
+                },
+            }));
+            if (!_scout) return;
+            foreach (KnownOfficer officer in unit.Officers.Skip(1))
+                card.Rows.Add(($"나간 동안 {Words.Without(unit, officer)}", new List<Choice>
+                {
+                    new Choice
+                    {
+                        Text = $"{officer.Name} 보내기 ({Trails.ScoutTurns(_view.Rules, officer.Stats)}턴)", Strong = true, Do = () =>
+                        {
+                            _scout = false;
+                            Do(_battle.SendScout(unit.Id, officer.Id));
+                        },
+                    },
+                }));
         }
 
         private void Undo(KnownUnit unit)
@@ -655,6 +723,7 @@ namespace Sam11.View
                 int most = (int)(tower ? _view.Rules.Works.TowerDefense : _view.Rules.Works.ChainDefense);
                 card.Forecast.Add($"다음 내 차례에 다 지어집니다. 그때까지는 내구가 {most * _view.Rules.Works.Unfinished:N0}이고, 다 지으면 {most:N0}입니다.");
                 if (tower) card.Forecast.Add("붉은 빗금을 그은 칸에 화살이 닿습니다.");
+                if (spot.HasValue) AddToll(card, mine, spot.Value);
             }
             card.Rows.Add(("이번 턴에 바로", new List<Choice>
             {
@@ -685,6 +754,7 @@ namespace Sam11.View
             {
                 FactionView there = _view.WithUnitAt(mine.Id, spot.Value);
                 int damage = Works.Raze(there, there.Unit(mine.Id), work);
+                AddToll(card, mine, spot.Value);
                 card.Forecast.Add(damage >= work.Defense ? $"한 번에 {(work.Kind == WorkKind.Chain ? "끊깁니다" : "무너집니다")}!" : $"내구 −{damage:N0}. {work.Defense - damage:N0} 남습니다. 반격은 없습니다.");
             }
             card.Rows.Add(("이번 턴에 바로", new List<Choice>
@@ -711,6 +781,7 @@ namespace Sam11.View
             } : new Card { Title = Words.Of(_view.Map[cell]), Accent = Hud.Dim };
             if (castle != null) card.Lines.AddRange(Words.About(_view, castle));
             else if (enemy == null) card.Lines.AddRange(Words.About(_view, _view.Map[cell]));
+            if (enemy == null && castle == null && _view.Trails.FirstOrDefault(t => t.Cells.Contains(cell)) is Trail trail) card.Title = trail.Name;
             if (enemy == null && _view.NarrowAt(cell) is Narrow narrow) card.Lines.Add($"{narrow.Name} 앞의 물목입니다. 쇠사슬로 막을 수 있습니다.");
             if (mine == null) return card;
 
@@ -740,6 +811,7 @@ namespace Sam11.View
                     IReadOnlyList<AttackForecast> forecasts = there.PreviewAttack(there.Unit(mine.Id), enemy, way);
                     card.Table.AddRange(Words.Table(forecasts));
                     card.Forecast.AddRange(Words.Notes(_view, forecasts));
+                    AddToll(card, mine, spot.Value);
                 }
                 acts.Add(new Choice
                 {
@@ -761,6 +833,7 @@ namespace Sam11.View
                 {
                     FactionView there = _view.WithUnitAt(mine.Id, spot.Value);
                     card.Forecast.AddRange(Words.Of(there.PreviewSiege(there.Unit(mine.Id), castle)));
+                    AddToll(card, mine, spot.Value);
                     if (there.CoveredBy(spot.Value) is IShooter covering) card.Forecast.Add(Words.Covered(there, covering, there.Unit(mine.Id)));
                 }
                 acts.Add(new Choice
@@ -775,6 +848,15 @@ namespace Sam11.View
                     Text = $"들어가기 (수비병 +{mine.Troops:N0})", Blocked = busy ?? (Battlefields.Distance(mine.Coord, castle) <= 1 ? null : "바로 옆 칸에서만 됩니다."),
                     Do = () => Act(UnitAction.Enter(castle.Id)),
                 });
+            else if (enemy == null && CanMove(mine) && _view.TrailSteps(mine, cell) > 0)
+            {
+                AddToll(card, mine, cell);
+                acts.Add(new Choice { Text = "이동", Strong = true, Do = () =>
+                {
+                    _target = null;
+                    Do(_battle.Move(mine.Id, cell));
+                } });
+            }
             if (acts.Count > 0) card.Rows.Add(("이번 턴에 바로", acts));
             if (enemy == null && castle == null && !_view.Leads(mine, cell)) return card;
             var orders = new List<Order> { _view.OrderFor(cell) };
@@ -783,6 +865,13 @@ namespace Sam11.View
             card.Rows.Add(("여러 턴 맡기기 — [진행]할 때마다 스스로 움직입니다",
                 orders.Select(o => new Choice { Text = Words.Of(o.Kind), Chosen = _view.Describe(o) == now, Do = () => Order(o) }).ToList()));
             return card;
+        }
+
+        /// <summary>그 자리로 가면서 산길을 지나면 잃을 것을 적는다.</summary>
+        private void AddToll(Card card, KnownUnit mine, HexCoord spot)
+        {
+            int steps = _view.TrailSteps(mine, spot);
+            if (steps > 0) card.Forecast.Add(Words.Toll(_view, mine, steps));
         }
 
         /// <summary>시험과 화면 찍기에서 장수 이름으로 부대를 찾는다.</summary>

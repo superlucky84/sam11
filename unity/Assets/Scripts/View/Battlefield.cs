@@ -103,18 +103,17 @@ namespace Sam11.View
             if (port) gate = new Outpost(world, post, new Ground.Quay(goal, _scenario.Map), art, transform);
             else if (post != null)
             {
-                // 관문의 앞은 치는 쪽이 오는 곳을 본다.
+                // 관문의 앞은 바깥을 본다 (규칙서 RL-427).
                 var pass = new Ground.Pass(goal);
                 Vector3 side = pass.Across;
-                List<UnitSetup> foes = _scenario.Units.Where(u => u.FactionId != goal.FactionId).ToList();
-                if (foes.Sum(u => Vector3.Dot(Field.Center(u.Coord) - Field.Center(goal.Coord), side)) < 0) side = -side;
+                if (Vector3.Dot(Field.Center(Hex.Neighbor(goal.Coord, ((Gate)goal).Facing.Value)) - Field.Center(goal.Coord), side) < 0) side = -side;
                 // 모델의 돌바닥은 묻고 전장의 흙을 보인다.
                 gate = new Outpost(world, post, pass.Middle + Vector3.down, Mathf.Atan2(side.x, side.z) * Mathf.Rad2Deg, art, transform);
             }
 
             Hud = new Hud(document, _scenario.Name, amount => rig.Zoom(amount), () => Atlas.Toggle(), _brush = new Brushwork(_camera));
             Atlas = new Atlas(world, ways.Result, domain.Result, _land, new Realm(world, domain.Result, _land), Hud, rig, art, transform, castle, gate, goal.Id, c => nation.City(c.Id)?.Land);
-            Director = new Director(_scenario, _ground, art, Hud, rig, _camera, Density);
+            Director = new Director(_scenario, _ground, new TrailPaths(_ground, _scenario.Map, transform), art, Hud, rig, _camera, Density);
             Desk = new CommandDesk(new Battle(data, seed, player), _scenario, player, Hud, _paint, rig, Director,
                 StartCoroutine, () => nation.Date, () =>
                 {

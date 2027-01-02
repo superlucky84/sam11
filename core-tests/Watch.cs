@@ -11,11 +11,10 @@ internal static class Watch
     {
         GameData data = GameData.Load(TestFiles.ReadData, $"battle-{name}.json");
         var battle = new Battle(data, seed);
-        HexMap map = data.Scenario.Map;
         while (battle.WinnerId == null)
         {
             string faction = battle.ActiveFactionId;
-            if (faction == data.Scenario.Factions[0].Id) Draw(battle.ViewFor(faction), map, data.Scenario);
+            if (faction == data.Scenario.Factions[0].Id) Draw(battle.ViewFor(faction), data.Scenario);
             Console.WriteLine($"── {battle.Turn}턴 {data.Scenario.Factions.First(f => f.Id == faction).Name}");
             foreach (BattleEvent e in battle.RunAi(faction).Events)
                 if (e is UnitMoved m) Console.WriteLine($"   {m.UnitId} → {string.Join(",", Hex.ToOffset(m.Path[m.Path.Count - 1]))}");
@@ -24,9 +23,10 @@ internal static class Watch
     }
 
     /// <summary>부대는 세력의 첫 글자와 번호로, 나머지 칸은 지형의 글자로 그린다.</summary>
-    private static void Draw(FactionView view, HexMap map, Scenario scenario)
+    private static void Draw(FactionView view, Scenario scenario)
     {
-        const string Letters = ".f^~o=C#ps@";
+        const string Letters = ".f^~o=C#ps@:";
+        HexMap map = view.Map;
         for (int row = 0; row < map.Height; row++)
             Console.WriteLine((row % 2 == 1 ? " " : "") + string.Join("", Enumerable.Range(0, map.Width).Select(col =>
             {

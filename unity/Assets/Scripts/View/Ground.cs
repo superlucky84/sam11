@@ -34,6 +34,8 @@ namespace Sam11.View
         private readonly Vector2[] _extra;   // 성 안 흙
         private readonly Terrain[] _tiles;
         private readonly List<(float2 A, float2 B)> _roads = new List<(float2, float2)>();
+        /// <summary>산이 움푹 낮아진 골. 산길이 있는 골과 없는 골을 가리지 않는다 (DC-53).</summary>
+        private readonly List<(float2 A, float2 B)> _folds = new List<(float2, float2)>();
         private readonly List<float2> _castles = new List<float2>();
         private readonly List<Pass> _passes = new List<Pass>();
         private readonly List<Quay> _quays = new List<Quay>();
@@ -149,6 +151,8 @@ namespace Sam11.View
                 else _passes.Add(new Pass(gate));
             _boats = _quays.Count > 0;
             LinkRoads(scenario);
+            foreach (IReadOnlyList<HexCoord> fold in scenario.Folds)
+                for (int i = 1; i < fold.Count; i++) _folds.Add((Flat(fold[i - 1]), Flat(fold[i])));
 
             _height = new float[_nx * _nz];
             _mask = new Color[_height.Length];
@@ -214,6 +218,9 @@ namespace Sam11.View
             return _castles.Any(c => math.cmax(math.abs(p - c)) < yard) || _passes.Any(g => math.all(g.Off(p) < new float2(60, 14)))
                 || _quays.Any(q => math.all(math.abs(q.Off(p) - new float2(0, -3)) < new float2(23, 21)));
         }
+
+        /// <summary>산이 움푹 낮아진 골의 바닥. 부대가 지나다 가리지 않게 나무를 비운다.</summary>
+        public bool InFold(float x, float z) => _folds.Count > 0 && Near(_folds, new float2(x, z)) < 5.5f;
 
         public Vector3 On(float x, float z) => new Vector3(x, Height(x, z), z);
 
@@ -394,6 +401,25 @@ namespace Sam11.View
             return math.hash(new int2(col, row)) % 7 == 0 ? Terrain.Forest : Terrain.Plain;
         }
 
+        private static float Near(List<(float2 A, float2 B)> lines, float2 p) => Near(lines, p, out _);
+
+        /// <summary>가장 가까운 토막까지의 거리와, 그 토막에서 가장 가까운 자리</summary>
+        private static float Near(List<(float2 A, float2 B)> lines, float2 p, out float2 at)
+        {
+            float near = 1e9f;
+            at = p;
+            foreach ((float2 a, float2 b) in lines)
+            {
+                float2 ab = b - a;
+                float t = math.saturate(math.dot(p - a, ab) / math.dot(ab, ab));
+                float far = math.distance(p, a + t * ab);
+                if (far >= near) continue;
+                near = far;
+                at = a + t * ab;
+            }
+            return near;
+        }
+
         private void Shape(int ix, int iz, Rough made)
         {
             var p = new float2(_origin.x + ix * Cell, _origin.y + iz * Cell);
@@ -443,6 +469,13 @@ namespace Sam11.View
             float deep = Smooth(.35f, 1f, massif);
             // 남쪽에서 내려다보므로, 관문 남쪽의 봉우리는 관문과 싸움터를 가리지 않게 낮춘다.
             foreach (Pass pass in _passes) deep *= 1 - .62f * Smooth(120, 70, pass.Off(p).y) * Smooth(0, 30, pass.At.y - p.y);
+            float fold = 1e9f;
+            if (_folds.Count > 0 && rise > 0)
+            {
+                // 골의 남쪽도 낮아야 남쪽에서 내려다볼 때 골에 선 부대가 보인다.
+                fold = Near(_folds, p, out float2 floor);
+                deep *= 1 - .45f * Smooth(58, 30, fold) * Smooth(0, 12, floor.y - p.y);
+            }
             height += rise * (2.2f + 8f * rough) + deep * deep * rise * (8f + (38f + 30f * north) * math.pow(rough, 1.25f));
             height += rise * made.Crag;
 
@@ -467,6 +500,11 @@ namespace Sam11.View
                 yard = math.max(yard, .9f * Smooth(21, 9, off.y + 2 * made.Road) * Smooth(15, 7, off.x + 2 * made.Road));
             }
 
+            // 골은 부대 하나가 지날 만큼 평평하고, 산속으로 들어갈수록 높다.
+            fold = Smooth(15, 6.5f, fold + 1.6f * made.Road);
+            height = math.lerp(height, math.min(height, .6f + .24f * math.clamp(open - 7, 0, 26) + .5f * made.Crag), fold);
+            rise *= 1 - .6f * fold;
+
             float bank = Smooth(.24f, .86f, river + made.Bank), beach = Smooth(.12f, .52f, river), low = .25f;
             if (_boats)
             {
@@ -490,14 +528,7 @@ namespace Sam11.View
             height = math.lerp(height, math.min(height, low), Smooth(.02f, .30f, river));
             height = math.lerp(height, bed + made.Bed, bank);
 
-            float road = 1e9f;
-            foreach ((float2 a, float2 b) in _roads)
-            {
-                float2 ab = b - a;
-                float t = math.saturate(math.dot(p - a, ab) / math.dot(ab, ab));
-                road = math.min(road, math.distance(p, a + t * ab));
-            }
-            road = Smooth(4.2f, .8f, road + made.Road);
+            float road = Smooth(4.2f, .8f, Near(_roads, p) + made.Road);
             height -= .10f * road * (1 - bank);
 
             float outside = Smooth(10, 26, open);

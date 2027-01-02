@@ -16,10 +16,12 @@ namespace Sam11.Core.Tests
         /// <param name="units">"부대 주장 병과 병력 열,행". 부장은 주장 뒤에 +로 잇는다.</param>
         /// <param name="player">공격받으면 대응을 물어볼 세력</param>
         /// <param name="narrow">쇠사슬을 칠 수 있는 물목의 칸들</param>
+        /// <param name="facing">관문이 보는 방향</param>
+        /// <param name="trail">산길의 칸들과 처음부터 아는 세력</param>
         /// <param name="gate">적으면 성 대신 그 칸의 관문이나 항구를 여포군이 지킨다.</param>
         public static Battle Start(uint seed, string[] units, int garrison = 5000, int defense = 2000, int lastTurn = 15,
             string[] rows = null, int food = 5000, string player = null, (int Col, int Row)? gate = null, bool thick = false,
-            int towers = 0, int chains = 0, (int Col, int Row)[] narrow = null)
+            int towers = 0, int chains = 0, (int Col, int Row)[] narrow = null, int facing = 0, (int Col, int Row)[] trail = null, string knows = "lu")
         {
             string Quote(string text) => $"\"{text}\"";
             string Coord(int col, int row)
@@ -43,12 +45,13 @@ namespace Sam11.Core.Tests
 
             string strong = $"\"factionId\":\"lu\",\"troops\":{garrison},\"defense\":{defense},\"maxDefense\":{defense},\"thick\":{(thick ? "true" : "false")},\"towers\":{towers},\"chains\":{chains}";
             string narrows = narrow == null ? "" : $"{{\"name\":\"물목\",\"cells\":[{string.Join(",", narrow.Select(c => Coord(c.Col, c.Row)))}]}}";
-            string gates = gate == null ? "" : $"{{\"id\":\"castle\",\"name\":\"호로관\",\"hanja\":\"虎牢關\",\"coord\":{Coord(gate.Value.Col, gate.Value.Row)},{strong}}}";
+            string gates = gate == null ? "" : $"{{\"id\":\"castle\",\"name\":\"호로관\",\"hanja\":\"虎牢關\",\"coord\":{Coord(gate.Value.Col, gate.Value.Row)},\"facing\":{facing},{strong}}}";
+            string trails = trail == null ? "" : $"{{\"id\":\"trail\",\"name\":\"북쪽 산길\",\"knownBy\":[{(knows == "" ? "" : Quote(knows))}],\"cells\":[{string.Join(",", trail.Select(c => Coord(c.Col, c.Row)))}]}}";
             string cities = gate != null ? "" : $"{{\"id\":\"castle\",\"name\":\"복양\",\"hanja\":\"濮陽\",\"coord\":{Coord(2, 3)},\"gold\":0,\"food\":0,"
                 + $"\"morale\":80,\"order\":80,{strong},\"weapons\":{{\"spear\":0,\"halberd\":0,\"bow\":0,\"cavalry\":0}},\"plotCoords\":[]}}";
             string scenario = "{\"id\":\"t\",\"name\":\"t\",\"year\":196,\"month\":1,\"decade\":1,\"description\":\"\","
                 + $"\"objective\":{{\"attackerId\":\"wei\",\"castleId\":\"castle\",\"lastTurn\":{lastTurn}}},"
-                + $"\"mapWidth\":16,\"mapHeight\":10,\"rows\":[{string.Join(",", (rows ?? Rows).Select(Quote))}],\"gates\":[{gates}],\"narrows\":[{narrows}],"
+                + $"\"mapWidth\":16,\"mapHeight\":10,\"rows\":[{string.Join(",", (rows ?? Rows).Select(Quote))}],\"gates\":[{gates}],\"narrows\":[{narrows}],\"trails\":[{trails}],"
                 + $"\"factions\":[{FactionJson("wei", "조조군")},{FactionJson("lu", "여포군")}],"
                 + $"\"cities\":[{cities}],"
                 + $"\"officerIds\":[{string.Join(",", specs.SelectMany(s => s[1].Split('+')).Select(Quote))}],\"units\":[{string.Join(",", specs.Select(UnitJson))}]}}";

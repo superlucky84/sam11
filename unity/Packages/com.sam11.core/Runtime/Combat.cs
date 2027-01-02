@@ -65,6 +65,8 @@ namespace Sam11.Core
         public int TroopsDamage;
         public int CounterDamage;
         public bool Falls;
+        /// <summary>두꺼운 관문을 얇은 안쪽에서 치는지 (규칙서 RL-427)</summary>
+        public bool Behind;
         /// <summary>배에서 치는지. 배에서는 함락하지 못한다 (규칙서 RL-414).</summary>
         public bool Afloat;
     }
@@ -346,9 +348,10 @@ namespace Sam11.Core
         {
             SiegeRules rules = field.Rules.Siege;
             Branch branch = attacker.Profile.Branch;
-            int blow = Blow(field.Rules, attacker, (castle.Thick && !branch.IsEngine() ? rules.ThickWall : 1) * Boat(field, attacker, attacker.Coord));
+            bool behind = castle.Thick && castle.Behind(attacker.Coord);
+            int blow = Blow(field.Rules, attacker, (castle.Thick && !behind && !branch.IsEngine() ? rules.ThickWall : 1) * Boat(field, attacker, attacker.Coord));
             double men = branch == Branch.Ram ? field.Rules.Engine.RamGarrison : branch == Branch.Belfry ? field.Rules.Engine.BelfryGarrison : 1;
-            var forecast = new SiegeForecast { Afloat = field.Afloat(attacker.Coord), WallDamage = OnWalls(field.Rules, attacker, blow) };
+            var forecast = new SiegeForecast { Behind = behind, Afloat = field.Afloat(attacker.Coord), WallDamage = OnWalls(field.Rules, attacker, blow) };
             forecast.TroopsDamage = Math.Max((int)rules.MinTroopsDamage, Rules.Round(blow * rules.TroopsDamage * men));
             if (forecast.Afloat)
             {

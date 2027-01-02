@@ -60,6 +60,14 @@ namespace Sam11.View
             _dirty = true;
         }
 
+        /// <summary>산이라 그리지 않던 칸의 선을 그린다. 아는 산길에 쓴다 (규칙서 RL-424).</summary>
+        public void Open(HexCoord c)
+        {
+            (int col, int row) = Hex.ToOffset(c);
+            _pixels[row * _width + col].b = 255;
+            _dirty = true;
+        }
+
         /// <summary>적 성이나 탑의 화살이 닿는 칸. 다른 표시와 겹쳐 보인다 (규칙서 RL-403, RL-417).</summary>
         public void Warn(HexCoord c)
         {

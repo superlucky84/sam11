@@ -161,7 +161,12 @@ namespace Sam11.View
             }
         }
 
-        private Vector2 OnScreen(HexCoord cell) => _field.Rig.GetComponent<Camera>().WorldToScreenPoint(Field.Center(cell));
+        private Vector2 OnScreen(HexCoord cell)
+        {
+            Vector3 at = Field.Center(cell);
+            at.y = Mathf.Max(_field.Ground.Height(at.x, at.z), Ground.WaterLevel);
+            return _field.Rig.GetComponent<Camera>().WorldToScreenPoint(at);
+        }
 
         private static IEnumerator Click(Vector2 at)
         {

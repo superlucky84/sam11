@@ -58,6 +58,7 @@ namespace Sam11.Core
         public Outcome UndoMove(string unitId) => Run(unitId, unit =>
         {
             if (!unit.MovedFrom.HasValue || unit.Acted) return "취소할 이동이 없습니다.";
+            if (unit.Settled) return "산길에서 병사를 잃었거나 옮긴 자리에서 부장을 보내 취소할 수 없습니다.";
             unit.Coord = unit.MovedFrom.Value;
             unit.MovedFrom = null;
             unit.RemainingMove = unit.Profile.MoveBudget;
@@ -68,6 +69,9 @@ namespace Sam11.Core
 
         /// <summary>정신력을 써서 다음 자기 차례까지 잘 맞히고 잘 피한다 (규칙서 RL-219).</summary>
         public Outcome Focus(string unitId) => Run(unitId, Concentrate);
+
+        /// <summary>부장을 보내 산길을 찾는다. 이동과 행동은 쓰지 않는다 (규칙서 RL-426).</summary>
+        public Outcome SendScout(string unitId, string officerId) => Run(unitId, unit => Send(unit, officerId));
 
         /// <param name="order">null이면 목표를 지운다.</param>
         public Outcome SetOrder(string unitId, Order order) => Run(unitId, unit =>
@@ -148,6 +152,12 @@ namespace Sam11.Core
                 FactionView view = ViewFor(unit.FactionId);
                 KnownUnit known = view.Unit(unit.Id);
                 if (known.Own.Duty == Duty.Confused) return;
+                if (Strategist.ScoutFor(view, known) is string officer)
+                {
+                    Send(unit, officer);
+                    view = ViewFor(unit.FactionId);
+                    known = view.Unit(unit.Id);
+                }
                 AutoStep work = Strategist.Build(view, known);
                 if (work != null)
                 {
@@ -214,8 +224,47 @@ namespace Sam11.Core
             unit.MovedFrom = unit.Coord;
             unit.RemainingMove -= path.Cost;
             unit.Coord = to;
-            Emit(new UnitMoved { UnitId = unit.Id, Path = path.Steps });
+            int trail = Trails.Count(_state.MapOf(unit.FactionId), path), lost = Trails.TroopsLost(_state.Rules, unit.Troops, trail), tired = Trails.MoraleLost(_state.Rules, unit.Morale, trail);
+            unit.Settled = trail > 0;
+            unit.Troops -= lost;
+            unit.Morale -= tired;
+            Notice(unit);
+            Emit(new UnitMoved { UnitId = unit.Id, Path = path.Steps, Loss = lost, MoraleLoss = tired, Troops = unit.Troops },
+                trail == 0 ? null : $"{Korean.Subject(unit.Name)} 산길을 {trail}칸 지나며 병사 {lost:N0}명과 기력 {Korean.Object(tired.ToString())} 잃었습니다.");
             return null;
+        }
+
+        private string Send(UnitState unit, string officerId)
+        {
+            if (_state.Scenario.Trails.Count == 0) return "이 둘레에는 산길이 있다는 소문이 없습니다.";
+            if (unit.Composure == Composure.Confused) return "혼란에 빠져 명령을 듣지 못합니다.";
+            if (unit.Scout != null) return $"{Korean.Subject(unit.Scout.Officer.Name)} 이미 나가 있습니다.";
+            Officer officer = unit.Officers.Skip(1).FirstOrDefault(o => o.Id == officerId);
+            if (officer == null) return "이 부대의 부장만 보낼 수 있습니다.";
+            int turns = Trails.ScoutTurns(_state.Rules, officer.Stats);
+            unit.Send(new Scout { Officer = officer, Back = _state.Turn + turns, From = unit.Coord });
+            Emit(new ScoutMoved { UnitId = unit.Id, OfficerId = officer.Id, Left = true },
+                $"{Korean.Subject(officer.Name)} 산길을 찾으러 나갔습니다. {turns}턴 뒤 내 차례에 돌아옵니다.", unit.FactionId);
+            return null;
+        }
+
+        /// <summary>나갔던 부장이 둘레의 산길을 모두 알아 온다 (규칙서 RL-426).</summary>
+        private void Return(UnitState unit)
+        {
+            Scout scout = unit.Scout;
+            unit.Send(null);
+            List<Trail> found = _state.Scenario.Trails.Where(t => t.Cells.Any(c => Trails.InReach(_state.Rules, scout.From, c)) && _state.Learn(unit.FactionId, t)).ToList();
+            Emit(new ScoutMoved { UnitId = unit.Id, OfficerId = scout.Officer.Id }, found.Count > 0 ? $"{Korean.Subject(scout.Officer.Name)} 산길을 찾아 돌아왔습니다!"
+                : $"{Korean.Subject(scout.Officer.Name)} 돌아왔습니다. 그 둘레에서 새 산길은 찾지 못했습니다.", unit.FactionId);
+            foreach (Trail trail in found) Emit(new TrailFound { Trail = trail }, $"{Korean.Object(trail.Name)} 알아냈습니다. 관문의 뒤로 이어집니다.", unit.FactionId);
+        }
+
+        /// <summary>산길에 부대가 들어서면 모두 그 길을 알게 된다 (규칙서 RL-424).</summary>
+        private void Notice(UnitState unit)
+        {
+            foreach (Trail trail in _state.Scenario.Trails.Where(t => t.Cells.Contains(unit.Coord)))
+            foreach (Faction faction in _state.Scenario.Factions.Where(f => _state.Learn(f.Id, trail)))
+                Emit(new TrailFound { Trail = trail }, $"{Korean.Subject(unit.Name)} 산을 넘는 것을 보고 {Korean.Object(trail.Name)} 알아냈습니다.", faction.Id);
         }
 
         private string Perform(UnitState unit, UnitAction action)
@@ -417,7 +466,7 @@ namespace Sam11.Core
             unit.Acted = unit.Worked = true;
             var e = new CastleAttacked
             {
-                AttackerId = unit.Id, CastleId = castle.Id,
+                AttackerId = unit.Id, CastleId = castle.Id, Behind = result.Behind,
                 WallDamage = Math.Min(castle.Defense, result.WallDamage),
                 TroopsDamage = Math.Min(castle.Troops, result.TroopsDamage),
                 CounterDamage = Math.Min(unit.Troops, result.CounterDamage),
@@ -540,7 +589,7 @@ namespace Sam11.Core
                 case OrderKind.Destroy:
                     return Enemy(unit, order.TargetId) == null ? "섬멸할 적 부대가 아닙니다." : null;
                 default:
-                    return !_state.Map.TryGet(order.Coord, out Terrain terrain)
+                    return !_state.MapOf(unit.FactionId).TryGet(order.Coord, out Terrain terrain)
                            || Movement.TerrainCost(terrain, unit.Profile.Move) == Movement.Impassable
                            || _state.CastleAt(order.Coord) != null || _state.WorkAt(order.Coord) != null || !_state.Leads(unit, order.Coord)
                         ? "부대가 설 수 없는 칸입니다." : null;
@@ -637,6 +686,7 @@ namespace Sam11.Core
             }
 
             List<UnitState> units = _state.Units.Where(u => u.FactionId == factionId).ToList();
+            foreach (UnitState unit in units.Where(u => u.Scout?.Back <= _state.Turn)) Return(unit);
             foreach (UnitState unit in units)
             {
                 ShiftMorale(unit, TraitRules.OwnMoraleRegen(unit.Profile));
@@ -645,7 +695,7 @@ namespace Sam11.Core
             }
             foreach (UnitState unit in units)
             {
-                unit.Acted = unit.Worked = unit.Focused = unit.Opened = false;
+                unit.Acted = unit.Worked = unit.Focused = unit.Opened = unit.Settled = false;
                 unit.Spirit = Math.Min(unit.Profile.Stats.Charm, unit.Spirit + (int)_state.Rules.Focus.Regen);
                 unit.MovedFrom = null;
                 unit.RemainingMove = unit.Profile.MoveBudget;

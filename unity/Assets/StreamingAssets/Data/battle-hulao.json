@@ -30,7 +30,17 @@
   "^^^^^^^^^^^^^^^^^^^^^^^^"
  ],
  "gates": [
-  {"id": "hulao", "name": "호로관", "hanja": "虎牢關", "coord": {"q": 6, "r": 8}, "factionId": "wei", "troops": 8000, "defense": 7000, "maxDefense": 7000, "thick": true}
+  {"id": "hulao", "name": "호로관", "hanja": "虎牢關", "coord": {"q": 6, "r": 8}, "factionId": "wei", "troops": 8800, "defense": 7900, "maxDefense": 7900, "thick": true, "facing": 0}
+ ],
+ "folds": [
+   [{"q": 15, "r": 2}, {"q": 14, "r": 2}, {"q": 14, "r": 1}, {"q": 13, "r": 1}],
+   [{"q": 5, "r": 4}, {"q": 6, "r": 3}, {"q": 7, "r": 2}, {"q": 8, "r": 2}, {"q": 9, "r": 1}],
+   [{"q": 10, "r": 14}, {"q": 9, "r": 15}, {"q": 8, "r": 15}, {"q": 7, "r": 16}, {"q": 6, "r": 16}],
+   [{"q": 0, "r": 13}, {"q": 0, "r": 14}, {"q": 1, "r": 14}, {"q": 1, "r": 15}, {"q": 2, "r": 15}]
+ ],
+ "trails": [
+  {"id": "north", "name": "북쪽 산길", "knownBy": ["wei"], "cells": [{"q": 13, "r": 4}, {"q": 12, "r": 4}, {"q": 11, "r": 4}, {"q": 10, "r": 4}, {"q": 9, "r": 4}, {"q": 8, "r": 4}, {"q": 7, "r": 5}, {"q": 6, "r": 5}]},
+  {"id": "south", "name": "남쪽 산길", "knownBy": ["wei"], "cells": [{"q": 8, "r": 12}, {"q": 7, "r": 12}, {"q": 6, "r": 12}, {"q": 5, "r": 12}, {"q": 4, "r": 12}, {"q": 4, "r": 11}, {"q": 3, "r": 11}]}
  ],
  "factions": [
   {"id": "wei", "name": "조조군", "shortName": "조", "leaderId": "cao_cao", "color": "#2B5B84", "accentColor": "#7FB3D5", "isPlayerDefault": true},

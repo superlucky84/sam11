@@ -35,6 +35,7 @@ namespace Sam11.Core.Tests
             public int Defense => 3000;
             public int MaxDefense => 3000;
             public bool Thick => false;
+            public int? Facing => null;
             public int Towers => 0;
             public int Chains => 0;
         }
@@ -43,6 +44,7 @@ namespace Sam11.Core.Tests
         {
             public Rules Rules { get; set; }
             public HexMap Map { get; set; }
+            public HexMap MapOf(string factionId) => Map;
             public IReadOnlyList<ICombatant> Units { get; set; }
             public IReadOnlyList<ICastle> Castles { get; set; } = Array.Empty<ICastle>();
             public IReadOnlyList<IWork> Works => Array.Empty<IWork>();

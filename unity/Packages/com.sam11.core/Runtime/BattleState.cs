@@ -8,8 +8,9 @@ namespace Sam11.Core
     {
         public string Id { get; }
         public string FactionId { get; }
-        public IReadOnlyList<Officer> Officers { get; }
-        public UnitProfile Profile { get; }
+        /// <summary>지금 부대에 있는 장수. 나간 부장은 빠진다 (DC-29).</summary>
+        public IReadOnlyList<Officer> Officers { get; private set; }
+        public UnitProfile Profile { get; private set; }
         public int MaxTroops { get; }
         public HexCoord Coord { get; set; }
         public int Troops { get; set; }
@@ -28,6 +29,13 @@ namespace Sam11.Core
         /// <summary>이번 턴에 이동했으면 이동하기 전의 칸</summary>
         public HexCoord? MovedFrom;
         public Order Order;
+        /// <summary>이번 이동을 되돌릴 수 없는지. 산길에서 병사를 잃었거나(규칙서 RL-425) 옮긴 자리에서 부장을 보냈다(RL-426).</summary>
+        public bool Settled;
+        /// <summary>나가 있는 부장. 없으면 null (규칙서 RL-426)</summary>
+        public Scout Scout { get; private set; }
+
+        private readonly IReadOnlyList<Officer> _all;
+        private readonly IReadOnlyList<Tactic> _tactics;
 
         public Officer Commander => Officers[0];
         public string Name => Commander.Name + " 부대";
@@ -38,7 +46,8 @@ namespace Sam11.Core
         {
             Id = setup.Id;
             FactionId = setup.FactionId;
-            Officers = setup.Deputies.Prepend(setup.Commander).ToList();
+            Officers = _all = setup.Deputies.Prepend(setup.Commander).ToList();
+            _tactics = tactics;
             Profile = new UnitProfile(Officers, setup.Branch, tactics);
             MaxTroops = Troops = setup.Troops;
             Morale = setup.Morale;
@@ -46,6 +55,17 @@ namespace Sam11.Core
             Coord = setup.Coord;
             RemainingMove = Profile.MoveBudget;
             Spirit = Profile.Stats.Charm;
+        }
+
+        /// <summary>부장을 보내거나(scout) 다시 맞는다(null). 부대의 능력은 남은 장수로 다시 셈한다 (규칙서 RL-1103).</summary>
+        public void Send(Scout scout)
+        {
+            Scout = scout;
+            Officers = _all.Where(o => o != scout?.Officer).ToList();
+            Profile = new UnitProfile(Officers, Profile.Branch, _tactics);
+            if (MovedFrom.HasValue) Settled = true;
+            else RemainingMove = Profile.MoveBudget;
+            Spirit = System.Math.Min(Spirit, Profile.Stats.Charm);
         }
     }
 
@@ -59,6 +79,7 @@ namespace Sam11.Core
         public IReadOnlyList<HexCoord> Cells { get; }
         public int MaxDefense { get; }
         public bool Thick { get; }
+        public int? Facing { get; }
         public string FactionId { get; set; }
         public int Troops { get; set; }
         public int Defense { get; set; }
@@ -78,6 +99,7 @@ namespace Sam11.Core
             Defense = place.Defense;
             MaxDefense = place.MaxDefense;
             Thick = place.Thick;
+            Facing = (place as Gate)?.Facing;
             Towers = place.Towers;
             Chains = place.Chains;
         }
@@ -86,6 +108,7 @@ namespace Sam11.Core
     internal sealed class BattleState : IBattlefield
     {
         public Rules Rules { get; }
+        /// <summary>모든 산길이 든 실제 지도</summary>
         public HexMap Map { get; }
         public readonly Scenario Scenario;
         public readonly List<UnitState> Units;
@@ -95,6 +118,10 @@ namespace Sam11.Core
         public int Built;
         /// <summary>세력마다 기질을 알아낸 적장</summary>
         public readonly Dictionary<string, HashSet<string>> KnownDispositions;
+        /// <summary>세력마다 아는 산길의 이름표 (규칙서 RL-424)</summary>
+        private readonly Dictionary<string, HashSet<string>> _trails;
+        /// <summary>아는 산길의 묶음마다 한 번 만든 지도</summary>
+        private readonly Dictionary<string, HexMap> _maps = new Dictionary<string, HexMap>();
         public int Turn = 1, Active;
         public string WinnerId;
 
@@ -107,11 +134,28 @@ namespace Sam11.Core
         {
             Rules = data.Rules;
             Scenario = data.Scenario;
-            Map = Scenario.Map;
+            Map = MapWith(Scenario.Trails);
+            _trails = Scenario.Factions.ToDictionary(f => f.Id, f => new HashSet<string>(Scenario.Trails.Where(t => t.KnownBy.Contains(f.Id)).Select(t => t.Id)));
             Units = Scenario.Units.Select(u => new UnitState(u, data.Tactics)).ToList();
             Castles = Scenario.Strongholds.Select(s => new CastleState(s)).ToList();
             KnownDispositions = Scenario.Factions.ToDictionary(f => f.Id, f => new HashSet<string>());
         }
+
+        private HexMap MapWith(IReadOnlyList<Trail> trails)
+        {
+            if (trails.Count == 0) return Scenario.Map;
+            string key = string.Join(" ", trails.Select(t => t.Id));
+            if (!_maps.TryGetValue(key, out HexMap map)) _maps[key] = map = Scenario.Map.With(trails.SelectMany(t => t.Cells), Terrain.Trail);
+            return map;
+        }
+
+        /// <summary>그 세력이 아는 산길</summary>
+        public IReadOnlyList<Trail> TrailsOf(string factionId) => Scenario.Trails.Where(t => _trails[factionId].Contains(t.Id)).ToList();
+
+        public HexMap MapOf(string factionId) => MapWith(TrailsOf(factionId));
+
+        /// <summary>산길을 기억하게 한다. 이미 기억하고 있었으면 거짓</summary>
+        public bool Learn(string factionId, Trail trail) => _trails[factionId].Add(trail.Id);
 
         public string ActiveFactionId => Scenario.Factions[Active].Id;
         public UnitState Unit(string id) => Units.FirstOrDefault(u => u.Id == id);
