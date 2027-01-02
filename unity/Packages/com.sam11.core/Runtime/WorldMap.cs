@@ -62,7 +62,20 @@ namespace Sam11.Core
         public double HalfWidth;
         /// <summary>산줄기의 높이. 강이면 0</summary>
         public double Height;
-        public IReadOnlyList<WorldPoint> Points;
+        public IReadOnlyList<WorldPoint> Points { get; }
+
+        private readonly WorldPoint _min, _max;
+
+        public WorldBand(IReadOnlyList<WorldPoint> points)
+        {
+            Points = points;
+            _min = new WorldPoint(points.Min(p => p.X), points.Min(p => p.Z));
+            _max = new WorldPoint(points.Max(p => p.X), points.Max(p => p.Z));
+        }
+
+        /// <summary>그 자리에서 reach 안에 이 줄기가 있을 수 있는지. 멀리 있는 줄기를 빨리 거르는 데 쓴다.</summary>
+        public bool MayReach(WorldPoint p, double reach) =>
+            p.X > _min.X - reach && p.X < _max.X + reach && p.Z > _min.Z - reach && p.Z < _max.Z + reach;
     }
 
     public sealed class WorldLake
@@ -87,7 +100,7 @@ namespace Sam11.Core
         public IReadOnlyList<WorldBand> Ridges { get; private set; }
         public IReadOnlyList<WorldLake> Lakes { get; private set; }
 
-        private double _lon, _lat, _reach, _spread, _scale;
+        private double _lon, _lat, _reach, _spread, _stretch, _scale;
 
         public static WorldMap Read(string text)
         {
@@ -100,6 +113,7 @@ namespace Sam11.Core
                 _lat = plan["lat"].AsDouble,
                 _reach = plan["reachKm"].AsDouble,
                 _spread = plan["spread"].AsDouble,
+                _stretch = plan["stretch"].AsDouble,
                 _scale = plan["metersPerKm"].AsDouble,
             };
             map.Min = new WorldPoint(map.Project(edge["west"].AsDouble, map._lat).X, map.Project(map._lon, edge["south"].AsDouble).Z);
@@ -110,10 +124,10 @@ namespace Sam11.Core
                 List<double> v = p.Items.Select(x => x.AsDouble).ToList();
                 return map.Project(v[0], v[1]);
             }
-            IReadOnlyList<WorldPoint> Line(JsonValue points) => points.Items.Select(At).ToList();
-            WorldBand Band(JsonValue b) => new WorldBand
+            IReadOnlyList<WorldPoint> Line(JsonValue points) => Curve(points.Items.Select(At).ToList(), false);
+            WorldBand Band(JsonValue b) => new WorldBand(Line(b["points"]))
             {
-                Name = b["name"].AsString, HalfWidth = b["halfWidth"].AsDouble, Height = b.Find("height")?.AsDouble ?? 0, Points = Line(b["points"]),
+                Name = b["name"].AsString, HalfWidth = b["halfWidth"].AsDouble, Height = b.Find("height")?.AsDouble ?? 0,
             };
             map.Factions = json["factions"].Items.Select(f => new WorldFaction
             {
@@ -124,7 +138,7 @@ namespace Sam11.Core
             {
                 Id = c["id"].AsString, Name = c["name"].AsString, Hanja = c["hanja"].AsString, FactionId = c["factionId"].AsString, At = At(c["at"]),
             }).ToList();
-            map.Coasts = json["coasts"].Items.Select(Line).ToList();
+            map.Coasts = json["coasts"].Items.Select(c => Curve(c.Items.Select(At).ToList(), true)).ToList();
             map.Rivers = json["rivers"].Items.Select(Band).ToList();
             map.Ridges = json["ridges"].Items.Select(Band).ToList();
             map.Lakes = json["lakes"].Items.Select(l => new WorldLake
@@ -152,30 +166,72 @@ namespace Sam11.Core
         }
 
         /// <summary>
-        /// 경도와 위도를 미터로 바꾼다. 가운데(중원)는 넓게 펴고 멀어질수록 좁힌다 (규칙서 RL-804).
+        /// 경도와 위도를 미터로 바꾼다. 가운데(중원)는 조금 넓게 펴고 멀어질수록 좁힌다.
+        /// 가로와 세로를 따로 좁혀서 지도가 둥글게 휘지 않는다 (규칙서 RL-804).
         /// </summary>
         public WorldPoint Project(double lon, double lat)
         {
             double x = (lon - _lon) * 111.32 * Math.Cos(_lat * Math.PI / 180), z = (lat - _lat) * 110.95;
-            double k = (_spread + 1) / (_spread * Math.Sqrt(x * x + z * z) / _reach + 1) * _scale;
-            return new WorldPoint(x * k, z * k);
+            double Squeeze(double km) => km * (_spread + 1) / (_spread * Math.Abs(km) / _reach + 1) * _scale;
+            return new WorldPoint(Squeeze(x) * _stretch, Squeeze(z));
         }
 
-        public bool IsLand(WorldPoint p)
+        /// <summary>점을 모두 지나는 부드러운 선으로 잇는다. 강과 해안이 자로 그은 듯 꺾이지 않게 한다.</summary>
+        private static IReadOnlyList<WorldPoint> Curve(List<WorldPoint> points, bool closed)
         {
-            bool inside = false;
+            int count = points.Count;
+            WorldPoint Point(int i)
+            {
+                if (closed) return points[(i + count) % count];
+                if (i < 0) return new WorldPoint(2 * points[0].X - points[1].X, 2 * points[0].Z - points[1].Z);
+                if (i >= count) return new WorldPoint(2 * points[count - 1].X - points[count - 2].X, 2 * points[count - 1].Z - points[count - 2].Z);
+                return points[i];
+            }
+            var line = new List<WorldPoint>();
+            for (int i = 0; i < (closed ? count : count - 1); i++)
+            {
+                WorldPoint p0 = Point(i - 1), p1 = Point(i), p2 = Point(i + 1), p3 = Point(i + 2);
+                double t1 = Math.Sqrt(p0.DistanceTo(p1)), t2 = t1 + Math.Sqrt(p1.DistanceTo(p2)), t3 = t2 + Math.Sqrt(p2.DistanceTo(p3));
+                int steps = Math.Max(1, (int)(p1.DistanceTo(p2) / 70));
+                for (int k = 0; k < steps; k++)
+                {
+                    double t = t1 + (t2 - t1) * k / steps;
+                    WorldPoint Mix(WorldPoint a, WorldPoint b, double from, double to) =>
+                        new WorldPoint(((to - t) * a.X + (t - from) * b.X) / (to - from), ((to - t) * a.Z + (t - from) * b.Z) / (to - from));
+                    WorldPoint a1 = Mix(p0, p1, 0, t1), a2 = Mix(p1, p2, t1, t2), a3 = Mix(p2, p3, t2, t3);
+                    line.Add(Mix(Mix(a1, a2, 0, t2), Mix(a2, a3, t1, t3), t1, t2));
+                }
+            }
+            if (!closed) line.Add(points[count - 1]);
+            return line;
+        }
+
+        /// <summary>동서로 그은 줄이 바닷가와 만나는 X를 서쪽부터 적은 것. 한 줄을 여러 번 물을 때 쓴다.</summary>
+        public double[] Crossings(double z)
+        {
+            var found = new List<double>();
             foreach (IReadOnlyList<WorldPoint> coast in Coasts)
                 for (int i = 0, j = coast.Count - 1; i < coast.Count; j = i++)
-                    if (coast[i].Z > p.Z != coast[j].Z > p.Z
-                        && p.X < (coast[j].X - coast[i].X) * (p.Z - coast[i].Z) / (coast[j].Z - coast[i].Z) + coast[i].X) inside = !inside;
-            return inside;
+                    if (coast[i].Z > z != coast[j].Z > z) found.Add((coast[j].X - coast[i].X) * (z - coast[i].Z) / (coast[j].Z - coast[i].Z) + coast[i].X);
+            found.Sort();
+            return found.ToArray();
         }
+
+        /// <param name="crossings">그 자리의 Z로 구한 <see cref="Crossings"/></param>
+        public static bool IsLand(double[] crossings, double x)
+        {
+            int west = Array.BinarySearch(crossings, x);
+            return (west < 0 ? ~west : west) % 2 == 1;
+        }
+
+        public bool IsLand(WorldPoint p) => IsLand(Crossings(p.Z), p.X);
 
         /// <summary>그 자리가 얼마나 산속인지. 들판이면 0, 산줄기 한가운데면 1</summary>
         public double Relief(WorldPoint p)
         {
             double most = 0;
-            foreach (WorldBand ridge in Ridges) most = Math.Max(most, 1 - p.DistanceTo(ridge.Points) / (ridge.HalfWidth * 1.3));
+            foreach (WorldBand ridge in Ridges)
+                if (ridge.MayReach(p, ridge.HalfWidth * 1.3)) most = Math.Max(most, 1 - p.DistanceTo(ridge.Points) / (ridge.HalfWidth * 1.3));
             return most;
         }
     }

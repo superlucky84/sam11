@@ -1,5 +1,7 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
+using System.Threading.Tasks;
 
 namespace Sam11.Core
 {
@@ -21,7 +23,7 @@ namespace Sam11.Core
         public int Depth { get; }
 
         /// <param name="reach">들판에서 도시의 지배가 미치는 거리(m). 이보다 먼 땅은 주인이 없다.</param>
-        public Domain(WorldMap map, double cell = 16, double reach = 900)
+        public Domain(WorldMap map, double cell = 16, double reach = 1400)
         {
             _map = map;
             Cell = cell;
@@ -29,11 +31,17 @@ namespace Sam11.Core
             Depth = (int)Math.Ceiling((map.Max.Z - map.Min.Z) / cell);
             _owner = new int[Width * Depth];
             var effort = new double[_owner.Length];
-            for (int i = 0; i < _owner.Length; i++)
+            // 칸마다 따로 셈하므로 나누어 해도 결과가 같다. 어느 도시에서도 닿지 않는 곳은 셈하지 않는다.
+            Parallel.For(0, Depth, z =>
             {
-                _owner[i] = -1;
-                effort[i] = Effort(Center(i % Width, i / Width));
-            }
+                double[] crossings = map.Crossings(Center(0, z).Z);
+                for (int x = 0; x < Width; x++)
+                {
+                    WorldPoint p = Center(x, z);
+                    _owner[z * Width + x] = -1;
+                    if (WorldMap.IsLand(crossings, p.X) && map.Cities.Any(c => c.At.DistanceTo(p) < reach * 1.05)) effort[z * Width + x] = Effort(p);
+                }
+            });
 
             // 드는 힘이 정수라 힘마다 줄을 세워 두면 차례로 꺼내는 것만으로 가까운 곳부터 나온다.
             int limit = (int)(reach / cell * 10);
@@ -63,13 +71,15 @@ namespace Sam11.Core
             }
         }
 
-        /// <summary>한 칸을 지나는 데 드는 힘. 바다면 0이고 지나지 못한다.</summary>
+        /// <summary>뭍의 한 칸을 지나는 데 드는 힘. 바다는 0으로 남아 지나지 못한다.</summary>
         private double Effort(WorldPoint p)
         {
-            if (!_map.IsLand(p)) return 0;
             double effort = 1 + MountainCost * _map.Relief(p);
             foreach (WorldBand river in _map.Rivers)
-                if (p.DistanceTo(river.Points) < Math.Max(river.HalfWidth, Cell * .75)) return effort + RiverCost;
+            {
+                double width = Math.Max(river.HalfWidth, Cell * .75);
+                if (river.MayReach(p, width) && p.DistanceTo(river.Points) < width) return effort + RiverCost;
+            }
             return effort;
         }
 

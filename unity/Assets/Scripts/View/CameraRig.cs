@@ -9,9 +9,11 @@ namespace Sam11.View
     /// </summary>
     public sealed class CameraRig : MonoBehaviour
     {
-        public const float Farthest = 9200;
-        /// <summary>전장 밖은 땅이 거칠어 Outside보다 가까이 가지 않는다.</summary>
-        private const float Nearest = 16, Outside = 320;
+        public const float Farthest = 12000;
+        /// <summary>이보다 멀면 전투 화면 대신 전국 지도다.</summary>
+        public const float Wide = 620;
+        /// <summary>전장 밖은 땅이 거칠고 싸울 부대도 없으므로, 전국 지도를 벗어날 만큼 가까이 가지 않는다.</summary>
+        private const float Nearest = 16, Outside = 660;
 
         public Continent Ground;
         /// <summary>전장</summary>
@@ -81,7 +83,7 @@ namespace Sam11.View
         /// <summary>그곳이 화면 가장자리나 밖에 있을 때만 그리로 옮긴다. 보는 방향과 거리는 그대로 둔다. 전국을 볼 때는 옮기지 않는다.</summary>
         public void Reveal(Vector3 place, Camera camera)
         {
-            if (_goalDistance > Outside * 2) return;
+            if (_goalDistance > Wide) return;
             Vector3 v = camera.WorldToViewportPoint(place);
             if (v.z < 0 || v.x < .2f || v.x > .8f || v.y < .28f || v.y > .82f) Look(place);
         }

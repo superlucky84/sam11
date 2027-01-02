@@ -11,9 +11,6 @@ namespace Sam11.View
     /// <summary>멀리서 본 전국 지도에 성과 나라의 이름, 세력 목록을 놓는다 (RQ-34).</summary>
     public sealed class Atlas
     {
-        /// <summary>이보다 멀면 전투 화면 대신 전국 지도를 조작한다.</summary>
-        private const float From = 620;
-
         private sealed class Sign
         {
             public VisualElement Box;
@@ -182,7 +179,7 @@ namespace Sam11.View
         /// <summary>도시가 모두 화면에 들어오는 가운데. 왼쪽 목록과 비스듬한 시점 때문에 조금 비켜 잡는다.</summary>
         public static Vector3 Middle(WorldMap map, Continent land)
         {
-            var from = new WorldPoint(map.Cities.Min(c => c.At.X) - 500, map.Cities.Min(c => c.At.Z) - 440);
+            var from = new WorldPoint(map.Cities.Min(c => c.At.X) - 1800, map.Cities.Min(c => c.At.Z) - 500);
             return (land.Place(from) + land.Place(new WorldPoint(map.Cities.Max(c => c.At.X), map.Cities.Max(c => c.At.Z)))) / 2;
         }
 
@@ -267,8 +264,8 @@ namespace Sam11.View
         public void Update(Camera camera)
         {
             float distance = _rig.Distance;
-            if (distance > From != Wide) Show(!Wide);
-            float grow = Mathf.Clamp(distance / 900, 1, 6.2f);
+            if (distance > CameraRig.Wide != Wide) Show(!Wide);
+            float grow = Mathf.Clamp(distance / 900, 1, 7);
             foreach (Transform castle in _castles) castle.localScale = Vector3.one * grow;
             if (!Wide) return;
             float names = Mathf.InverseLerp(900, 1500, distance);

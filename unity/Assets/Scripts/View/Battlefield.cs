@@ -106,6 +106,7 @@ namespace Sam11.View
         private void LateUpdate()
         {
             Mood.Follow(rig.Distance);
+            _land.Follow(rig.Distance);
             Hud.Update(_camera);
             Atlas.Update(_camera);
             // 점으로도 보이지 않을 만큼 멀면 나무와 병사를 그리지 않는다.

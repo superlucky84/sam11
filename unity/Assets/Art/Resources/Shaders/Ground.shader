@@ -43,8 +43,10 @@ Shader "Sam11/Ground"
         void Paint(Varyings i, bool front, inout Look s)
         {
             float3 p = i.positionWS;
-            float away = distance(p, _WorldSpaceCameraPos), far = saturate((away - 400) / 1800);
-            float4 n1 = lerp(Noise(p.xz * .0062), Noise(p.xz * .00047), far), n2 = Noise(p.xz * .041 + .37), n3 = Noise(p.xz * .083) * .5 + Noise(float2(p.x * .8 - p.z * .6, p.x * .6 + p.z * .8) * .137 + .21) * .5;
+            float away = distance(p, _WorldSpaceCameraPos);
+            Spread flat = SpreadAt(p.xz, away), turned = SpreadAt(float2(p.x * .8 - p.z * .6, p.x * .6 + p.z * .8), away);
+            float4 n1 = WideNoise(flat, p.xz, .0062, 0), n2 = WideNoise(flat, p.xz, .041, .37);
+            float4 n3 = WideNoise(flat, p.xz, .083, 0) * .5 + WideNoise(turned, float2(p.x * .8 - p.z * .6, p.x * .6 + p.z * .8), .137, .21) * .5;
             n3 = saturate((n3 - .5) * 1.5 + .5);
             float road = i.a.x, sand = i.a.y, mountain = i.a.z, forest = i.a.w;
             float up = s.normal.y;
@@ -56,7 +58,8 @@ Shader "Sam11/Ground"
             grass = lerp(grass, float3(.060, .052, .022) * lerp(.6, 1.2, n3.g), saturate(forest * 1.1) * .75);
 
             float2 wall = abs(s.normal.x) > abs(s.normal.z) ? p.zy : p.xy;
-            float4 cliff = Noise(wall * float2(.035, .010)), crack = Noise(wall * float2(.085, .038));
+            Spread side = SpreadAt(wall, away);
+            float4 cliff = WideNoise(side, wall, float2(.035, .010), 0), crack = WideNoise(side, wall, float2(.085, .038), 0);
             float3 rock = lerp(float3(.050, .047, .042), float3(.300, .270, .220), saturate(cliff.r * .55 + crack.g * .5 - .05));
             rock = lerp(rock, float3(.125, .130, .070), smoothstep(.5, .95, n2.r) * .5);
             float steep = smoothstep(.82, .60, up + (n2.g - .5) * .22) * (1 - smoothstep(.15, .5, sand));
@@ -67,7 +70,7 @@ Shader "Sam11/Ground"
             float track = smoothstep(.12, .82, road + (n2.g - .5) * .30 + (n3.a - .5) * .28);
             c = lerp(c, dirt, track * .92);
             c = lerp(c, lerp(float3(.215, .165, .095), float3(.36, .295, .19), n3.g), smoothstep(.25, .8, i.b.x + (n2.g - .5) * .5) * .9);
-            float leafy = smoothstep(.10, .60, -i.b.y + (n2.r - .5) * .7 * (1 - far * .6)) * (1 - steep * .5);
+            float leafy = smoothstep(.10, .60, -i.b.y + (n2.r - .5) * .6) * (1 - steep * .5);
             c = lerp(c, lerp(float3(.020, .040, .012), float3(.052, .078, .022), n3.r), leafy * .85);
             c = lerp(c, float3(.62, .66, .72), smoothstep(.15, .7, i.b.y + (n2.g - .5) * .3) * smoothstep(.45, .75, up));
             float beach = smoothstep(.30, .80, sand + (n2.g - .5) * .6);

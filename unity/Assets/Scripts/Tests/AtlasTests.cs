@@ -111,7 +111,7 @@ namespace Sam11.View.Tests
                 _rig.Zoom(.2f, at);
                 Wait(.1f);
             }
-            Assert.That(_rig.Distance, Is.InRange(310, 330));
+            Assert.That(_rig.Distance, Is.InRange(CameraRig.Wide, 680));
             Assert.AreEqual(chengdu, _domain.At(_land.ToMap(_eye.transform.position + _eye.transform.forward * _rig.Distance)));
         }
 

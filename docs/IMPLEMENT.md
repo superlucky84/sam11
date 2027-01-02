@@ -625,7 +625,7 @@ Refs: RQ-20, RQ-21, RQ-22, RQ-24, RQ-25, RQ-27, RQ-29, RQ-30, RQ-31, RQ-32, RQ-3
 - [x] Phase 20-3: 사용자가 해 보고 준 의견을 고친다. 창 크기, 지도 끌기와 확대, 부대의 공격력과 방어력, 다가가서 공격(RL-115, RL-116, RL-216, DC-36).
 - [x] Phase 20-4: 명중률을 넣고, 공격받을 때마다 확률을 보고 대응을 고르게 한다. 정신력을 써서 집중한다(RL-209~214, RL-217~219, DC-37, DC-38).
 - [x] Phase 20-5: 병과 기본 전법 다섯과 장수 전법 넷, 쉬기를 데이터 파일 기반으로 넣고 맡긴 부대와 AI도 쓰게 한다. 대응을 고르는 세 방식(내가 선택, 장수가 알아서, 자동 선택)을 넣는다. 굳게 지키기는 맞을 확률 대신 피해 감소율로 바꾸고, 왼쪽에 부대와 거점 목록을 둔다. 혼란·묶임·틈·집중은 움직이는 표식으로 보여 준다(RL-203~205, RL-220~225, RQ-32, RQ-33, DC-39~DC-41).
-- [ ] Phase 20-6: 대응 방식에서 자동 선택을 뺀다. 전장에서 축소하면 이어지는 전국 지도를 만들어, 나라마다 지배하는 땅을 색으로 보여 준다(RL-224, RL-802~805, RQ-34, DC-40, DC-42).
+- [x] Phase 20-6: 대응 방식에서 자동 선택을 뺀다. 전장에서 축소하면 이어지는 전국 지도를 만들어, 나라마다 지배하는 땅을 색으로 보여 준다(RL-224, RL-802~805, RQ-34, DC-40, DC-42).
 - [ ] 지형이 만드는 전법, 계략, 불, 성의 사격을 데이터 파일 기반으로 구현한다.
 - [ ] 병과 숙련과 진화(규칙서 15장)를 기병과 노병에서 시험한다. 노병의 단계별 효과는 만들기 전에 규칙서에 먼저 적는다.
 - [ ] 둑, 언 강, 진창, 불탄 숲을 칸의 상태로 구현한다.
@@ -1082,9 +1082,9 @@ Files:
 - `unity/Packages/com.sam11.core/Tests/BattleTests.cs` (modified)
 - `unity/Packages/com.sam11.core/Tests/CombatTests.cs` (modified)
 
-### Phase 20-6 중간 결과 (2027-01-02, 화면 확인 전)
+### Phase 20-6 결과 (2027-01-02)
 
-대응 방식에서 자동 선택을 빼고, 전장에서 이어지는 전국 지도를 넣었다. 처음 찍은 화면에서 전체가 안개에 덮여 카메라 오류를 고쳤고, **고친 뒤의 화면은 아직 보지 못했다.** 그래서 이 단계는 끝나지 않았다.
+대응 방식에서 자동 선택을 빼고, 전장에서 이어지는 전국 지도를 넣었다. 지도가 너무 둥글다는 사용자 의견을 받아 모양을 고쳤다.
 
 | 하는 일 | 조작 |
 |---|---|
@@ -1093,13 +1093,18 @@ Files:
 
 - **지도 자료**: `world-196.json`에 도시 42곳, 세력 19개, 해안, 강 15개, 산줄기, 호수를 경도와 위도로 적었다. 세력의 영토는 시험용이며 사료와 대조하지 않았다(RL-805).
 - **지배 구역**: 땅을 따라 잰 거리로 가장 가까운 도시에 준다. 산과 강은 건너기 어려운 만큼 멀게 친다. 바다와 너무 먼 땅은 주인이 없다.
-- **시점**: 멀어지면 북쪽이 위로 선다. 전장 밖에서는 320m보다 가까이 가지 못한다. 대응을 물으면 그 싸움이 있는 곳으로 돌아온다.
+- **모양**: 가운데에서 둥글게 좁히던 도법이 해안을 공처럼 휘게 했다. 가로와 세로를 따로, 조금만 좁히고 가로를 1.2배 늘렸다. 지도의 범위를 넓혀 가장자리 안개가 화면 안으로 들어오지 않게 하고, 강과 해안은 점을 지나는 부드러운 선으로 이었다.
+- **멀리서 볼 때**: 그림자는 미리 계산한 것을 쓰고(`Continent.Shade`), 땅은 거리에 따라 세 가지 자세함으로 바꾸며, 아주 멀면 전장의 자세한 땅도 거친 땅이 대신한다. 무늬는 멀수록 크게 늘려 되풀이되어 보이지 않게 한다.
+- **시점**: 멀어지면 북쪽이 위로 선다. 전장 밖에서는 660m보다 가까이 가지 못해 전국 지도에 머문다. 대응을 물으면 그 싸움이 있는 곳으로 돌아온다.
 - **이름**: 나라 이름은 땅의 넉넉한 곳에 두고, 끝까지 축소했을 때 다른 이름과 겹치면 성의 위나 아래로 옮긴다.
 - **만드는 시간**: 땅의 굴곡 계산을 Burst로 옮겼다. 에디터에서 전장 7.5초 → 1.2초, 대륙 13.5초 → 0.4초. 지배 구역은 1.7초다.
-- **시험이 찾아 고친 것**: [전장으로]가 처음 자리가 아닌 전장 가장자리에 도착함, 끝까지 축소해도 남쪽 도시가 화면 밖에 있음, 전장과 대륙의 높이가 최대 17m 어긋남(전장 가장자리에 24m 벽을 내려 가림).
-- **확인**: 명령줄 시험 69개, Unity 시험 98개 통과. 새 `AtlasTests`는 시점, 누른 자리의 도시, 이음새, 물에 잠긴 도시, 이름 겹침을 화면 없이 따진다.
+- **시험이 찾아 고친 것**: [전장으로]가 처음 자리가 아닌 전장 가장자리에 도착함, 끝까지 축소해도 남쪽 도시가 화면 밖에 있음, 전장과 대륙의 높이가 최대 17m 어긋남(전장 가장자리에 32m 벽을 내려 가림).
+- **화면을 보고 고친 것**: 땅의 점무늬(짧게 되풀이되는 무늬), 중간 거리에서 사라지는 강물(전장과 대륙의 물이 바닥 높이를 함께 씀), 끊기는 좁은 강, 전장 가장자리의 지형이 바깥으로 늘어난 자국, 빈 땅을 확대하면 뜨던 전투 화면.
+- **확인**: 명령줄 시험 69개, Unity 시험 98개 통과. M4 앱을 가짜 입력으로 움직여 끝까지 축소하기, 나라 고르기, 다른 성으로 확대하기, [전장으로], 부대 고르기, 축소해 둔 채 공격받으면 그 자리로 돌아오기, 세 턴의 진행을 눈으로 보았다. 새 `AtlasTests`는 시점, 누른 자리의 도시, 이음새, 물에 잠긴 도시, 이름 겹침을 화면 없이 따진다.
 - **균형**: 자동 선택을 뺀 뒤 300판에서 조조군 승률은 장수가 알아서 58%, 집중까지 안 쓰면 14%다. 앞 단계의 54%는 자동 선택으로 잰 값이었다.
-- **미검증**: 화면 전체(나라 색, 안개, 이음새, 이름, 그림자), FPS와 앱 시작 시간, 전투 조작이 그대로인지(M-34). Windows.
+- **속도** (M4, 1440×900, 다른 앱이 켜진 채): 전장 56 FPS, 끝까지 축소 50 FPS. 처음에는 12 FPS였다.
+- **미검증**: 멀리서 지도를 끌기, 한 판을 끝까지 하기, 앱 시작 시간, 색의 짙기와 모양에 대한 사용자 확인. Windows.
+- **알려진 점**: 남해와 교지 사이의 반도처럼 도시에서 먼 좁은 땅은 주인이 없다. 지배 구역은 시험용이라 그대로 두었다.
 
 Files:
 - `core-tests/Balance.cs` (modified)
@@ -1111,35 +1116,36 @@ Files:
 - `handsoff.md` (modified)
 - `unity/Assets/Art/Resources/Shaders/Common.hlsl` (modified)
 - `unity/Assets/Art/Resources/Shaders/Ground.shader` (modified)
-- `unity/Assets/Scripts/Tests/AtlasTests.cs.meta` (added)
+- `unity/Assets/Art/Resources/Shaders/Water.shader` (modified)
 - `unity/Assets/Scripts/Tests/AtlasTests.cs` (added)
-- `unity/Assets/Scripts/View/Atlas.cs.meta` (added)
+- `unity/Assets/Scripts/Tests/AtlasTests.cs.meta` (added)
 - `unity/Assets/Scripts/View/Atlas.cs` (added)
+- `unity/Assets/Scripts/View/Atlas.cs.meta` (added)
 - `unity/Assets/Scripts/View/Battlefield.cs` (modified)
 - `unity/Assets/Scripts/View/CameraRig.cs` (modified)
 - `unity/Assets/Scripts/View/CommandDesk.cs` (modified)
-- `unity/Assets/Scripts/View/Continent.cs.meta` (added)
 - `unity/Assets/Scripts/View/Continent.cs` (added)
+- `unity/Assets/Scripts/View/Continent.cs.meta` (added)
 - `unity/Assets/Scripts/View/Ground.cs` (modified)
 - `unity/Assets/Scripts/View/Hud.cs` (modified)
-- `unity/Assets/Scripts/View/Landform.cs.meta` (added)
 - `unity/Assets/Scripts/View/Landform.cs` (added)
+- `unity/Assets/Scripts/View/Landform.cs.meta` (added)
 - `unity/Assets/Scripts/View/Mood.cs` (modified)
-- `unity/Assets/Scripts/View/Realm.cs.meta` (added)
 - `unity/Assets/Scripts/View/Realm.cs` (added)
+- `unity/Assets/Scripts/View/Realm.cs.meta` (added)
 - `unity/Assets/Scripts/View/Sam11.View.asmdef` (modified)
 - `unity/Assets/Scripts/View/Words.cs` (modified)
-- `unity/Assets/StreamingAssets/Data/world-196.json.meta` (added)
 - `unity/Assets/StreamingAssets/Data/world-196.json` (added)
+- `unity/Assets/StreamingAssets/Data/world-196.json.meta` (added)
 - `unity/Packages/com.sam11.core/Runtime/Battle.cs` (modified)
-- `unity/Packages/com.sam11.core/Runtime/Domain.cs.meta` (added)
 - `unity/Packages/com.sam11.core/Runtime/Domain.cs` (added)
+- `unity/Packages/com.sam11.core/Runtime/Domain.cs.meta` (added)
 - `unity/Packages/com.sam11.core/Runtime/FactionView.cs` (modified)
-- `unity/Packages/com.sam11.core/Runtime/WorldMap.cs.meta` (added)
 - `unity/Packages/com.sam11.core/Runtime/WorldMap.cs` (added)
+- `unity/Packages/com.sam11.core/Runtime/WorldMap.cs.meta` (added)
 - `unity/Packages/com.sam11.core/Tests/BattleTests.cs` (modified)
-- `unity/Packages/com.sam11.core/Tests/WorldMapTests.cs.meta` (added)
 - `unity/Packages/com.sam11.core/Tests/WorldMapTests.cs` (added)
+- `unity/Packages/com.sam11.core/Tests/WorldMapTests.cs.meta` (added)
 
 ## Phase 21 — C# 규칙 엔진 2: 거점·내정·인물·작전·외교·AI (예정)
 

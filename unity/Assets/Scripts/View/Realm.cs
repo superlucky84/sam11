@@ -10,7 +10,7 @@ namespace Sam11.View
     /// <summary>나라마다 지배하는 땅을 색으로 칠할 그림을 만들어 땅 셰이더에 넘긴다 (RQ-34).</summary>
     public sealed class Realm
     {
-        private const float Cell = 8;
+        private const float Cell = 10;
         /// <summary>그림에 담는 경계까지의 가장 먼 거리(m). 셰이더의 REALM_REACH와 같다.</summary>
         private const float Reach = 130;
 
@@ -125,7 +125,7 @@ namespace Sam11.View
             {
                 WorldPoint p = At(i);
                 // 끝까지 물러나서 볼 때 나라 이름이 도시 이름(성의 바로 남쪽)과 겹치는 넓이를 땅의 길이로 바꾼 것이다.
-                float clear = cities.Min(c => Mathf.Max(Mathf.Abs((float)(p.X - c.X)) / 620, Mathf.Abs((float)(p.Z - c.Z) + 115) / 210));
+                float clear = cities.Min(c => Mathf.Max(Mathf.Abs((float)(p.X - c.X)) / 800, Mathf.Abs((float)(p.Z - c.Z) + 150) / 270));
                 return Mathf.Min(_inside[i], 200) - 400 * Mathf.Clamp01(1 - clear) - .16f * (float)p.DistanceTo(new WorldPoint(x, z));
             }
             return _land.Place(At(mine.Where(i => i % 3 == 0 && i / _nx % 3 == 0).DefaultIfEmpty(mine[0]).OrderByDescending(Room).First()));

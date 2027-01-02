@@ -21,7 +21,7 @@ namespace Sam11.View
         private const int Chunk = 64;
         private const float Margin = 130f;
         /// <summary>대륙과 만나는 가장자리에서 아래로 내린 벽의 높이. 대륙은 땅이 거칠어 높이가 꼭 맞지 않는다.</summary>
-        public const float Skirt = 24f;
+        public const float Skirt = 32f;
 
         private readonly HexMap _map;
         private readonly int _nx, _nz;
@@ -37,6 +37,14 @@ namespace Sam11.View
         private Texture2D _heights;
 
         public Rect Area { get; }
+
+        private GameObject _land;
+
+        /// <summary>아주 멀리서는 자세한 땅 대신 대륙의 거친 땅이 이 자리까지 그린다.</summary>
+        public void Show(bool shown)
+        {
+            if (_land.activeSelf != shown) _land.SetActive(shown);
+        }
 
         public Ground(Scenario scenario)
         {
@@ -141,11 +149,13 @@ namespace Sam11.View
 
         public void Build(Transform parent, Material ground, Material water)
         {
+            _land = new GameObject("전장의 땅");
+            _land.transform.SetParent(parent, false);
             for (int cz = 0; cz < (_nz - 1) / Chunk; cz++)
             for (int cx = 0; cx < (_nx - 1) / Chunk; cx++)
             {
                 var root = new GameObject($"땅 {cx},{cz}");
-                root.transform.SetParent(parent, false);
+                root.transform.SetParent(_land.transform, false);
                 var lods = new LOD[3];
                 float[] limits = { .42f, .17f, 0f };
                 for (int i = 0; i < 3; i++)
@@ -168,8 +178,11 @@ namespace Sam11.View
             _heights.SetPixelData(_height, 0);
             _heights.Apply(false, true);
             Shader.SetGlobalTexture("_Heights", _heights);
-            Shader.SetGlobalVector("_HeightRect", new Vector4(
-                _origin.x - Cell / 2, _origin.y - Cell / 2, 1 / (_nx * Cell), 1 / (_nz * Cell)));
+            var rect = new Vector4(_origin.x - Cell / 2, _origin.y - Cell / 2, 1 / (_nx * Cell), 1 / (_nz * Cell));
+            Shader.SetGlobalVector("_HeightRect", rect);
+            var river = new Material(water) { name = "전장의 물" };
+            river.SetTexture("_Bed", _heights);
+            river.SetVector("_BedRect", rect);
 
             var plane = new Mesh
             {
@@ -184,7 +197,7 @@ namespace Sam11.View
             surface.transform.SetParent(parent, false);
             surface.AddComponent<MeshFilter>().sharedMesh = plane;
             var waterRenderer = surface.AddComponent<MeshRenderer>();
-            waterRenderer.sharedMaterial = water;
+            waterRenderer.sharedMaterial = river;
             waterRenderer.shadowCastingMode = ShadowCastingMode.Off;
         }
 

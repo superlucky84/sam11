@@ -7,10 +7,13 @@ namespace Sam11.View
     /// <summary>해, 하늘, 안개, 화면 보정. 늦은 오후의 따뜻한 빛을 쓴다.</summary>
     public static class Mood
     {
+        /// <summary>햇빛이 나아가는 방향</summary>
+        public static readonly Quaternion Sun = Quaternion.Euler(33, 62, 0);
+
         public static void Set(Light sun, Material sky, Volume volume)
         {
             sun.type = LightType.Directional;
-            sun.transform.rotation = Quaternion.Euler(33, 62, 0);
+            sun.transform.rotation = Sun;
             sun.color = new Color(1f, .83f, .62f);
             sun.intensity = 3.3f;
             sun.shadows = LightShadows.Soft;
@@ -45,7 +48,7 @@ namespace Sam11.View
             Follow(120);
         }
 
-        private const float NearShadow = 260;
+        private const float NearShadow = 260, FarShade = 1500;
 
         /// <summary>멀리 물러날수록 안개를 옅게 하고 그림자를 멀리까지 드리운다. 나라의 색도 이때 입힌다 (RQ-34).</summary>
         public static void Follow(float distance)
@@ -53,7 +56,10 @@ namespace Sam11.View
             float far = Mathf.Max(1, distance / 300), wide = Mathf.SmoothStep(0, 1, Mathf.InverseLerp(1, 9, far));
             Shader.SetGlobalVector("_HazeParams", new Vector4(.0021f / far * (1 - .72f * wide), .022f / far, 130f * far, .93f));
             Shader.SetGlobalVector("_RealmFade", new Vector4(Mathf.SmoothStep(0, 1, Mathf.InverseLerp(430, 1100, distance)), Mathf.Max(2.5f, distance * .0019f), 0, 0));
-            Shadows(Mathf.Max(NearShadow, distance * 1.9f));
+            // 멀리서는 그림자를 다시 그리지 않고 미리 계산해 둔 것을 쓴다 (Continent.Shade).
+            Shader.SetGlobalFloat("_FarShadeUse", Mathf.SmoothStep(0, 1, Mathf.InverseLerp(FarShade * .55f, FarShade, distance)));
+            if (RenderSettings.sun != null) RenderSettings.sun.shadows = distance > FarShade ? LightShadows.None : LightShadows.Soft;
+            Shadows(Mathf.Max(NearShadow, Mathf.Min(distance, FarShade) * 1.9f));
         }
 
         /// <summary>설정 파일의 값을 바꾸므로 장면을 닫을 때 되돌린다.</summary>

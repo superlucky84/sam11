@@ -18,7 +18,7 @@ namespace Sam11.View
     /// </summary>
     public sealed class Continent
     {
-        private const float Cell = 8, ShoreCell = 32, Seam = 240;
+        private const float Cell = 10, ShoreCell = 40, Seam = 240;
         private const int Chunk = 96;
 
         /// <summary>강이나 산줄기 하나. 점은 모든 줄기의 것을 이어 놓은 배열에서 Start부터 Count개다.</summary>
@@ -33,9 +33,16 @@ namespace Sam11.View
         private readonly Vector2 _shift;       // 장면의 자리 = 지도의 자리 + _shift
         private readonly int _nx, _nz, _sx;
         private readonly float[] _height, _shore;
+        /// <summary>전장의 자세한 땅 아래로 숨긴 높이. 가까이서 볼 때의 땅에만 쓴다.</summary>
+        private float[] _sunk;
         private readonly Color[] _mask;        // 길, 모래, 산, 숲
         private readonly Vector2[] _extra;     // 마른 땅, 눈(+)이나 우거진 숲(−)
-        private Texture2D _heights;
+        /// <summary>셰이더 전역 값으로만 쓰므로 여기서 붙잡아 둔다.</summary>
+        private Texture2D _heights, _shade;
+
+        /// <summary>자세한 것부터 거친 것까지의 땅. 거리에 따라 하나만 보인다.</summary>
+        private readonly GameObject[] _levels = new GameObject[3];
+        private static readonly float[] LevelFrom = { 0, 3600, 7000 };
 
         public Rect Area { get; }
 
@@ -50,13 +57,19 @@ namespace Sam11.View
             float2 corner = Flat(map.Min);
             _sx = Mathf.CeilToInt(Area.width / ShoreCell) + 2;
             int sz = Mathf.CeilToInt(Area.height / ShoreCell) + 2;
-            float2[][] coasts = map.Coasts.Select(c => c.Select(Flat).ToArray()).ToArray();
             _shore = new float[_sx * sz];
-            Parallel.For(0, _shore.Length, i =>
+            (float2, float2)[] sides = map.Coasts.SelectMany(c => c.Select((p, i) => (Flat(p), Flat(c[(i + 1) % c.Count])))).ToArray();
+            using (var coasts = new NativeArray<float4>(sides.Select(s => new float4(s.Item1, s.Item2)).ToArray(), Allocator.TempJob))
+            using (var far = new NativeArray<float>(_shore.Length, Allocator.TempJob, NativeArrayOptions.UninitializedMemory))
             {
-                float2 p = corner + new float2(i % _sx, i / _sx) * ShoreCell;
-                float nearest = coasts.Min(c => Outline(p, c));
-                _shore[i] = map.IsLand(new WorldPoint(p.x, p.y)) ? nearest : -nearest;
+                new ShoreJob { Width = _sx, Corner = corner, Coasts = coasts, Distance = far }.Schedule(_shore.Length, 64).Complete();
+                far.CopyTo(_shore);
+            }
+            Parallel.For(0, sz, z =>
+            {
+                double[] crossings = map.Crossings(corner.y + z * ShoreCell);
+                for (int x = 0; x < _sx; x++)
+                    if (!WorldMap.IsLand(crossings, corner.x + x * ShoreCell)) _shore[z * _sx + x] *= -1;
             });
 
             _height = new float[_nx * _nz];
@@ -83,7 +96,7 @@ namespace Sam11.View
             using var extra = new NativeArray<Vector2>(_height.Length, Allocator.TempJob, NativeArrayOptions.UninitializedMemory);
             new ShapeJob
             {
-                Width = _nx, ShoreWidth = _sx, Corner = corner, Points = all, Rivers = rivers, Ridges = ridges, Lakes = lakes, Cities = cities, Shore = coast,
+                Width = _nx, ShoreWidth = _sx, Corner = corner, Home = Flat(home.At), Points = all, Rivers = rivers, Ridges = ridges, Lakes = lakes, Cities = cities, Shore = coast,
                 Height = height, Mask = mask, Extra = extra,
             }.Schedule(_height.Length, 256).Complete();
             height.CopyTo(_height);
@@ -101,12 +114,22 @@ namespace Sam11.View
             return math.distancesq(p, a + math.saturate(math.dot(p - a, ab) / math.max(math.dot(ab, ab), 1e-6f)) * ab);
         }
 
-        /// <summary>끝이 이어진 테두리까지의 거리</summary>
-        private static float Outline(float2 p, float2[] loop)
+        /// <summary>바닷가까지의 거리</summary>
+        [BurstCompile(CompileSynchronously = true)]
+        private struct ShoreJob : IJobParallelFor
         {
-            float nearest = float.MaxValue;
-            for (int i = 0; i < loop.Length; i++) nearest = math.min(nearest, Segment(p, loop[i], loop[(i + 1) % loop.Length]));
-            return math.sqrt(nearest);
+            public int Width;
+            public float2 Corner;
+            [ReadOnly] public NativeArray<float4> Coasts;
+            [WriteOnly] public NativeArray<float> Distance;
+
+            public void Execute(int k)
+            {
+                float2 p = Corner + new float2(k % Width, k / Width) * ShoreCell;
+                float nearest = float.MaxValue;
+                for (int i = 0; i < Coasts.Length; i++) nearest = math.min(nearest, Segment(p, Coasts[i].xy, Coasts[i].zw));
+                Distance[k] = math.sqrt(nearest);
+            }
         }
 
         /// <summary>격자에 적힌 값을 그 자리에 맞게 섞어 읽는다.</summary>
@@ -172,7 +195,7 @@ namespace Sam11.View
         private struct ShapeJob : IJobParallelFor
         {
             public int Width, ShoreWidth;
-            public float2 Corner;
+            public float2 Corner, Home;
             [ReadOnly] public NativeArray<float2> Points, Cities;
             [ReadOnly] public NativeArray<Line> Rivers, Ridges;
             [ReadOnly] public NativeArray<float3> Lakes;
@@ -215,7 +238,7 @@ namespace Sam11.View
                 float height = 1.6f + 1.8f * Fbm(p * .0022f, 4) + .8f * Fbm(p * .012f, 3);
 
                 // 산줄기가 아니어도 남쪽과 서쪽에는 언덕이 이어진다.
-                float south = Smooth(-250, -900, p.y + .22f * p.x), west = Smooth(-500, -1700, p.x);
+                float south = Smooth(-320, -1200, p.y + .2f * p.x), west = Smooth(-800, -2700, p.x);
                 float rough = Ridge(warp * .0052f + 1.7f, 5), hilly = math.max(south * .8f, west) * Smooth(-.15f, .35f, Fbm(p * .0028f + 77, 3));
                 float mountain = hilly * .45f;
                 height += hilly * (5 + 34 * rough);
@@ -234,7 +257,9 @@ namespace Sam11.View
                 height = math.lerp(height, 1.2f, plain);
                 mountain *= 1 - plain;
 
-                float2 meander = p + 11 * new float2(Fbm(p * .011f + 5, 2), Fbm(p * .011f + 47, 2));
+                // 강은 굽이치되, 전장의 강과 이어지는 곳에서는 제자리로 흐른다.
+                float bend = Smooth(420, 900, math.distance(p, Home));
+                float2 meander = p + (9 + 9 * bend) * new float2(Fbm(p * .011f + 5, 2), Fbm(p * .011f + 47, 2)) + 42 * bend * new float2(Fbm(p * .0034f + 13, 2), Fbm(p * .0034f + 61, 2));
                 float sand = 0;
                 foreach (Line river in Rivers)
                 {
@@ -247,7 +272,7 @@ namespace Sam11.View
                 height = math.lerp(-16, height, Smooth(-45, 16, shore));
                 sand = math.max(sand, Smooth(34, 8, shore));
 
-                float dry = Smooth(1150, 2700, -.9f * p.x + .55f * p.y + 420 * Fbm(p * .0016f + 3, 3)) * (1 - .45f * mountain);
+                float dry = Smooth(1700, 3900, -.85f * p.x + .6f * p.y + 560 * Fbm(p * .0012f + 3, 3)) * (1 - .45f * mountain);
                 float snow = Smooth(165, 245, height + 30 * Fbm(p * .008f, 3));
                 float leafy = math.saturate((.25f + .75f * south) * mountain + south * .35f * Smooth(.05f, .4f, Fbm(p * .0045f + 11, 3))) * (1 - dry) * (1 - plain) * (1 - sand);
                 var mask = new Color(0, sand, mountain * .9f, 0);
@@ -257,47 +282,104 @@ namespace Sam11.View
             }
         }
 
-        /// <summary>전장과 만나는 곳을 전장의 높이와 재질에 맞추고, 전장의 자세한 땅 아래는 내려서 숨긴다.</summary>
+        /// <summary>전장과 만나는 곳을 전장의 높이와 재질에 맞추고, 가까이서 쓸 땅은 전장의 자세한 땅 아래로 내려서 숨긴다.</summary>
         private void Join()
         {
             Rect f = _field.Area;
             int x0 = Mathf.FloorToInt((f.xMin - Seam - Area.xMin) / Cell), x1 = Mathf.CeilToInt((f.xMax + Seam - Area.xMin) / Cell);
             int z0 = Mathf.FloorToInt((f.yMin - Seam - Area.yMin) / Cell), z1 = Mathf.CeilToInt((f.yMax + Seam - Area.yMin) / Cell);
+            // 가장자리에서 거울처럼 되비추면 높이가 이어지면서도 가장자리의 모양이 바깥으로 길게 늘어나지 않는다.
+            float Mirror(float v, float min, float max) => v < min ? 2 * min - v : v > max ? 2 * max - v : v;
+            _sunk = (float[])_height.Clone();
             for (int z = z0; z <= z1; z++)
             for (int x = x0; x <= x1; x++)
             {
                 int k = z * _nx + x;
                 var at = new Vector2(Area.xMin + x * Cell, Area.yMin + z * Cell);
-                var inside = new Vector2(Mathf.Clamp(at.x, f.xMin, f.xMax), Mathf.Clamp(at.y, f.yMin, f.yMax));
-                float near = 1 - Smooth(0, Seam, Vector2.Distance(at, inside));
-                _height[k] = Mathf.Lerp(_height[k], _field.Height(at.x, at.y), near);
-                _mask[k] = Color.Lerp(_mask[k], _field.Mask(at.x, at.y), near);
+                var inside = new Vector2(Mirror(at.x, f.xMin, f.xMax), Mirror(at.y, f.yMin, f.yMax));
+                var edge = new Vector2(Mathf.Clamp(at.x, f.xMin, f.xMax), Mathf.Clamp(at.y, f.yMin, f.yMax));
+                float near = 1 - Smooth(0, Seam, Vector2.Distance(at, edge));
+                _height[k] = Mathf.Lerp(_height[k], _field.Height(inside.x, inside.y), near);
+                _mask[k] = Color.Lerp(_mask[k], _field.Mask(inside.x, inside.y), near);
                 _extra[k] *= 1 - near;
                 // 가장자리에서는 조금만 내린다.
                 float deep = Mathf.Min(Mathf.Min(at.x - f.xMin, f.xMax - at.x), Mathf.Min(at.y - f.yMin, f.yMax - at.y));
-                if (deep > 0) _height[k] -= Mathf.Lerp(.15f, 9, Smooth(Cell * .5f, Cell * 3, deep));
+                _sunk[k] = deep > 0 ? _height[k] - Mathf.Lerp(.15f, 9, Smooth(Cell * .5f, Cell * 3, deep)) : _height[k];
             }
+        }
+
+        /// <summary>
+        /// 해를 가리는 산이 있는지 미리 따진 그림자. 멀리서는 그림자를 다시 그리는 대신 이것을 쓴다.
+        /// </summary>
+        [BurstCompile(CompileSynchronously = true)]
+        private struct ShadeJob : IJobParallelFor
+        {
+            public int Width;
+            /// <summary>해 쪽으로 1m 갈 때 오르는 높이</summary>
+            public float Rise;
+            public float2 ToSun;
+            [ReadOnly] public NativeArray<float> Height;
+            [WriteOnly] public NativeArray<byte> Lit;
+
+            public void Execute(int k)
+            {
+                var at = new float2(k % Width, k / Width);
+                float start = math.max(Height[k], Ground.WaterLevel) + 1, lit = 1;
+                int rows = Height.Length / Width;
+                for (float far = Cell; far < 700 && lit > 0; far += Cell * .8f)
+                {
+                    float2 p = at + ToSun * (far / Cell);
+                    if (p.x < 0 || p.y < 0 || p.x >= Width - 1 || p.y >= rows - 1) break;
+                    int2 i = (int2)p;
+                    float2 t = p - i;
+                    int n = i.y * Width + i.x;
+                    float land = math.lerp(math.lerp(Height[n], Height[n + 1], t.x), math.lerp(Height[n + Width], Height[n + Width + 1], t.x), t.y);
+                    lit = math.min(lit, math.saturate(.5f + (start + far * Rise - land) / (4 + far * .09f)));
+                }
+                Lit[k] = (byte)(lit * 255);
+            }
+        }
+
+        private void Shade()
+        {
+            Vector3 sun = Mood.Sun * Vector3.back;
+            var flat = new float2(sun.x, sun.z);
+            using var height = new NativeArray<float>(_height, Allocator.TempJob);
+            using var lit = new NativeArray<byte>(_height.Length, Allocator.TempJob, NativeArrayOptions.UninitializedMemory);
+            new ShadeJob { Width = _nx, Rise = sun.y / math.length(flat), ToSun = math.normalize(flat), Height = height, Lit = lit }.Schedule(_height.Length, 256).Complete();
+            _shade = new Texture2D(_nx, _nz, TextureFormat.R8, false, true) { wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Bilinear };
+            _shade.SetPixelData(lit, 0);
+            _shade.Apply(false, true);
+            Shader.SetGlobalTexture("_FarShade", _shade);
+            Shader.SetGlobalVector("_FarShadeRect", new Vector4(Area.xMin - Cell / 2, Area.yMin - Cell / 2, 1 / (_nx * Cell), 1 / (_nz * Cell)));
         }
 
         // ── 만들기 ────────────────────────────
 
         public void Build(Transform parent, Material ground, Material water)
         {
-            for (int cz = 0; cz < (_nz - 1) / Chunk; cz++)
-            for (int cx = 0; cx < (_nx - 1) / Chunk; cx++)
+            for (int level = 0; level < _levels.Length; level++)
             {
-                var part = new GameObject($"대륙 {cx},{cz}");
-                part.transform.SetParent(parent, false);
-                part.AddComponent<MeshFilter>().sharedMesh = ChunkMesh(cx * Chunk, cz * Chunk);
-                part.AddComponent<MeshRenderer>().sharedMaterial = ground;
+                _levels[level] = new GameObject($"대륙 {level + 1}");
+                _levels[level].transform.SetParent(parent, false);
+                for (int cz = 0; cz < (_nz - 1) / Chunk; cz++)
+                for (int cx = 0; cx < (_nx - 1) / Chunk; cx++)
+                {
+                    var part = new GameObject($"{cx},{cz}");
+                    part.transform.SetParent(_levels[level].transform, false);
+                    part.AddComponent<MeshFilter>().sharedMesh = ChunkMesh(cx * Chunk, cz * Chunk, level + 1);
+                    part.AddComponent<MeshRenderer>().sharedMaterial = ground;
+                }
             }
+            Follow(0);
 
+            Shade();
             _heights = new Texture2D(_nx, _nz, TextureFormat.RFloat, false, true) { wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Bilinear };
             _heights.SetPixelData(_height, 0);
             _heights.Apply(false, true);
             var sea = new Material(water) { name = "바다와 강" };
-            sea.SetTexture("_Heights", _heights);
-            sea.SetVector("_HeightRect", new Vector4(Area.xMin - Cell / 2, Area.yMin - Cell / 2, 1 / (_nx * Cell), 1 / (_nz * Cell)));
+            sea.SetTexture("_Bed", _heights);
+            sea.SetVector("_BedRect", new Vector4(Area.xMin - Cell / 2, Area.yMin - Cell / 2, 1 / (_nx * Cell), 1 / (_nz * Cell)));
             Rect f = _field.Area;
             var surface = new GameObject("바다와 강");
             surface.transform.SetParent(parent, false);
@@ -308,6 +390,17 @@ namespace Sam11.View
             renderer.sharedMaterial = sea;
             renderer.shadowCastingMode = ShadowCastingMode.Off;
             Shader.SetGlobalVector("_WorldRect", new Vector4(Area.xMin, Area.yMin, Area.xMax, Area.yMax));
+        }
+
+        /// <summary>멀리서는 한 점보다 작은 삼각형까지 그리지 않게 거친 땅으로 바꾼다.</summary>
+        public void Follow(float distance)
+        {
+            for (int i = 0; i < _levels.Length; i++)
+            {
+                bool shown = distance >= LevelFrom[i] && (i == _levels.Length - 1 || distance < LevelFrom[i + 1]);
+                if (_levels[i].activeSelf != shown) _levels[i].SetActive(shown);
+            }
+            _field.Show(distance < LevelFrom[1]);
         }
 
         private static Mesh Sheets(params Rect[] sheets)
@@ -329,24 +422,24 @@ namespace Sam11.View
             return mesh;
         }
 
-        private Mesh ChunkMesh(int x0, int z0)
+        private Mesh ChunkMesh(int x0, int z0, int stride)
         {
-            const int n = Chunk + 1;
+            int cells = Chunk / stride, n = cells + 1;
             var vertices = new Vector3[n * n];
             var normals = new Vector3[n * n];
             var colors = new Color[n * n];
             var uv = new Vector2[n * n];
-            var triangles = new int[Chunk * Chunk * 6];
+            var triangles = new int[cells * cells * 6];
             int t = 0;
             for (int j = 0; j < n; j++)
             for (int i = 0; i < n; i++)
             {
-                int x = x0 + i, z = z0 + j, k = z * _nx + x, at = j * n + i;
-                vertices[at] = new Vector3(Area.xMin + x * Cell, _height[k], Area.yMin + z * Cell);
+                int x = x0 + i * stride, z = z0 + j * stride, k = z * _nx + x, at = j * n + i;
+                vertices[at] = new Vector3(Area.xMin + x * Cell, stride == 1 ? _sunk[k] : Lowest(x, z, stride / 2), Area.yMin + z * Cell);
                 normals[at] = Normal(x, z);
                 colors[at] = _mask[k];
                 uv[at] = _extra[k];
-                if (i == Chunk || j == Chunk) continue;
+                if (i == cells || j == cells) continue;
                 triangles[t++] = at; triangles[t++] = at + n; triangles[t++] = at + n + 1;
                 triangles[t++] = at; triangles[t++] = at + n + 1; triangles[t++] = at + 1;
             }
@@ -354,6 +447,15 @@ namespace Sam11.View
             mesh.RecalculateBounds();
             mesh.UploadMeshData(true);
             return mesh;
+        }
+
+        /// <summary>거친 땅에서 좁은 강이 끊기지 않게, 건너뛰는 자리에 물이 있으면 그 바닥의 높이를 쓴다.</summary>
+        private float Lowest(int x, int z, int reach)
+        {
+            float here = _height[z * _nx + x], low = here;
+            for (int j = Mathf.Max(0, z - reach); j <= Mathf.Min(_nz - 1, z + reach); j++)
+            for (int i = Mathf.Max(0, x - reach); i <= Mathf.Min(_nx - 1, x + reach); i++) low = Mathf.Min(low, _height[j * _nx + i]);
+            return low < Ground.WaterLevel ? low : here;
         }
 
         private Vector3 Normal(int x, int z)
