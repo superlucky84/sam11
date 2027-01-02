@@ -88,6 +88,15 @@ namespace Sam11.Core
         public IReadOnlyList<(NationCity City, int MonthlyGold, int Harvest)> Left = new List<(NationCity, int, int)>();
     }
 
+    /// <summary>자동으로 고른 장수 (규칙서 RL-517). 고르기만 하고 아무 일도 시작하지 않는다.</summary>
+    public sealed class Advice
+    {
+        /// <summary>맡길 만한 장수가 없으면 비어 있다.</summary>
+        public IReadOnlyList<string> OfficerIds = new string[0];
+        /// <summary>그렇게 고른 까닭. 덧붙일 말이 없으면 null</summary>
+        public string Reason;
+    }
+
     /// <summary>도시의 수입과 지출. 지금 시설과 치안이 그대로일 때의 값이다.</summary>
     public sealed class Ledger
     {
@@ -336,6 +345,118 @@ namespace Sam11.Core
             Job job = Rules.Jobs.First(j => j.Id == jobId);
             Begin(City(cityId), plan, new Undertaking { Plot = plot, Job = job, Hands = Hands(new[] { officerId }), Left = job.Turns, Pace = 1 });
             return null;
+        }
+
+        // ── 장수 자동 고르기 (규칙서 RL-517) ─────────────────────────────
+
+        /// <summary>그 시설을 지을 장수를 도시에 남은 할 일에 맞춰 고른다.</summary>
+        public Advice AdviseBuild(string cityId, int plot, string facilityId)
+        {
+            NationCity city = City(cityId);
+            Facility facility = Find(facilityId);
+            List<Steward> idle = Idle(cityId);
+            if (idle.Count == 0) return Borrow(city, Talent.Politics);
+            int left = city.Gold - facility.Gold;
+            Steward guard = Guard(city, idle, left);
+            List<Steward> free = idle.Where(s => s != guard).ToList();
+            int others = Waiting(city, plot, left - (guard == null ? 0 : Patrol.Gold));
+            // 금이 모자라 아직 지을 수 없으면 한 명만 골라 걸리는 턴을 보여 준다.
+            int most = left < 0 ? 1 : Math.Max(1, Math.Min(Rules.MostHands, free.Count - others));
+            int Turns(IEnumerable<Steward> hands) => (int)Math.Ceiling(facility.Work / Pace(hands) - 1e-9);
+            List<Steward> chosen = Groups(free, most).OrderBy(Turns).ThenBy(g => g.Count).ThenBy(g => g.Sum(s => s.Officer.Stats.Politics)).First();
+            List<Steward> rest = free.Except(chosen).OrderByDescending(s => s.Officer.Stats.Politics).ToList();
+            string who = Names(chosen), why;
+            if (left < 0) why = null;
+            else if (idle.Count == 1) why = Only(city, idle[0], left);
+            else
+            {
+                if (chosen.Count > 1)
+                    why = $"{(others > 0 ? "할 일보다 장수가 많아" : "지금 할 수 있는 다른 일이 없어")} {Korean.Subject(who)} 함께 짓습니다. 혼자보다 {free.Min(s => Turns(new[] { s })) - Turns(chosen)}턴 빠릅니다.";
+                else if (rest.Count == 0) why = $"{Korean.Subject(who)} 혼자 맡습니다.";
+                else if (rest.FirstOrDefault(s => s.Officer.Stats.Politics > chosen[0].Officer.Stats.Politics && Turns(new[] { s }) == Turns(chosen)) is Steward able)
+                    why = $"{Korean.Subject(who)} 맡아도 같은 턴에 끝나서, 정치가 더 높은 {Korean.Object(able.Officer.Name)} 아껴 둡니다.";
+                else if (others > 0) why = $"{Korean.Subject(who)} 혼자 맡습니다. 다른 할 일이 있어 {Korean.Object(rest.Count <= 2 ? Names(rest) : $"나머지 {rest.Count}명")} 남겨 둡니다.";
+                else why = $"{Korean.Subject(who)} 혼자 맡습니다. 다른 장수가 거들어도 빨라지지 않습니다.";
+                why += Kept(guard);
+            }
+            return new Advice { OfficerIds = Ids(chosen), Reason = why };
+        }
+
+        /// <summary>그 일을 맡을 장수를 고른다.</summary>
+        public Advice AdviseJob(string cityId, string jobId)
+        {
+            NationCity city = City(cityId);
+            Job job = Rules.Jobs.First(j => j.Id == jobId);
+            List<Steward> idle = Idle(cityId);
+            if (idle.Count == 0) return Borrow(city, job.Talent);
+            int left = city.Gold - job.Gold;
+            Steward guard = job == Patrol ? null : Guard(city, idle, left);
+            Steward best = Best(idle.Where(s => s != guard), job.Talent);
+            return new Advice
+            {
+                OfficerIds = new[] { best.Officer.Id },
+                Reason = left < 0 ? null : idle.Count == 1 ? job == Patrol ? $"{city.Name}에서 쉬는 장수는 {best.Officer.Name}뿐입니다." : Only(city, best, left)
+                    : $"{city.Name}에서 쉬는 장수 가운데 {(guard == null ? "이 일을 가장 잘하는 " : "")}{best.Officer.Name}에게 맡깁니다." + Kept(guard),
+            };
+        }
+
+        private Job Patrol => Rules.Jobs.First(j => j.Yield == Yield.Order);
+
+        private List<Steward> Idle(string cityId) => Stewards.Where(s => s.Task == null && s.CityId == cityId).ToList();
+
+        private static Steward Best(IEnumerable<Steward> from, Talent talent) =>
+            from.OrderByDescending(s => Civics.Of(talent, s.Officer.Stats)).ThenBy(s => s.Officer.Stats.Politics).FirstOrDefault();
+
+        private static string[] Ids(IEnumerable<Steward> hands) => hands.OrderByDescending(s => s.Officer.Stats.Politics).Select(s => s.Officer.Id).ToArray();
+
+        private static string Names(IEnumerable<Steward> hands) => string.Join(", ", hands.OrderByDescending(s => s.Officer.Stats.Politics).Select(s => s.Officer.Name));
+
+        private static string Kept(Steward guard) => guard == null ? "" : $" 치안이 낮아 {Korean.Topic(guard.Officer.Name)} 순찰에 남겨 둡니다.";
+
+        private string Only(NationCity city, Steward one, int gold) =>
+            $"{city.Name}에서 쉬는 장수는 {one.Officer.Name}뿐입니다." + (Unguarded(city, gold) ? " 치안이 낮으니 순찰을 먼저 보내는 것도 좋습니다." : "");
+
+        private bool Unguarded(NationCity city, int gold) => city.Order < Rules.PatrolBelow && gold >= Patrol.Gold && TaskAt(city.Id, null) == null;
+
+        /// <summary>순찰에 남겨 둘 장수. 남길 까닭이 없거나 쉬는 장수가 하나뿐이면 null</summary>
+        private Steward Guard(NationCity city, List<Steward> idle, int gold) => idle.Count > 1 && Unguarded(city, gold) ? Best(idle, Talent.Might) : null;
+
+        /// <summary>남은 금으로 지금 시작할 수 있는 다른 일의 수. 싼 일부터 센다.</summary>
+        private int Waiting(NationCity city, int plot, int gold)
+        {
+            int count = 0;
+            IEnumerable<int> costs = city.Sites.Where(s => s.Plot.Index != plot).Select(s => s.Facility == null ? Choices(s).Min(f => f.Gold)
+                : s.Built && TaskAt(city.Id, s.Plot.Index) == null ? JobsOf(s.Facility).Select(j => j.Gold).DefaultIfEmpty(-1).Min() : -1).Where(c => c >= 0);
+            foreach (int cost in costs.OrderBy(c => c))
+            {
+                gold -= cost;
+                if (gold < 0) break;
+                count++;
+            }
+            return count;
+        }
+
+        /// <summary>한 명부터 most명까지의 모든 묶음</summary>
+        private static IEnumerable<List<Steward>> Groups(List<Steward> from, int most, int start = 0)
+        {
+            for (int i = start; i < from.Count; i++)
+            {
+                yield return new List<Steward> { from[i] };
+                if (most <= 1) continue;
+                foreach (List<Steward> more in Groups(from, most - 1, i + 1))
+                {
+                    more.Insert(0, from[i]);
+                    yield return more;
+                }
+            }
+        }
+
+        /// <summary>다른 도시에서 한 명을 부른다. 그 도시에 쉬는 장수가 남고 수입도 줄지 않을 때만 부른다.</summary>
+        private Advice Borrow(NationCity city, Talent talent)
+        {
+            Steward one = Best(Stewards.Where(s => s.Task == null && Idle(s.CityId).Count > 1 && Leaving(new[] { s }, city.Id).Count == 0), talent);
+            return one == null ? new Advice { Reason = Stewards.Any(s => s.Task == null) ? $"{city.Name}에 쉬는 장수가 없습니다. 다른 도시에서 부르려면 직접 고르세요." : null }
+                : new Advice { OfficerIds = new[] { one.Officer.Id }, Reason = $"{city.Name}에 쉬는 장수가 없어 {City(one.CityId).Name}에 있는 {Korean.Object(one.Officer.Name)} 부릅니다. 오는 데 한 턴이 더 걸립니다." };
         }
 
         private void Begin(NationCity city, CivicPlan plan, Undertaking task)

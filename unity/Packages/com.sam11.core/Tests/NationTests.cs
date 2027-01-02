@@ -243,6 +243,110 @@ namespace Sam11.Core.Tests
             Assert.AreEqual(0, nation.PlanBuild("xuchang", 0, "market", new[] { "xun_you" }).Left.Count, "특기가 수입과 관계없는 장수");
         }
 
+        // ── 장수 자동 고르기 ─────────────────────────────
+
+        /// <summary>장수를 모두 한 도시에 모은 나라. 땅은 모두 비어 있고 치안은 좋다.</summary>
+        private static Nation Gathered(string city, params string[] officers)
+        {
+            Nation nation = Empty();
+            foreach (Steward s in nation.Stewards) s.CityId = officers.Contains(s.Officer.Id) ? city : nation.Cities.First(c => c.Id != city).Id;
+            nation.City(city).Order = 90;
+            return nation;
+        }
+
+        private static string Who(Advice advice) => string.Join(" ", advice.OfficerIds);
+
+        private static int Field(Nation nation, string city) => nation.City(city).Sites.First(s => s.Facility == null && s.Plot.Land == LandKind.Field).Plot.Index;
+
+        [Test]
+        public void 땅이_비어_있으면_장수가_셋이어도_시장_하나에_한_명만_고른다()
+        {
+            Nation nation = Gathered("xuchang", "xun_yu", "cao_hong", "xun_you");
+            // 순유가 지어도 순욱과 같은 턴에 끝난다.
+            Assert.AreEqual("xun_you", Who(nation.AdviseBuild("xuchang", Field(nation, "xuchang"), "market")));
+            nation = Gathered("xuchang", "xun_yu", "cao_hong", "dian_wei");
+            Advice advice = nation.AdviseBuild("xuchang", Field(nation, "xuchang"), "market");
+            Assert.AreEqual("xun_yu", Who(advice));
+            StringAssert.Contains("조홍, 전위를 남겨 둡니다", advice.Reason);
+        }
+
+        [Test]
+        public void 같은_턴에_끝나면_정치가_높은_장수를_아껴_둔다()
+        {
+            Nation nation = Gathered("xuchang", "xun_yu", "cao_hong");
+            Advice advice = nation.AdviseBuild("xuchang", Field(nation, "xuchang"), "granary");
+            Assert.AreEqual("cao_hong", Who(advice));
+            StringAssert.Contains("순욱을 아껴 둡니다", advice.Reason);
+        }
+
+        [Test]
+        public void 금이_모자라_다른_일을_못하면_함께_짓는다()
+        {
+            Nation nation = Gathered("xuchang", "xun_yu", "cao_hong", "xun_you");
+            int plot = Field(nation, "xuchang");
+            nation.City("xuchang").Gold = nation.Find("market").Gold + 100;
+            Advice advice = nation.AdviseBuild("xuchang", plot, "market");
+            Assert.IsTrue(advice.OfficerIds.Count > 1);
+            int Turns(params string[] hands) => nation.PlanBuild("xuchang", plot, "market", hands).Turns;
+            Assert.IsTrue(Turns(advice.OfficerIds.ToArray()) < Turns("xun_yu"), "거들어도 빨라지지 않는다");
+            StringAssert.Contains($"{Turns("xun_yu") - Turns(advice.OfficerIds.ToArray())}턴 빠릅니다", advice.Reason);
+            // 금이 한 곳을 더 지을 만큼 남으면 한 명을 남긴다.
+            nation.City("xuchang").Gold += 250;
+            Assert.IsTrue(nation.AdviseBuild("xuchang", plot, "market").OfficerIds.Count <= 2);
+        }
+
+        [Test]
+        public void 치안이_낮으면_무력이_높은_장수를_순찰에_남긴다()
+        {
+            Nation nation = Gathered("luoyang", "dian_wei", "cheng_yu");
+            NationCity city = nation.City("luoyang");
+            city.Order = 50;
+            Advice build = nation.AdviseBuild("luoyang", Field(nation, "luoyang"), "market");
+            Assert.AreEqual("cheng_yu", Who(build));
+            StringAssert.Contains("전위는 순찰에 남겨 둡니다", build.Reason);
+            Assert.AreEqual("dian_wei", Who(nation.AdviseJob("luoyang", "patrol")));
+            // 군마는 통솔이 비슷해도 순찰할 장수는 부르지 않는다.
+            Assert.AreEqual("cheng_yu", Who(nation.AdviseJob("luoyang", "horses")));
+            // 이미 순찰하고 있으면 더 남기지 않는다.
+            Assert.IsNull(nation.Begin("luoyang", null, "patrol", "dian_wei"));
+            Assert.IsFalse(nation.AdviseBuild("luoyang", Field(nation, "luoyang"), "market").Reason.Contains("남겨 둡니다"));
+        }
+
+        [Test]
+        public void 쉬는_장수가_없으면_여유_있는_도시에서만_부른다()
+        {
+            Nation nation = New();
+            Assert.IsNull(nation.Begin("luoyang", null, "patrol", "dian_wei"));
+            int plot = Field(nation, "luoyang");
+            // 순욱은 떠나면 허창의 수입이 줄어 부르지 않는다.
+            Assert.AreEqual("xun_you", Who(nation.AdviseBuild("luoyang", plot, "market")));
+            Assert.IsNull(nation.Begin("chenliu", null, "patrol", "cheng_yu"));
+            Assert.IsNull(nation.Begin("xuchang", null, "patrol", "cao_hong"));
+            Advice none = nation.AdviseBuild("luoyang", plot, "market");
+            Assert.AreEqual("", Who(none));
+            StringAssert.Contains("직접 고르세요", none.Reason);
+        }
+
+        [Test]
+        public void 자동으로_고르는_것은_나라를_바꾸지_않고_고른_대로_맡길_수_있다()
+        {
+            Nation nation = New();
+            foreach (NationCity city in nation.Cities)
+            {
+                int gold = city.Gold;
+                foreach (Site site in city.Sites.Where(s => s.Facility == null))
+                    foreach (Facility facility in nation.Choices(site))
+                    {
+                        Advice advice = nation.AdviseBuild(city.Id, site.Plot.Index, facility.Id);
+                        Assert.IsTrue(advice.OfficerIds.Count >= 1 && advice.OfficerIds.Count <= nation.Rules.MostHands);
+                        Assert.AreEqual(Who(advice), Who(nation.AdviseBuild(city.Id, site.Plot.Index, facility.Id)));
+                        Assert.IsNull(nation.PlanBuild(city.Id, site.Plot.Index, facility.Id, advice.OfficerIds).Error);
+                    }
+                Assert.AreEqual(gold, city.Gold);
+            }
+            Assert.AreEqual(0, nation.Tasks.Count);
+        }
+
         [Test]
         public void 허물거나_그만두면_땅이_비고_금은_돌아오지_않는다()
         {

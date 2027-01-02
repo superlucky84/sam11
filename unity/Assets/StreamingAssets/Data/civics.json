@@ -3,7 +3,7 @@
   "land": { "riversideHarvest": 1.2 },
   "city": { "monthlyGold": 250, "harvest": 1200 },
   "army": { "troopsPerFood": 40, "desertion": 0.1, "hungerOrder": 8 },
-  "order": { "floor": 0.5, "drift": 2, "banditsBelow": 60, "banditsPerPoint": 0.015, "banditsTake": 0.15 },
+  "order": { "floor": 0.5, "drift": 2, "banditsBelow": 60, "banditsPerPoint": 0.015, "banditsTake": 0.15, "patrolBelow": 70 },
   "facilities": [
     { "id": "market", "name": "시장", "summary": "달마다 금이 들어옵니다.", "land": ["field", "waterside"], "gold": 600, "work": 220, "monthlyGold": 130 },
     { "id": "farm", "name": "농장", "summary": "석 달마다 병량을 거둡니다. 강가에서는 더 많이 거둡니다.", "land": ["field", "waterside"], "gold": 400, "work": 150, "harvest": 1600 },

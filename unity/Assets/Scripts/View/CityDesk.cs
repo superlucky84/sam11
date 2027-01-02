@@ -46,6 +46,10 @@ namespace Sam11.View
         /// <summary>고른 시설이나 일</summary>
         private string _facility, _job;
         private readonly List<string> _hands = new List<string>();
+        /// <summary>장수를 자동으로 고르는 중인지 (규칙서 RL-517). 직접 고르면 꺼진다.</summary>
+        private bool _auto = true;
+        /// <summary>자동으로 고른 까닭</summary>
+        private string _why;
         /// <summary>카드가 놓인 뒤 고른 땅이 가렸는지 살필 때까지 남은 화면 수</summary>
         private int _look;
         /// <summary>허물거나 그만두기를 한 번 눌러 다시 묻는 중인지</summary>
@@ -135,6 +139,8 @@ namespace Sam11.View
         {
             _facility = _job = null;
             _sure = false;
+            _auto = true;
+            _why = null;
             _hands.Clear();
         }
 
@@ -151,14 +157,20 @@ namespace Sam11.View
             Suggest();
         }
 
-        /// <summary>그 도시에 쉬고 있는 장수 가운데 그 일에 가장 알맞은 장수를 미리 골라 둔다.</summary>
+        /// <summary>고른 시설이나 일을 맡을 장수를 자동으로 고른다. 직접 고른 장수는 건드리지 않는다.</summary>
         private void Suggest()
         {
+            if (!_auto) return;
             _hands.Clear();
-            Talent talent = JobNow?.Talent ?? Talent.Politics;
-            Steward best = _nation.Stewards.Where(s => s.Task == null && s.CityId == _city).OrderByDescending(s => Civics.Of(talent, s.Officer.Stats)).FirstOrDefault();
-            if (best != null) _hands.Add(best.Officer.Id);
+            _why = null;
+            Advice advice = _job != null ? _nation.AdviseJob(_city, _job) : _facility != null ? _nation.AdviseBuild(_city, _plot.Value, _facility) : null;
+            if (advice == null) return;
+            _hands.AddRange(advice.OfficerIds);
+            _why = advice.Reason;
         }
+
+        /// <summary>자동으로 고른 까닭을 적는 줄</summary>
+        private IEnumerable<string> Why => _auto && _why != null ? new[] { "자동: " + _why } : new string[0];
 
         private Job JobNow => _job == null ? null : _nation.Rules.Jobs.First(j => j.Id == _job);
 
@@ -202,7 +214,8 @@ namespace Sam11.View
             }
             _sure = false;
             _hands.RemoveAll(id => _nation.Stewards.First(s => s.Officer.Id == id).Task != null);
-            if (_hands.Count == 0) Suggest();
+            if (_hands.Count == 0) _auto = true;
+            if (City != null) Suggest();
             Refresh();
         }
 
@@ -288,6 +301,7 @@ namespace Sam11.View
                 bool had = _hands.Remove(id);
                 if (!many) _hands.Clear();
                 if (!had) _hands.Add(id);
+                _auto = false;
                 Refresh();
             },
         };
@@ -296,7 +310,17 @@ namespace Sam11.View
         private (string, List<Entry>) Hands(Talent talent, bool many, string who = "맡길 장수")
         {
             List<Steward> idle = _nation.Stewards.Where(s => s.Task == null).OrderByDescending(s => s.CityId == _city).ThenByDescending(s => Civics.Of(talent, s.Officer.Stats)).ToList();
-            return (idle.Count == 0 ? "맡길 장수가 없습니다. 모두 일하고 있습니다." : many ? $"{who} ({_nation.Rules.MostHands}명까지)" : who, idle.Select(s => Hand(s, talent, many)).ToList());
+            if (idle.Count == 0) return ("맡길 장수가 없습니다. 모두 일하고 있습니다.", new List<Entry>());
+            var auto = new Entry
+            {
+                Name = "자동", Text = "도시 상황에 맞춰 고름", Accent = Hud.Green, Chosen = _auto, Do = () =>
+                {
+                    _auto = true;
+                    Suggest();
+                    Refresh();
+                },
+            };
+            return (many ? $"{who} ({_nation.Rules.MostHands}명까지)" : who, idle.Select(s => Hand(s, talent, many)).Prepend(auto).ToList());
         }
 
         private Card CityCard(NationCity city)
@@ -327,6 +351,7 @@ namespace Sam11.View
                 return card;
             }
             card.Lists.Add(Hands(Talent.Might, false, "순찰 보낼 장수"));
+            card.Forecast.AddRange(Why);
             if (_hands.Count > 0) card.Forecast.Add($"순찰하면 치안 {city.Order} → {city.Order + plan.Amount}. 치안이 높을수록 수입이 늘고, {_nation.Rules.BanditsBelow} 아래면 도적이 듭니다.");
             card.Forecast.AddRange(Gone(plan));
             card.Rows.Add((null, new List<Choice> { Start("순찰 보내기", plan, () => _nation.Begin(city.Id, null, _job, _hands[0])) }));
@@ -360,6 +385,7 @@ namespace Sam11.View
                     Text = Gain(f, p), Do = () =>
                     {
                         _facility = _facility == f.Id ? null : f.Id;
+                        Suggest();
                         Refresh();
                     },
                 };
@@ -374,6 +400,7 @@ namespace Sam11.View
             card.Table.Add(new[] { "금", $"{city.Gold:N0}", $"{city.Gold - plan.Gold:N0}", $"−{plan.Gold:N0}" });
             if (plan.MonthlyGold != 0) card.Table.Add(new[] { "달마다 금", $"{now.MonthlyGold:N0}", $"{now.MonthlyGold + plan.MonthlyGold:N0}", $"+{plan.MonthlyGold:N0}" });
             if (plan.Harvest != 0) card.Table.Add(new[] { "추수마다 병량", $"{now.Harvest:N0}", $"{now.Harvest + plan.Harvest:N0}", $"+{plan.Harvest:N0}" });
+            card.Forecast.AddRange(Why);
             card.Forecast.Add(chosen.Summary);
             card.Forecast.AddRange(plan.Links.Select(l => Say(city, l, at, chosen)).Distinct());
             card.Forecast.AddRange(Gone(plan));
@@ -437,6 +464,7 @@ namespace Sam11.View
                 Job job = JobNow;
                 CivicPlan plan = _nation.PlanJob(city.Id, at, _job, _hands.FirstOrDefault());
                 card.Lists.Add(Hands(job.Talent, false));
+                card.Forecast.AddRange(Why);
                 if (_hands.Count > 0)
                     card.Forecast.Add($"{Words.Of(job.Yield)} {Held(city, job.Yield):N0} → {Held(city, job.Yield) + plan.Amount:N0} (+{plan.Amount:N0})" + (plan.OrderLoss > 0 ? $",  치안 {city.Order} → {Mathf.Max(0, city.Order - plan.OrderLoss)}" : ""));
                 card.Forecast.AddRange(Gone(plan));

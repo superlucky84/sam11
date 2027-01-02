@@ -90,6 +90,8 @@ namespace Sam11.Core
         /// <summary>치안이 0이어도 들어오는 수입의 몫</summary>
         public double OrderFloor;
         public int OrderDrift, BanditsBelow;
+        /// <summary>장수를 자동으로 고를 때, 치안이 이보다 낮으면 순찰할 장수를 남긴다.</summary>
+        public int PatrolBelow;
         public double BanditsPerPoint, BanditsTake;
         public IReadOnlyList<Facility> Facilities;
         public IReadOnlyList<Link> Links;
@@ -111,7 +113,7 @@ namespace Sam11.Core
                 RiversideHarvest = json["land"]["riversideHarvest"].AsDouble,
                 CityGold = city["monthlyGold"].AsDouble, CityHarvest = city["harvest"].AsDouble,
                 TroopsPerFood = army["troopsPerFood"].AsDouble, Desertion = army["desertion"].AsDouble, HungerOrder = army["hungerOrder"].AsInt,
-                OrderFloor = order["floor"].AsDouble, OrderDrift = order["drift"].AsInt, BanditsBelow = order["banditsBelow"].AsInt,
+                OrderFloor = order["floor"].AsDouble, OrderDrift = order["drift"].AsInt, BanditsBelow = order["banditsBelow"].AsInt, PatrolBelow = order["patrolBelow"].AsInt,
                 BanditsPerPoint = order["banditsPerPoint"].AsDouble, BanditsTake = order["banditsTake"].AsDouble,
                 Facilities = facilities,
                 Links = json["links"].Items.Select(l => new Link
