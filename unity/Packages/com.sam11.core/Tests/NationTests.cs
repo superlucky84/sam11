@@ -1,0 +1,440 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using NUnit.Framework;
+
+namespace Sam11.Core.Tests
+{
+    public class NationTests
+    {
+        private static readonly WorldMap Map = WorldMap.Read(TestFiles.ReadData("world-196.json"));
+        private static readonly GameData Data = GameData.Load(TestFiles.ReadData, "battle-puyang.json");
+
+        private static Nation New(uint seed = 7) => new Nation(TestFiles.ReadData, Map, Data.Officers, seed);
+
+        private static readonly string[] Nobody = new string[0];
+
+        /// <summary>시설을 모두 허문 나라. 놓는 자리를 시험이 정한다.</summary>
+        private static Nation Empty()
+        {
+            Nation nation = New();
+            foreach (NationCity city in nation.Cities)
+                foreach (Site site in city.Sites.Where(s => s.Facility != null)) nation.Demolish(city.Id, site.Plot.Index);
+            return nation;
+        }
+
+        private static void Finish(Nation nation)
+        {
+            for (int i = 0; nation.Tasks.Count > 0; i++)
+            {
+                Assert.IsTrue(i < 40, "일이 끝나지 않는다");
+                nation.Pass();
+            }
+        }
+
+        private static void Put(Nation nation, string city, int plot, string facility, string officer = "xun_yu")
+        {
+            Assert.IsNull(nation.Build(city, plot, facility, new[] { officer }), facility);
+            Finish(nation);
+        }
+
+        // ── 땅 ─────────────────────────────
+
+        [Test]
+        public void 모든_도시에_지을_땅이_있고_물이나_다른_도시와_겹치지_않는다()
+        {
+            foreach (WorldCity city in Map.Cities)
+            {
+                var land = new CityLand(Map, city);
+                Assert.IsTrue(land.Plots.Count >= 9, $"{city.Name}: 땅 {land.Plots.Count}");
+                foreach (Plot plot in land.Plots)
+                {
+                    Assert.IsTrue(Map.ToWater(plot.At, out _) >= CityLand.Inner, $"{city.Name} {plot.Coord}: 물에 걸친다");
+                    Assert.IsTrue(Map.Cities.Where(c => c != city).All(c => c.At.DistanceTo(plot.At) > city.At.DistanceTo(plot.At)), $"{city.Name} {plot.Coord}: 다른 도시에 더 가깝다");
+                    Assert.IsTrue(plot.Neighbors.Count > 0, $"{city.Name} {plot.Coord}: 이웃이 없다");
+                    Assert.IsTrue(plot.Neighbors.All(n => land.Plots[n].Neighbors.Contains(plot.Index)), $"{city.Name} {plot.Coord}: 이웃이 서로를 모른다");
+                    Assert.AreEqual(plot, land.At(plot.At), $"{city.Name} {plot.Coord}: 누른 자리");
+                    Assert.AreEqual(plot.Land == LandKind.Waterside, plot.Bank.HasValue, city.Name);
+                }
+            }
+        }
+
+        [Test]
+        public void 도시마다_땅의_종류가_다르다()
+        {
+            int Count(string name, LandKind kind) => new CityLand(Map, Map.Cities.Single(c => c.Name == name)).Plots.Count(p => p.Land == kind);
+            // 낙양은 강과 산을 끼고, 진류와 허창은 들판이 넓고 산이 없다.
+            Assert.IsTrue(Count("낙양", LandKind.Foothill) >= 3);
+            Assert.IsTrue(Count("낙양", LandKind.Waterside) >= 3);
+            Assert.AreEqual(0, Count("진류", LandKind.Foothill));
+            Assert.AreEqual(0, Count("허창", LandKind.Foothill));
+            Assert.IsTrue(Count("진류", LandKind.Field) >= 10);
+        }
+
+        [Test]
+        public void 땅은_다시_만들어도_같다()
+        {
+            WorldCity city = Map.Cities.Single(c => c.Name == "허창");
+            Assert.AreEqual(new CityLand(Map, city).Plots.Select(p => $"{p.Coord} {p.Land}"), new CityLand(Map, city).Plots.Select(p => $"{p.Coord} {p.Land}"));
+        }
+
+        // ── 시작 자료 ─────────────────────────────
+
+        [Test]
+        public void 시작할_때의_날짜와_장수가_전장과_어긋나지_않는다()
+        {
+            Nation nation = New();
+            Assert.AreEqual(new GameDate(Data.Scenario.Year, Data.Scenario.Month, Data.Scenario.Decade), nation.Date);
+            var away = new HashSet<string>(Data.Scenario.Units.SelectMany(u => u.Deputies.Append(u.Commander)).Select(o => o.Id));
+            foreach (Steward steward in nation.Stewards)
+            {
+                Assert.IsFalse(away.Contains(steward.Officer.Id), $"{steward.Officer.Name}은 전장에 있다");
+                Assert.AreEqual(nation.FactionId, steward.Officer.FactionId, steward.Officer.Name);
+            }
+            Assert.AreEqual(Map.Cities.Where(c => c.FactionId == nation.FactionId).Select(c => c.Id).OrderBy(x => x), nation.Cities.Select(c => c.Id).OrderBy(x => x));
+        }
+
+        [Test]
+        public void 수치_자료의_짝과_일이_모두_쓰인다()
+        {
+            Civics rules = New().Rules;
+            foreach (Facility facility in rules.Facilities)
+                Assert.IsTrue(facility.MonthlyGold + facility.Harvest > 0 || rules.Jobs.Any(j => j.Facility == facility) || rules.Links.Any(l => l.With == facility), $"{facility.Name}: 쓸모가 없다");
+            // 이어지는 두 시설은 서로 이웃한 땅에 지을 수 있어야 한다. 산기슭과 강가는 들판 곁에 있다.
+            foreach (Link link in rules.Links) Assert.IsTrue(link.Bonus > 0 && link.Facility != link.With, link.Name);
+        }
+
+        // ── 짓기 ─────────────────────────────
+
+        [Test]
+        public void 시설은_땅의_종류에_맞게만_짓는다()
+        {
+            Nation nation = Empty();
+            NationCity city = nation.City("luoyang");
+            int At(LandKind kind) => city.Sites.First(s => s.Plot.Land == kind).Plot.Index;
+            string Error(string facility, LandKind kind) => nation.PlanBuild("luoyang", At(kind), facility, new[] { "dian_wei" }).Error;
+            Assert.IsNull(Error("mine", LandKind.Foothill));
+            Assert.IsNotNull(Error("mine", LandKind.Field));
+            Assert.IsNull(Error("dock", LandKind.Waterside));
+            Assert.IsNotNull(Error("dock", LandKind.Foothill));
+            Assert.IsNotNull(Error("farm", LandKind.Foothill));
+            Assert.IsNotNull(nation.PlanBuild("luoyang", At(LandKind.Field), "farm", Nobody).Error, "장수가 없다");
+        }
+
+        [Test]
+        public void 정치가_높은_장수가_빨리_짓고_셋까지_거든다()
+        {
+            Nation nation = Empty();
+            int Turns(params string[] officers) => nation.PlanBuild("xuchang", 0, "market", officers).Turns;
+            // 순욱(정치 97)은 220의 일을 세 턴에, 조홍(60)은 네 턴에 한다.
+            Assert.AreEqual(3, Turns("xun_yu"));
+            Assert.AreEqual(4, Turns("cao_hong"));
+            // 진류의 두 사람이 거들면 두 턴이지만, 오는 데 한 턴이 든다.
+            Assert.AreEqual(3, Turns("xun_yu", "xun_you", "cheng_yu"));
+            Assert.IsTrue(nation.PlanBuild("xuchang", 0, "market", new[] { "xun_yu", "xun_you" }).Travels);
+            Assert.IsNotNull(nation.PlanBuild("xuchang", 0, "market", new[] { "xun_yu", "xun_you", "cheng_yu", "cao_hong" }).Error);
+        }
+
+        [Test]
+        public void 미리_본_턴에_완성되고_수입도_미리_본_만큼_는다()
+        {
+            Nation nation = Empty();
+            NationCity city = nation.City("xuchang");
+            Ledger before = nation.LedgerOf(city);
+            CivicPlan plan = nation.PlanBuild("xuchang", 0, "market", new[] { "xun_yu" });
+            int gold = city.Gold, calm = city.Order;
+            Assert.IsNull(nation.Build("xuchang", 0, "market", new[] { "xun_yu" }));
+            Assert.AreEqual(gold - plan.Gold, city.Gold);
+            Assert.AreEqual(plan.Turns, nation.TaskAt("xuchang", 0).TurnsLeft);
+            Assert.IsNotNull(nation.PlanBuild("xuchang", 1, "farm", new[] { "xun_yu" }).Error, "일하는 장수");
+            Assert.IsNotNull(nation.PlanBuild("xuchang", 0, "farm", new[] { "cao_hong" }).Error, "짓는 중인 땅");
+            for (int i = 1; i < plan.Turns; i++) Assert.IsFalse(nation.Pass().Any(e => e.Kind == CivicEventKind.Built));
+            int order = city.Order;
+            city.Order = calm;
+            Assert.AreEqual(before.MonthlyGold, nation.LedgerOf(city).MonthlyGold, "짓는 동안에는 수입이 없다");
+            city.Order = order;
+            CivicEvent built = nation.Pass().Single(e => e.Kind == CivicEventKind.Built);
+            Assert.AreEqual(0, built.Plot.Value);
+            Assert.IsNull(nation.Stewards.First(s => s.Officer.Id == "xun_yu").Task);
+            // 달이 바뀌며 치안이 내려갔을 수 있어, 그 치안에서 시장이 있을 때와 없을 때를 견준다.
+            int with = nation.LedgerOf(city).MonthlyGold, worth = nation.Worth("xuchang", 0).MonthlyGold;
+            nation.Demolish("xuchang", 0);
+            Assert.AreEqual(nation.PlanBuild("xuchang", 0, "market", new[] { "xun_yu" }).MonthlyGold, with - nation.LedgerOf(city).MonthlyGold);
+            Assert.AreEqual(with - nation.LedgerOf(city).MonthlyGold, worth);
+        }
+
+        [Test]
+        public void 이웃한_짝은_이어져_더_거두고_같은_짝은_한_번만_이어진다()
+        {
+            Nation nation = Empty();
+            NationCity city = nation.City("xuchang");
+            city.Gold = 100000;
+            Site farm = city.Sites.First(s => s.Plot.Land == LandKind.Field && s.Plot.Neighbors.Count(n => city.Sites[n].Plot.Land == LandKind.Field) >= 3);
+            List<int> around = farm.Plot.Neighbors.Where(n => city.Sites[n].Plot.Land == LandKind.Field).ToList();
+            CivicPlan alone = nation.PlanBuild("xuchang", farm.Plot.Index, "farm", new[] { "xun_yu" });
+            Assert.AreEqual(0, alone.Links.Count);
+            Put(nation, "xuchang", farm.Plot.Index, "farm");
+
+            CivicPlan granary = nation.PlanBuild("xuchang", around[0], "granary", new[] { "xun_yu" });
+            Assert.AreEqual("곳간", granary.Links.Single().Link.Name);
+            Assert.AreEqual(farm.Plot.Index, granary.Links.Single().Plot);
+            Assert.IsTrue(granary.Harvest > 0);
+            Put(nation, "xuchang", around[0], "granary");
+            Assert.AreEqual(1, nation.LinksAt(city, farm).Count);
+
+            // 곡창을 하나 더 두어도 그 농장은 더 나아지지 않는다.
+            CivicPlan second = nation.PlanBuild("xuchang", around[1], "granary", new[] { "xun_yu" });
+            Assert.AreEqual(0, second.Harvest);
+            Assert.AreEqual(0, second.Links.Count);
+            // 병영은 다른 짝이라 함께 이어진다 (둔전).
+            CivicPlan barracks = nation.PlanBuild("xuchang", around[1], "barracks", new[] { "xun_yu" });
+            Assert.AreEqual("둔전", barracks.Links.Single().Link.Name);
+            Assert.IsTrue(barracks.Harvest > 0 && barracks.Harvest < granary.Harvest);
+        }
+
+        [Test]
+        public void 강가의_농장은_더_많이_거둔다()
+        {
+            Nation nation = Empty();
+            NationCity city = nation.City("luoyang");
+            int Harvest(LandKind kind) => nation.PlanBuild("luoyang", city.Sites.First(s => s.Plot.Land == kind).Plot.Index, "farm", new[] { "dian_wei" }).Harvest;
+            Assert.IsTrue(Harvest(LandKind.Waterside) > Harvest(LandKind.Field));
+        }
+
+        [Test]
+        public void 다른_도시의_장수는_한_턴_걸려_와서_머문다()
+        {
+            Nation nation = New();
+            Steward steward = nation.Stewards.First(s => s.Officer.Id == "xun_you");
+            Site site = nation.City("luoyang").Sites.First(s => s.Facility == null && s.Plot.Land == LandKind.Field);
+            CivicPlan plan = nation.PlanBuild("luoyang", site.Plot.Index, "granary", new[] { "xun_you" });
+            Assert.IsTrue(plan.Travels);
+            Assert.AreEqual(1 + 2, plan.Turns);
+            Assert.IsNull(nation.Build("luoyang", site.Plot.Index, "granary", new[] { "xun_you" }));
+            Assert.AreEqual("chenliu", steward.CityId);
+            nation.Pass();
+            Assert.AreEqual("luoyang", steward.CityId);
+            Assert.IsFalse(site.Built);
+            nation.Pass();
+            nation.Pass();
+            Assert.IsTrue(site.Built);
+            Assert.AreEqual("luoyang", steward.CityId);
+        }
+
+        [Test]
+        public void 특기가_있는_장수가_옮기면_줄고_느는_수입을_미리_본_그대로다()
+        {
+            Nation nation = New();
+            NationCity from = nation.City("xuchang"), to = nation.City("luoyang");
+            int plot = to.Sites.First(s => s.Facility == null && s.Plot.Land == LandKind.Field).Plot.Index;
+            // 순욱의 특기는 있는 도시의 금과 병량을 1.2배로 늘린다.
+            CivicPlan plan = nation.PlanBuild("luoyang", plot, "market", new[] { "xun_yu" });
+            (NationCity city, int gold, int harvest) = plan.Left.Single();
+            Assert.AreEqual(from, city);
+            Ledger before = nation.LedgerOf(from), there = nation.LedgerOf(to);
+            Assert.IsNull(nation.Build("luoyang", plot, "market", new[] { "xun_yu" }));
+            Finish(nation);
+            from.Order = 82;
+            to.Order = 52;
+            Assert.AreEqual(before.MonthlyGold - gold, nation.LedgerOf(from).MonthlyGold);
+            Assert.AreEqual(before.Harvest - harvest, nation.LedgerOf(from).Harvest);
+            Assert.AreEqual(there.MonthlyGold + plan.MonthlyGold, nation.LedgerOf(to).MonthlyGold);
+            Assert.AreEqual(there.Harvest + plan.Harvest, nation.LedgerOf(to).Harvest);
+            Assert.AreEqual(0, nation.PlanBuild("xuchang", 0, "market", new[] { "xun_you" }).Left.Count, "특기가 수입과 관계없는 장수");
+        }
+
+        [Test]
+        public void 허물거나_그만두면_땅이_비고_금은_돌아오지_않는다()
+        {
+            Nation nation = New();
+            NationCity city = nation.City("xuchang");
+            Site empty = city.Sites.First(s => s.Facility == null && s.Plot.Land == LandKind.Field);
+            Assert.IsNull(nation.Build("xuchang", empty.Plot.Index, "farm", new[] { "cao_hong" }));
+            int gold = city.Gold;
+            nation.Stop(nation.TaskAt("xuchang", empty.Plot.Index));
+            Assert.IsNull(empty.Facility);
+            Assert.IsNull(nation.Stewards.First(s => s.Officer.Id == "cao_hong").Task);
+            Site market = city.Sites.First(s => s.Facility?.Id == "market");
+            nation.Demolish("xuchang", market.Plot.Index);
+            Assert.IsNull(market.Facility);
+            Assert.AreEqual(gold, city.Gold);
+        }
+
+        // ── 일 ─────────────────────────────
+
+        [Test]
+        public void 병영에서_미리_본_만큼_병사를_모으고_치안이_내려간다()
+        {
+            Nation nation = New();
+            NationCity city = nation.City("xuchang");
+            int barracks = city.Sites.First(s => s.Facility?.Id == "barracks").Plot.Index;
+            CivicPlan good = nation.PlanJob("xuchang", barracks, "recruit", "xun_yu"), poor = nation.PlanJob("xuchang", barracks, "recruit", "cao_hong");
+            Assert.IsTrue(good.Amount > poor.Amount, "매력이 높은 장수가 더 모은다");
+            int troops = city.Troops, order = city.Order;
+            Assert.IsNull(nation.Begin("xuchang", barracks, "recruit", "xun_yu"));
+            Assert.IsNotNull(nation.PlanJob("xuchang", barracks, "recruit", "cao_hong").Error, "한 번에 하나");
+            CivicEvent done = nation.Pass().Single(e => e.Kind == CivicEventKind.Done);
+            Assert.AreEqual(good.Amount, done.Amount);
+            Assert.AreEqual(troops + good.Amount, city.Troops);
+            Assert.AreEqual(order - good.OrderLoss, city.Order);
+        }
+
+        [Test]
+        public void 시설이_있어야_그_일을_맡긴다()
+        {
+            Nation nation = New();
+            Site market = nation.City("xuchang").Sites.First(s => s.Facility?.Id == "market");
+            Assert.IsNotNull(nation.PlanJob("xuchang", market.Plot.Index, "recruit", "xun_yu").Error);
+            Assert.IsNotNull(nation.PlanJob("xuchang", null, "recruit", "xun_yu").Error);
+            Assert.IsNull(nation.PlanJob("xuchang", null, "patrol", "cao_hong").Error);
+        }
+
+        [Test]
+        public void 광산과_이웃한_대장간은_무기를_더_만든다()
+        {
+            Nation nation = Empty();
+            NationCity city = nation.City("luoyang");
+            city.Gold = 100000;
+            Site hill = city.Sites.First(s => s.Plot.Land == LandKind.Foothill && s.Plot.Neighbors.Any(n => city.Sites[n].Plot.Land == LandKind.Foothill));
+            int smithy = hill.Plot.Neighbors.First(n => city.Sites[n].Plot.Land == LandKind.Foothill);
+            Put(nation, "luoyang", smithy, "smithy", "dian_wei");
+            int before = nation.PlanJob("luoyang", smithy, "spear", "dian_wei").Amount;
+            Put(nation, "luoyang", hill.Plot.Index, "mine", "dian_wei");
+            CivicPlan plan = nation.PlanJob("luoyang", smithy, "spear", "dian_wei");
+            Assert.IsTrue(Math.Abs(plan.Amount - before * 1.5) <= 10, $"{before} → {plan.Amount}");
+            int spears = city.Weapons[Branch.Spear];
+            Assert.IsNull(nation.Begin("luoyang", smithy, "spear", "dian_wei"));
+            Finish(nation);
+            Assert.AreEqual(spears + plan.Amount, city.Weapons[Branch.Spear]);
+        }
+
+        [Test]
+        public void 순찰은_치안을_올리고_무력이_높을수록_낫다()
+        {
+            Nation nation = New();
+            NationCity city = nation.City("luoyang");
+            CivicPlan strong = nation.PlanJob("luoyang", null, "patrol", "dian_wei"), weak = nation.PlanJob("luoyang", null, "patrol", "xun_yu");
+            Assert.IsTrue(strong.Amount > weak.Amount);
+            int order = city.Order;
+            Assert.IsNull(nation.Begin("luoyang", null, "patrol", "dian_wei"));
+            nation.Pass();
+            Assert.AreEqual(order + strong.Amount, city.Order);
+        }
+
+        // ── 달력 ─────────────────────────────
+
+        [Test]
+        public void 금은_달마다_병량은_석_달마다_미리_본_만큼_들어온다()
+        {
+            Nation nation = New();
+            var pays = new List<string>();
+            var harvests = new List<string>();
+            for (int i = 0; i < 36; i++)
+            {
+                NationCity city = nation.City("xuchang");
+                Ledger ledger = nation.LedgerOf(city);
+                int gold = city.Gold, food = city.Food;
+                IReadOnlyList<CivicEvent> events = nation.Pass();
+                CivicEvent pay = events.SingleOrDefault(e => e.Kind == CivicEventKind.Pay && e.CityId == "xuchang");
+                Assert.AreEqual(ledger.TurnsToPay == 1, pay != null, nation.Date.ToString());
+                if (pay != null)
+                {
+                    pays.Add(nation.Date.ToString());
+                    Assert.AreEqual(ledger.MonthlyGold, pay.Amount);
+                    if (events.All(e => e.Kind != CivicEventKind.Bandits || e.CityId != "xuchang")) Assert.AreEqual(gold + ledger.MonthlyGold, city.Gold);
+                }
+                CivicEvent harvest = events.SingleOrDefault(e => e.Kind == CivicEventKind.Harvest && e.CityId == "xuchang");
+                Assert.AreEqual(ledger.TurnsToHarvest == 1, harvest != null, nation.Date.ToString());
+                if (harvest == null) continue;
+                harvests.Add(nation.Date.ToString());
+                Assert.AreEqual(ledger.Harvest, harvest.Amount);
+                Assert.AreEqual(food - ledger.Eaten + ledger.Harvest, city.Food);
+            }
+            Assert.AreEqual(12, pays.Count);
+            Assert.AreEqual(new[] { "196-7-1", "196-10-1", "197-1-1", "197-4-1" }, harvests);
+        }
+
+        [Test]
+        public void 치안이_낮으면_수입이_줄고_도적이_든다()
+        {
+            Nation nation = New();
+            NationCity city = nation.City("luoyang");
+            city.Order = 100;
+            int calm = nation.LedgerOf(city).MonthlyGold;
+            city.Order = 20;
+            Assert.IsTrue(nation.LedgerOf(city).MonthlyGold < calm);
+            int raids = 0, safe = 0;
+            for (int i = 0; i < 360; i++)
+            {
+                city.Order = 20;
+                city.Food = 100000;
+                IReadOnlyList<CivicEvent> events = nation.Pass();
+                raids += events.Count(e => e.Kind == CivicEventKind.Bandits && e.CityId == "luoyang");
+                safe += events.Count(e => e.Kind == CivicEventKind.Bandits && e.CityId == "xuchang" && nation.City("xuchang").Order >= nation.Rules.BanditsBelow);
+            }
+            Assert.IsTrue(raids > 40 && raids < 100, $"120달에 {raids}번");
+            Assert.AreEqual(0, safe);
+        }
+
+        [Test]
+        public void 병량이_떨어지면_병사가_달아난다()
+        {
+            Nation nation = New();
+            NationCity city = nation.City("luoyang");
+            city.Food = 10;
+            Assert.IsFalse(nation.LedgerOf(city).Lasts);
+            int troops = city.Troops;
+            CivicEvent hunger = nation.Pass().Single(e => e.Kind == CivicEventKind.Hunger);
+            Assert.AreEqual(troops - hunger.Amount, city.Troops);
+            Assert.AreEqual(0, city.Food);
+        }
+
+        [Test]
+        public void 같은_씨앗과_명령은_같은_결과를_낸다()
+        {
+            string Run()
+            {
+                Nation nation = New(99);
+                nation.Build("luoyang", nation.City("luoyang").Sites.First(s => s.Facility == null && s.Plot.Land == LandKind.Field).Plot.Index, "market", new[] { "dian_wei" });
+                var log = new List<string>();
+                for (int i = 0; i < 72; i++) log.AddRange(nation.Pass().Select(e => e.Text));
+                return string.Join("\n", log) + string.Join(",", nation.Cities.Select(c => $"{c.Gold} {c.Food} {c.Troops} {c.Order}"));
+            }
+            Assert.AreEqual(Run(), Run());
+        }
+
+        /// <summary>처음 1년을 알맞게 다스리면 나라가 눈에 띄게 불어나야 한다. 아무것도 하지 않으면 그렇지 않다.</summary>
+        [Test]
+        public void 시설을_지은_나라가_한_해_뒤_더_부유하다()
+        {
+            int Income(bool build)
+            {
+                Nation nation = New();
+                for (int turn = 0; turn < 36; turn++)
+                {
+                    if (build)
+                        foreach (Steward steward in nation.Stewards.Where(s => s.Task == null).ToList())
+                        {
+                            NationCity city = nation.City(steward.CityId);
+                            var best = (from site in city.Sites where site.Facility == null from f in nation.Choices(site)
+                                let plan = nation.PlanBuild(city.Id, site.Plot.Index, f.Id, new[] { steward.Officer.Id }) where plan.Error == null
+                                orderby (plan.MonthlyGold + plan.Harvest / 15.0) / plan.Gold descending select (site, f)).FirstOrDefault();
+                            if (best.site != null) Assert.IsNull(nation.Build(city.Id, best.site.Plot.Index, best.f.Id, new[] { steward.Officer.Id }));
+                        }
+                    nation.Pass();
+                }
+                return nation.Cities.Sum(c => nation.LedgerOf(c).MonthlyGold + nation.LedgerOf(c).Harvest / 15);
+            }
+            int idle = Income(false), busy = Income(true);
+            Assert.IsTrue(busy > idle * 1.5 && busy < idle * 4, $"{idle} → {busy}");
+        }
+
+        [Test]
+        public void 숫자_뒤의_조사도_읽는_소리를_따른다()
+        {
+            Assert.AreEqual("520이", Korean.Subject("520"));
+            Assert.AreEqual("1,204를", Korean.Object("1,204"));
+            Assert.AreEqual("7로", Korean.Toward("7"));
+        }
+    }
+}

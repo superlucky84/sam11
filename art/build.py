@@ -10,6 +10,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import castle
 import city
+import facility
 import nature
 import soldier
 import textures
@@ -79,6 +80,10 @@ for style in city.STYLES:
     if want(f'out_{style}'):
         m = city.build_out(style)
         export(f'out_{style}', m, MODELS, shade(m, 20, 5.0))
+for name in facility.SITES:
+    if want(f'site_{name}'):
+        m = facility.build(name)
+        export(f'site_{name}', m, MODELS, shade(m, 26, 4.0))
 for kind, make in (('pine', nature.pine), ('broad', nature.broad)):
     for seed in range(3):
         for lod in range(3):

@@ -1,0 +1,23 @@
+{
+  "factionId": "wei",
+  "year": 196,
+  "month": 4,
+  "decade": 2,
+  "cities": [
+    {
+      "id": "xuchang", "gold": 4200, "food": 16000, "troops": 9000, "order": 82,
+      "weapons": { "spear": 4000, "halberd": 3000, "bow": 3000, "cavalry": 2000 },
+      "facilities": ["market", "farm", "farm", "barracks"], "officerIds": ["xun_yu", "cao_hong"]
+    },
+    {
+      "id": "chenliu", "gold": 2600, "food": 11000, "troops": 7000, "order": 78,
+      "weapons": { "spear": 3000, "halberd": 2000, "bow": 2000, "cavalry": 1000 },
+      "facilities": ["market", "farm", "smithy"], "officerIds": ["xun_you", "cheng_yu"]
+    },
+    {
+      "id": "luoyang", "gold": 1400, "food": 5000, "troops": 3000, "order": 52,
+      "weapons": { "spear": 1000, "halberd": 500, "bow": 500, "cavalry": 0 },
+      "facilities": ["farm"], "officerIds": ["dian_wei"]
+    }
+  ]
+}

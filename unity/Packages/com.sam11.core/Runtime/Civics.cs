@@ -1,0 +1,139 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+
+namespace Sam11.Core
+{
+    /// <summary>열흘을 한 걸음으로 세는 날짜. 한 달은 상순, 중순, 하순이다.</summary>
+    public readonly struct GameDate : IEquatable<GameDate>
+    {
+        private readonly int _steps;
+
+        private GameDate(int steps) => _steps = steps;
+
+        /// <param name="decade">상순이면 1, 중순이면 2, 하순이면 3</param>
+        public GameDate(int year, int month, int decade) : this((year * 12 + month - 1) * 3 + decade - 1) { }
+
+        public int Year => _steps / 36;
+        public int Month => _steps / 3 % 12 + 1;
+        public int Decade => _steps % 3 + 1;
+        /// <summary>달마다 금이 들어오는 날</summary>
+        public bool IsPayday => Decade == 1;
+        /// <summary>석 달마다 병량이 들어오는 날 (규칙서 RL-502)</summary>
+        public bool IsHarvest => IsPayday && Month % 3 == 1;
+
+        public GameDate Plus(int turns) => new GameDate(_steps + turns);
+
+        public bool Equals(GameDate other) => _steps == other._steps;
+        public override bool Equals(object obj) => obj is GameDate other && Equals(other);
+        public override int GetHashCode() => _steps;
+        public override string ToString() => $"{Year}-{Month}-{Decade}";
+    }
+
+    /// <summary>내정에 쓰는 장수의 능력 (규칙서 RL-511)</summary>
+    public enum Talent { Lead, Might, Intel, Politics, Charm }
+
+    /// <summary>맡긴 일로 얻는 것</summary>
+    public enum Yield { Troops, Spear, Halberd, Bow, Cavalry, Order }
+
+    /// <summary>성 밖의 땅에 짓는 시설 (규칙서 RL-503)</summary>
+    public sealed class Facility
+    {
+        public string Id;
+        public string Name;
+        public string Summary;
+        public IReadOnlyList<LandKind> Land;
+        public int Gold;
+        /// <summary>짓는 데 드는 일의 양. 맡은 장수의 정치만큼 열흘마다 줄어든다.</summary>
+        public double Work;
+        public double MonthlyGold;
+        public double Harvest;
+    }
+
+    /// <summary>이웃한 두 시설의 이어짐 (규칙서 RL-504). Facility가 With와 이웃하면 Bonus만큼 나아진다.</summary>
+    public sealed class Link
+    {
+        public string Name;
+        public Facility Facility;
+        public Facility With;
+        public double Bonus;
+    }
+
+    /// <summary>장수 하나에게 맡기는 일 (규칙서 RL-506, RL-512)</summary>
+    public sealed class Job
+    {
+        public string Id;
+        public string Name;
+        /// <summary>일하는 시설. 도시 전체의 일이면 null</summary>
+        public Facility Facility;
+        public Talent Talent;
+        public int Gold;
+        public int Turns;
+        public Yield Yield;
+        public double Amount;
+        /// <summary>일을 마치면 내려가는 치안</summary>
+        public int Order;
+    }
+
+    /// <summary>내정의 수치 (규칙서 5장)</summary>
+    public sealed class Civics
+    {
+        /// <summary>돕는 장수가 보태는 비중</summary>
+        public double Helper;
+        /// <summary>함께 지을 수 있는 장수의 수</summary>
+        public int MostHands;
+        public double RiversideHarvest;
+        /// <summary>시설이 없어도 도시에 들어오는 금과 병량</summary>
+        public double CityGold, CityHarvest;
+        public double TroopsPerFood, Desertion;
+        public int HungerOrder;
+        /// <summary>치안이 0이어도 들어오는 수입의 몫</summary>
+        public double OrderFloor;
+        public int OrderDrift, BanditsBelow;
+        public double BanditsPerPoint, BanditsTake;
+        public IReadOnlyList<Facility> Facilities;
+        public IReadOnlyList<Link> Links;
+        public IReadOnlyList<Job> Jobs;
+
+        public static Civics Read(JsonValue json)
+        {
+            JsonValue city = json["city"], army = json["army"], order = json["order"];
+            List<Facility> facilities = json["facilities"].Items.Select(f => new Facility
+            {
+                Id = f["id"].AsString, Name = f["name"].AsString, Summary = f["summary"].AsString,
+                Land = f["land"].Items.Select(GameData.ReadEnum<LandKind>).ToList(), Gold = f["gold"].AsInt, Work = f["work"].AsDouble,
+                MonthlyGold = f.Find("monthlyGold")?.AsDouble ?? 0, Harvest = f.Find("harvest")?.AsDouble ?? 0,
+            }).ToList();
+            Facility Of(JsonValue id) => facilities.FirstOrDefault(f => f.Id == id.AsString) ?? throw new FormatException($"모르는 시설 {id.AsString}");
+            return new Civics
+            {
+                Helper = json["work"]["helper"].AsDouble, MostHands = json["work"]["most"].AsInt,
+                RiversideHarvest = json["land"]["riversideHarvest"].AsDouble,
+                CityGold = city["monthlyGold"].AsDouble, CityHarvest = city["harvest"].AsDouble,
+                TroopsPerFood = army["troopsPerFood"].AsDouble, Desertion = army["desertion"].AsDouble, HungerOrder = army["hungerOrder"].AsInt,
+                OrderFloor = order["floor"].AsDouble, OrderDrift = order["drift"].AsInt, BanditsBelow = order["banditsBelow"].AsInt,
+                BanditsPerPoint = order["banditsPerPoint"].AsDouble, BanditsTake = order["banditsTake"].AsDouble,
+                Facilities = facilities,
+                Links = json["links"].Items.Select(l => new Link
+                {
+                    Name = l["name"].AsString, Facility = Of(l["facility"]), With = Of(l["with"]), Bonus = l["bonus"].AsDouble,
+                }).ToList(),
+                Jobs = json["jobs"].Items.Select(j => new Job
+                {
+                    Id = j["id"].AsString, Name = j["name"].AsString, Facility = j["facility"].IsNull ? null : Of(j["facility"]),
+                    Talent = GameData.ReadEnum<Talent>(j["talent"]), Gold = j["gold"].AsInt, Turns = j["turns"].AsInt,
+                    Yield = GameData.ReadEnum<Yield>(j["yield"]), Amount = j["amount"].AsDouble, Order = j.Find("order")?.AsInt ?? 0,
+                }).ToList(),
+            };
+        }
+
+        public static int Of(Talent talent, OfficerStats stats) => talent switch
+        {
+            Talent.Lead => stats.Lead,
+            Talent.Might => stats.Might,
+            Talent.Intel => stats.Intel,
+            Talent.Politics => stats.Politics,
+            _ => stats.Charm,
+        };
+    }
+}

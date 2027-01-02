@@ -11,6 +11,8 @@ namespace Sam11.Core
         private static int Final(string word)
         {
             char last = word.Length == 0 ? ' ' : word[word.Length - 1];
+            // 숫자는 읽는 소리를 따른다 (0은 십·백·천·만의 받침).
+            if (last >= '0' && last <= '9') return new[] { 21, 8, 0, 16, 0, 0, 1, 8, 8, 0 }[last - '0'];
             return last >= '가' && last <= '힣' ? (last - '가') % 28 : 0;
         }
     }

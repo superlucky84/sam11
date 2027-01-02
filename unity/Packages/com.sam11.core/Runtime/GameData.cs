@@ -189,6 +189,8 @@ namespace Sam11.Core
         public IReadOnlyList<Trait> Traits { get; private set; }
         public IReadOnlyList<Tactic> Tactics { get; private set; }
         public Rules Rules { get; private set; }
+        /// <summary>자료에 있는 모든 장수. 시나리오에 나오지 않는 장수도 있다.</summary>
+        public IReadOnlyList<Officer> Officers { get; private set; }
         public Scenario Scenario { get; private set; }
 
         /// <param name="readFile">파일 이름을 받아 내용을 돌려준다. 엔진은 파일이 어디 있는지 모른다.</param>
@@ -209,6 +211,7 @@ namespace Sam11.Core
             Dictionary<string, Trait> traits = Index(data.Traits, t => t.Id, "특기", errors);
             List<Officer> officers = JsonValue.Parse(readFile("officers.json")).Items
                 .Select(o => ReadOfficer(o, dispositions, traits, errors)).ToList();
+            data.Officers = officers;
             Dictionary<string, Officer> byId = Index(officers, o => o.Id, "장수", errors);
             Index(data.Tactics, t => t.Id, "전법", errors);
             foreach (Branch branch in Enum.GetValues(typeof(Branch)))
@@ -513,7 +516,7 @@ namespace Sam11.Core
 
         private static HexCoord ReadCoord(JsonValue json) => new HexCoord(json["q"].AsInt, json["r"].AsInt);
 
-        private static T ReadEnum<T>(JsonValue json) where T : struct, Enum
+        internal static T ReadEnum<T>(JsonValue json) where T : struct, Enum
         {
             string text = json.AsString;
             foreach (T value in Enum.GetValues(typeof(T)))

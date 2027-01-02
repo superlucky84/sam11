@@ -615,7 +615,7 @@ Files:
 
 ## Phase 20 — Unity 첫 전투판: 규칙과 화면을 함께 (진행 중)
 
-Refs: RQ-20, RQ-21, RQ-22, RQ-24, RQ-25, RQ-27, RQ-29, RQ-30, RQ-31, RQ-32, RQ-33, RQ-34, RQ-35, DC-21, DC-22, DC-23, DC-24, DC-25, DC-27, DC-28, DC-30, DC-32, DC-33, DC-34, DC-35, DC-36, DC-37, DC-38, DC-39, DC-40, DC-41, DC-42, DC-43, M-21, M-22, M-24, M-25, M-27, M-29, M-30, M-31, M-32, M-33, M-34, M-35
+Refs: RQ-20, RQ-21, RQ-22, RQ-24, RQ-25, RQ-27, RQ-29, RQ-30, RQ-31, RQ-32, RQ-33, RQ-34, RQ-35, RQ-36, DC-21, DC-22, DC-23, DC-24, DC-25, DC-27, DC-28, DC-30, DC-32, DC-33, DC-34, DC-35, DC-36, DC-37, DC-38, DC-39, DC-40, DC-41, DC-42, DC-43, DC-44, M-21, M-22, M-24, M-25, M-27, M-29, M-30, M-31, M-32, M-33, M-34, M-35, M-36
 
 진입 조건은 Phase 19 완료다. 엔진을 다 만든 뒤 화면을 붙이지 않고, 작은 전투 하나를 규칙과 화면까지 함께 만들어 일찍 해 본다.
 
@@ -627,6 +627,7 @@ Refs: RQ-20, RQ-21, RQ-22, RQ-24, RQ-25, RQ-27, RQ-29, RQ-30, RQ-31, RQ-32, RQ-3
 - [x] Phase 20-5: 병과 기본 전법 다섯과 장수 전법 넷, 쉬기를 데이터 파일 기반으로 넣고 맡긴 부대와 AI도 쓰게 한다. 대응을 고르는 세 방식(내가 선택, 장수가 알아서, 자동 선택)을 넣는다. 굳게 지키기는 맞을 확률 대신 피해 감소율로 바꾸고, 왼쪽에 부대와 거점 목록을 둔다. 혼란·묶임·틈·집중은 움직이는 표식으로 보여 준다(RL-203~205, RL-220~225, RQ-32, RQ-33, DC-39~DC-41).
 - [x] Phase 20-6: 대응 방식에서 자동 선택을 뺀다. 전장에서 축소하면 이어지는 전국 지도를 만들어, 나라마다 지배하는 땅을 색으로 보여 준다(RL-224, RL-802~805, RQ-34, DC-40, DC-42).
 - [x] Phase 20-7: 도시마다 다른 성을 만든다. 지역 양식 여섯과 이름난 도시의 건물, 성 밖의 밭·마을·나루를 블렌더 코드로 만들고, 전국 지도에서 성을 크게 보여 준다(RQ-35, DC-43).
+- [x] Phase 20-8: 전국 지도에서 내 도시의 땅에 시설을 짓는다. 땅의 종류, 시설의 이어짐, 수입과 병량, 병사와 무기, 치안을 엔진에 만들고, 시설 모델과 명령 화면을 붙인다(RL-501~516, RQ-36, DC-44).
 - [ ] 지형이 만드는 전법, 계략, 불, 성의 사격을 데이터 파일 기반으로 구현한다.
 - [ ] 병과 숙련과 진화(규칙서 15장)를 기병과 노병에서 시험한다. 노병의 단계별 효과는 만들기 전에 규칙서에 먼저 적는다.
 - [ ] 둑, 언 강, 진창, 불탄 숲을 칸의 상태로 구현한다.
@@ -1282,13 +1283,102 @@ Files:
 - `unity/Packages/com.sam11.core/Runtime/WorldMap.cs` (modified)
 - `unity/Packages/com.sam11.core/Tests/WorldMapTests.cs` (modified)
 
+### Phase 20-8 결과 (2027-01-02)
+
+전국 지도에서 내 도시로 다가가면 성 밖에 육각 땅이 보이고, 땅을 눌러 시설을 짓는다. 196년의 조조군이 허창, 진류, 낙양 세 도시로 시작한다.
+
+| 시설 | 금 | 혼자 지을 때의 턴 (정치 97 · 60) | 얻는 것 (기준값) |
+|---|---|---|---|
+| 시장 | 600 | 3 · 4 | 달마다 금 130. 나루와 이웃하면 +30% |
+| 농장 | 400 | 2 · 3 | 석 달마다 병량 1,600. 강가면 ×1.2, 곡창과 이웃하면 +30%, 병영과 이웃하면 +20% |
+| 곡창 | 300 | 2 · 2 | 이웃한 농장의 수확 |
+| 나루 | 500 | 3 · 4 | 달마다 금 60, 이웃한 시장의 금 |
+| 병영 | 500 | 3 · 4 | 병사 1,600명(금 300, 1턴, 치안 −6) |
+| 대장간 | 500 | 3 · 4 | 창·극·노 1,600(금 250, 2턴). 광산과 이웃하면 +50% |
+| 광산 | 600 | 3 · 5 | 달마다 금 60, 이웃한 대장간의 무기 |
+| 마구간 | 600 | 3 · 4 | 군마 800(금 400, 3턴). 농장과 이웃하면 +30% |
+
+- **땅**: 들판, 강가, 산기슭을 강과 산줄기에서 계산한다. 낙양·허창 18칸, 평원과 물가의 도시 16칸, 장안과 변경·남방 13칸, 산성 11칸이다. 장안은 둘레가 산이라 도읍인데도 적다.
+- **장수**: 전투에 나가지 않은 다섯(순욱, 조홍, 순유, 정욱, 전위)이 일을 맡는다. 짓기는 정치, 병사는 매력, 무기는 지력, 군마는 통솔, 순찰은 무력을 본다.
+- **화면**: 땅마다 지을 수 있는 시설과 달라지는 수입이 나란히 나온다. 이웃과 이어지면 이어지는 땅이 초록으로 빛나고 이름이 붙는다. 짓는 동안에는 터를 닦는 모습이 보인다. 왼쪽 목록은 [내 도시]와 [세력]으로 나뉜다.
+- **진행**: 전국 지도에 머문 채 [진행]하면 전투의 재생이 빠르게 지나간다. 대응을 [내가 선택]으로 두면 물을 때만 전장으로 갔다가 돌아온다. 전투가 끝나도 나라 살림은 이어진다.
+- **만들면서 고친 것**: 병량이 지나치게 넉넉해서 도시의 기본 추수와 병사가 먹는 양을 조정했다. 산속의 가파른 칸(가장 심한 곳은 한 칸 안에서 63m)을 땅에서 뺐다. 특기로 수입을 늘리던 장수를 다른 도시로 보내면 원래 도시의 수입이 말없이 줄어서, 미리 보여 주게 했다. 끝을 알리는 창이 떠 있을 때 Enter가 뒤의 [진행]을 누르던 것을 막았다.
+- **확인**: 명령줄 시험 93개, Unity 시험 127개 통과. 새 시험은 미리 본 값과 실제 값이 같은지, 같은 시드와 명령의 결과가 같은지, 시설 모델이 모두 있고 땅 위에 서는지, 부두가 물을 보는지, 시설을 짓는 땅이 물에 잠기거나 가파르지 않은지 따진다. M4 앱에서 짓기, 병사 모으기, 허물기, 순찰 카드, 추수, 도적, 전투가 끝난 뒤의 진행을 눈으로 보았다. 예외 없음.
+- **속도** (M4, 1440×900, 다른 앱이 켜진 채, 앞 단계 빌드와 번갈아 두 번씩, 평균 FPS의 낮은 값과 높은 값): 다섯 거리에서 47~79, 앞 단계 43~80. 차이가 재는 오차 안이다.
+- **미검증**: 재미와 수치의 균형, 실제 마우스로 쓰기 편한지는 사용자 확인 대기. 긴 진행(몇 년)의 균형과 Windows도 확인하지 않았다.
+- **이번에 하지 않은 것**: 다른 나라의 살림, 모은 병사와 무기로 부대를 꾸려 내보내기, 도시 사이의 수송, 적이 시설을 부수는 것, 이긴 뒤 복양을 얻는 것, 저장. 그래서 지금 모은 병사와 무기는 쌓이기만 하고 전투에 쓰이지 않는다(Phase 21).
+- **알려진 점**: 복양의 땅은 전장의 자세한 지형과 겹쳐 가파르거나 물에 잠긴 칸이 있다. 복양을 얻을 수 있게 할 때 따로 고른다.
+
+Files:
+- `art/build.py` (modified)
+- `art/facility.py` (added)
+- `docs/DESIGN.md` (modified)
+- `docs/IMPLEMENT.md` (modified)
+- `docs/MANUAL_TEST_CHECKLIST.md` (modified)
+- `docs/REQUIREMENTS.md` (modified)
+- `docs/RULES.md` (modified)
+- `handsoff.md` (modified)
+- `unity/Assets/Art/Resources/Models/site_barracks.fbx` (added)
+- `unity/Assets/Art/Resources/Models/site_barracks.fbx.meta` (added)
+- `unity/Assets/Art/Resources/Models/site_dock.fbx` (added)
+- `unity/Assets/Art/Resources/Models/site_dock.fbx.meta` (added)
+- `unity/Assets/Art/Resources/Models/site_farm.fbx` (added)
+- `unity/Assets/Art/Resources/Models/site_farm.fbx.meta` (added)
+- `unity/Assets/Art/Resources/Models/site_granary.fbx` (added)
+- `unity/Assets/Art/Resources/Models/site_granary.fbx.meta` (added)
+- `unity/Assets/Art/Resources/Models/site_market.fbx` (added)
+- `unity/Assets/Art/Resources/Models/site_market.fbx.meta` (added)
+- `unity/Assets/Art/Resources/Models/site_mine.fbx` (added)
+- `unity/Assets/Art/Resources/Models/site_mine.fbx.meta` (added)
+- `unity/Assets/Art/Resources/Models/site_paddy.fbx` (added)
+- `unity/Assets/Art/Resources/Models/site_paddy.fbx.meta` (added)
+- `unity/Assets/Art/Resources/Models/site_quay.fbx` (added)
+- `unity/Assets/Art/Resources/Models/site_quay.fbx.meta` (added)
+- `unity/Assets/Art/Resources/Models/site_smithy.fbx` (added)
+- `unity/Assets/Art/Resources/Models/site_smithy.fbx.meta` (added)
+- `unity/Assets/Art/Resources/Models/site_stable.fbx` (added)
+- `unity/Assets/Art/Resources/Models/site_stable.fbx.meta` (added)
+- `unity/Assets/Art/Resources/Models/site_work.fbx` (added)
+- `unity/Assets/Art/Resources/Models/site_work.fbx.meta` (added)
+- `unity/Assets/Art/Resources/Shaders/Plot.shader` (added)
+- `unity/Assets/Art/Resources/Shaders/Plot.shader.meta` (added)
+- `unity/Assets/Scripts/Editor/ModelImport.cs` (modified)
+- `unity/Assets/Scripts/Tests/AtlasTests.cs` (modified)
+- `unity/Assets/Scripts/View/Atlas.cs` (modified)
+- `unity/Assets/Scripts/View/Battlefield.cs` (modified)
+- `unity/Assets/Scripts/View/CameraRig.cs` (modified)
+- `unity/Assets/Scripts/View/Castle.cs` (modified)
+- `unity/Assets/Scripts/View/CityDesk.cs` (added)
+- `unity/Assets/Scripts/View/CityDesk.cs.meta` (added)
+- `unity/Assets/Scripts/View/CommandDesk.cs` (modified)
+- `unity/Assets/Scripts/View/DevCapture.cs` (modified)
+- `unity/Assets/Scripts/View/Estate.cs` (added)
+- `unity/Assets/Scripts/View/Estate.cs.meta` (added)
+- `unity/Assets/Scripts/View/Hud.cs` (modified)
+- `unity/Assets/Scripts/View/Words.cs` (modified)
+- `unity/Assets/StreamingAssets/Data/civics.json` (added)
+- `unity/Assets/StreamingAssets/Data/civics.json.meta` (added)
+- `unity/Assets/StreamingAssets/Data/nation-196.json` (added)
+- `unity/Assets/StreamingAssets/Data/nation-196.json.meta` (added)
+- `unity/Packages/com.sam11.core/Runtime/CityLand.cs` (added)
+- `unity/Packages/com.sam11.core/Runtime/CityLand.cs.meta` (added)
+- `unity/Packages/com.sam11.core/Runtime/Civics.cs` (added)
+- `unity/Packages/com.sam11.core/Runtime/Civics.cs.meta` (added)
+- `unity/Packages/com.sam11.core/Runtime/GameData.cs` (modified)
+- `unity/Packages/com.sam11.core/Runtime/Korean.cs` (modified)
+- `unity/Packages/com.sam11.core/Runtime/Nation.cs` (added)
+- `unity/Packages/com.sam11.core/Runtime/Nation.cs.meta` (added)
+- `unity/Packages/com.sam11.core/Runtime/WorldMap.cs` (modified)
+- `unity/Packages/com.sam11.core/Tests/NationTests.cs` (added)
+- `unity/Packages/com.sam11.core/Tests/NationTests.cs.meta` (added)
+
 ## Phase 21 — C# 규칙 엔진 2: 거점·내정·인물·작전·외교·AI (예정)
 
 Refs: RQ-21, RQ-25, RQ-26, RQ-28, RQ-30, DC-22, DC-24, DC-27, DC-29, DC-31, DC-33, M-21, M-25, M-26, M-28, M-30
 
 진입 조건은 Phase 20 완료와 규칙서 4~6장 대조 완료다.
 
-- [ ] 도시·관문의 소유와 병력, 지형에 맞는 시설과 시설끼리의 연결, 수입과 병량 소비를 구현한다.
+- [ ] 도시·관문의 소유와 병력을 구현하고, Phase 20-8의 나라 살림을 AI 세력까지 넓힌다. 성에서 부대를 꾸려 내보내고, 빼앗은 도시의 살림을 이어받는다.
 - [ ] 충성과 등용, 포로, 관직을 구현한다.
 - [ ] Phase 20의 시험 결과에 따라 병과 진화를 창병, 극병, 검병과 이름난 장수의 4단계까지 넓힌다.
 - [ ] 장수 작전 세 가지와 부대에서 빠진 장수의 능력 계산을 구현한다.

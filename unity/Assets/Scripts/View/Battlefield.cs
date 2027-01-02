@@ -34,6 +34,10 @@ namespace Sam11.View
         public Hud Hud { get; private set; }
         public Director Director { get; private set; }
         public CommandDesk Desk { get; private set; }
+        public CityDesk Cities { get; private set; }
+
+        /// <summary>전국 지도에서 대응을 물어 잠시 전장으로 왔으면 돌아갈 곳</summary>
+        private (Vector3 Focus, float Yaw, float Distance)? _return;
 
         /// <summary>병사 수의 배율. 성능을 잴 때만 바꾼다.</summary>
         public static float Density = 1;
@@ -73,13 +77,18 @@ namespace Sam11.View
             }
 
             Hud = new Hud(document, _scenario.Name, amount => rig.Zoom(amount), () => Atlas.Toggle());
+            uint seed = Seed ?? (uint)Environment.TickCount;
+            var nation = new Nation(Read, world, data.Officers, seed + 1);
             var domain = new Domain(world);
-            Atlas = new Atlas(world, domain, _land, new Realm(world, domain, _land), Hud, rig, art, transform, castle, goal.Id);
+            Atlas = new Atlas(world, domain, _land, new Realm(world, domain, _land), Hud, rig, art, transform, castle, goal.Id, c => nation.City(c.Id)?.Land);
             Director = new Director(_scenario, _ground, art, Hud, rig, _camera, Density);
-            Desk = new CommandDesk(new Battle(data, Seed ?? (uint)Environment.TickCount, player), _scenario, player, Hud, _paint, rig, Director,
-                StartCoroutine, () => SceneManager.LoadScene(SceneManager.GetActiveScene().buildIndex));
+            Desk = new CommandDesk(new Battle(data, seed, player), _scenario, player, Hud, _paint, rig, Director,
+                StartCoroutine, () => SceneManager.LoadScene(SceneManager.GetActiveScene().buildIndex), () => Cities.GoHome());
+            Cities = new CityDesk(nation, Hud, Atlas, rig, _land, Desk, art, transform);
+            Desk.Passed = Cities.Pass;
             Hud.Log("내 부대를 누르고 파란 칸이나 적을 누르세요. 명령하지 않은 부대는 맡긴 일을 합니다.", Hud.Dim);
             Hud.Log("끌기 이동, 휠·두 손가락 확대, 오른쪽 끌기 회전, Tab 다음 부대, Enter 진행", Hud.Dim);
+            Hud.Log("전국 지도(M)에서 내 도시로 다가가면 성 밖의 땅에 시설을 지을 수 있습니다.", Hud.Dim);
             rig.Look(rig.Home, -14, 122, true);
         }
 
@@ -87,6 +96,8 @@ namespace Sam11.View
         {
             ReadKeys();
             ReadMouse();
+            // 전국 지도에서는 전장이 보이지 않으므로 전투의 재생을 빨리 넘긴다.
+            Time.timeScale = !Desk.Busy || Desk.Asking ? 1 : Atlas.Wide ? 14 : Desk.Hurry ? 4 : 1;
             Director.Update();
             _paint.Apply();
             _frameTime = Mathf.Lerp(_frameTime, Time.unscaledDeltaTime, .05f);
@@ -101,6 +112,7 @@ namespace Sam11.View
             _land.Follow(rig.Distance);
             Hud.Update(_camera);
             Atlas.Update(_camera);
+            Cities.Update(_camera);
             // 점으로도 보이지 않을 만큼 멀면 나무와 병사를 그리지 않는다.
             if (rig.Distance > 2400) return;
             _scatter.Draw(_camera);
@@ -110,13 +122,23 @@ namespace Sam11.View
         private void ReadKeys()
         {
             Keyboard keys = Keyboard.current;
-            if (keys == null) return;
+            if (keys == null || Hud.Ended) return;
             if (keys.mKey.wasPressedThisFrame) Atlas.Toggle();
             // 대응을 물을 때는 공격받은 부대가 보여야 한다.
-            if (Atlas.Wide && Desk.Asking) Atlas.ToField(Desk.AskedAt);
+            if (Atlas.Wide && Desk.Asking)
+            {
+                _return ??= rig.Goal;
+                Atlas.ToField(Desk.AskedAt);
+            }
+            if (_return.HasValue && !Desk.Busy)
+            {
+                rig.Fly(_return.Value.Focus, _return.Value.Yaw, _return.Value.Distance);
+                _return = null;
+            }
             if (Atlas.Wide)
             {
-                if (keys.escapeKey.wasPressedThisFrame && !Atlas.Cancel()) Atlas.Toggle();
+                if (keys.enterKey.wasPressedThisFrame) Desk.EndTurn();
+                if (keys.escapeKey.wasPressedThisFrame && !Cities.Cancel() && !Atlas.Cancel()) Atlas.Toggle();
                 return;
             }
             if (Desk.Asking)
@@ -129,7 +151,7 @@ namespace Sam11.View
             }
             if (Desk.Busy)
             {
-                if (keys.spaceKey.wasPressedThisFrame) Time.timeScale = 4;
+                if (keys.spaceKey.wasPressedThisFrame) Desk.Hurry = true;
                 return;
             }
             if (keys.enterKey.wasPressedThisFrame) Desk.EndTurn();
@@ -147,7 +169,15 @@ namespace Sam11.View
             if (Atlas.Wide)
             {
                 Desk.Hover(null);
-                if (rig.Clicked) Atlas.Tap(Hud.ToPanel(at), _land.Raycast(_camera.ScreenPointToRay(at), out hit) ? hit : (Vector3?)null);
+                Vector3? ground = !rig.Blocked && _land.Raycast(_camera.ScreenPointToRay(at), out hit) ? hit : (Vector3?)null;
+                Cities.Hover(ground);
+                if (!rig.Clicked || Desk.Busy) return;
+                if (Cities.Tap(Hud.ToPanel(at), ground)) Atlas.Cancel();
+                else
+                {
+                    Cities.Close();
+                    Atlas.Tap(Hud.ToPanel(at), ground);
+                }
                 return;
             }
             if (!rig.Blocked && _land.Raycast(_camera.ScreenPointToRay(at), out hit))

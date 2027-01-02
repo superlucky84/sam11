@@ -184,7 +184,7 @@ namespace Sam11.View.Tests
                     Assert.IsNotNull(Resources.Load<GameObject>("Models/city_" + city.Castle), city.Name);
                     Assert.IsNotNull(Resources.Load<GameObject>($"Models/city_{city.Castle}_far"), city.Name);
                     if (city.Id == "puyang") continue;
-                    _ = new Castle(_map, city, _land, art, root.transform);
+                    _ = new Castle(_map, city, _land, art, root.transform, null);
                     Transform around = root.transform.Find(city.Name).Find("성 밖");
                     Mesh mesh = around.GetComponent<MeshFilter>().sharedMesh;
                     var codes = new List<Vector2>();
@@ -210,6 +210,104 @@ namespace Sam11.View.Tests
                     else Assert.IsEmpty(boats, $"{city.Name}: 강이 없는데 배가 있다");
                     if (outskirts == "delta") Assert.Greater(mesh.bounds.max.x, 30, $"{city.Name}: 정문 앞이 비었다");
                 }
+            }
+            finally
+            {
+                Object.DestroyImmediate(root);
+            }
+        }
+
+        [Test]
+        public void 시설을_짓는_땅은_그려진_땅에서도_뭍이고_너무_가파르지_않다()
+        {
+            var wet = new List<string>();
+            var steep = new List<(string Name, float Rise)>();
+            // 복양은 전장의 자세한 땅 위에 서 있어, 시설을 지을 때가 되면 따로 고른다.
+            foreach (WorldCity city in _map.Cities.Where(c => c.Id != "puyang"))
+                foreach (Plot plot in new CityLand(_map, city).Plots)
+                {
+                    Vector3 at = _land.Place(plot.At);
+                    float low = at.y, high = at.y;
+                    for (int i = 0; i < 12; i++)
+                    {
+                        Vector3 p = at + Quaternion.Euler(0, i * 30, 0) * Vector3.forward * (float)CityLand.Inner * .9f;
+                        low = Mathf.Min(low, _land.Height(p.x, p.z));
+                        high = Mathf.Max(high, _land.Height(p.x, p.z));
+                    }
+                    if (low < View.Ground.WaterLevel) wet.Add($"{city.Name} {plot.Index}({plot.Land}) {low:0.0}m");
+                    steep.Add(($"{city.Name} {plot.Index}({plot.Land})", high - low));
+                }
+            TestContext.WriteLine("가장 가파른 땅: " + string.Join(", ", steep.OrderByDescending(s => s.Rise).Take(12).Select(s => $"{s.Name} {s.Rise:0.0}m")));
+            Assert.IsEmpty(wet, string.Join(", ", wet));
+            Assert.Less(steep.Max(s => s.Rise), 24);
+        }
+
+        [Test]
+        public void 시설의_모델이_모두_있고_땅_위에_선다()
+        {
+            string Read(string name) => File.ReadAllText(Path.Combine(Application.streamingAssetsPath, "Data", name));
+            GameData data = GameData.Load(Read, "battle-puyang.json");
+            var nation = new Nation(Read, _map, data.Officers, 1);
+            foreach (string name in nation.Rules.Facilities.Select(f => f.Id).Concat(new[] { "paddy", "work", "quay" }))
+                Assert.IsNotNull(Resources.Load<GameObject>("Models/site_" + name), name);
+            var root = new GameObject("시설 시험");
+            try
+            {
+                var art = new Art();
+                foreach (NationCity city in nation.Cities)
+                {
+                    // 강가마다 나루를 지어, 물가를 찾아 부두를 놓는지도 본다.
+                    foreach (Site site in city.Sites.Where(s => s.Facility == null && s.Plot.Land == LandKind.Waterside).Take(1).ToList())
+                    {
+                        Steward hand = nation.Stewards.First(s => s.Task == null);
+                        Assert.IsNull(nation.Build(city.Id, site.Plot.Index, "dock", new[] { hand.Officer.Id }), city.Name);
+                        for (int i = 0; i < 20; i++) nation.Pass();
+                    }
+                    _ = new Estate(city, _land, art, root.transform);
+                    Transform estate = root.transform.Find(city.Name + "의 땅");
+                    foreach (Site site in city.Sites.Where(s => s.Facility != null))
+                    {
+                        Vector3 at = _land.Place(site.Plot.At);
+                        Transform model = estate.Cast<Transform>().Single(t => t.name == Estate.ModelOf(site) && Vector3.Distance(t.position, at) < .1f);
+                        Mesh mesh = model.GetComponent<MeshFilter>().sharedMesh;
+                        var codes = new List<Vector2>();
+                        mesh.GetUVs(1, codes);
+                        Vector3[] points = mesh.vertices;
+                        for (int i = 0; i < points.Length; i++)
+                        {
+                            Vector3 p = model.TransformPoint(points[i]);
+                            Assert.That(p.y - _land.Height(p.x, p.z), Is.InRange(-8f, 20f), $"{city.Name} {model.name}");
+                            // 이웃한 땅을 침범하지 않는다. 나뭇가지와 깃발은 조금 넘을 수 있다.
+                            Assert.Less(Vector2.Distance(new Vector2(p.x, p.z), new Vector2(at.x, at.z)), CityLand.Size + 4, $"{city.Name} {model.name}");
+                        }
+                        if (site.Facility.Id != "dock") continue;
+                        Transform quay = model.Find("quay");
+                        Assert.IsNotNull(quay, $"{city.Name}: 부두가 없다");
+                        Vector3 water = quay.TransformPoint(new Vector3(4, 0, 0));
+                        Assert.Less(_land.Height(water.x, water.z), View.Ground.WaterLevel, $"{city.Name}: 부두가 물을 보지 않는다");
+                    }
+                }
+            }
+            finally
+            {
+                Object.DestroyImmediate(root);
+            }
+        }
+
+        [Test]
+        public void 시설을_짓는_땅에는_성_밖의_그림이_없다()
+        {
+            var root = new GameObject("성 밖 시험");
+            try
+            {
+                WorldCity city = _map.Cities.First(c => c.Name == "허창");
+                var lots = new CityLand(_map, city);
+                _ = new Castle(_map, city, _land, new Art(), root.transform, lots);
+                Transform around = root.transform.Find(city.Name).Find("성 밖");
+                Mesh mesh = around.GetComponent<MeshFilter>().sharedMesh;
+                Vector3[] points = mesh.vertices;
+                foreach (int i in mesh.triangles) Assert.IsNull(lots.At(_land.ToMap(around.TransformPoint(points[i]))));
+                Assert.Greater(mesh.triangles.Length, 3000, "성 밖이 비었다");
             }
             finally
             {

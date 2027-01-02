@@ -21,7 +21,9 @@ namespace Sam11.View
         private readonly CameraRig _rig;
         private readonly Director _director;
         private readonly Func<IEnumerator, Coroutine> _run;
-        private readonly Action _again;
+        private readonly Action _home;
+        /// <summary>전투와 나라 살림을 처음부터 다시 한다.</summary>
+        public readonly Action Again;
 
         private FactionView _view;
         private IReadOnlyList<AutoStep> _plan;
@@ -44,11 +46,17 @@ namespace Sam11.View
         public bool Busy { get; private set; }
         /// <summary>공격받은 부대의 대응을 기다리는 중인지</summary>
         public bool Asking => _replies != null;
+        /// <summary>재생을 빨리 넘기는 중인지</summary>
+        public bool Hurry { get; set; }
+        /// <summary>전투가 끝났는지</summary>
+        public bool Over => _view.WinnerId != null;
+        /// <summary>한 턴(열흘)이 지날 때마다 부른다. 나라 살림이 함께 나아간다 (규칙서 RL-514).</summary>
+        public Action Passed = () => { };
         /// <summary>마지막으로 대응을 물은 싸움의 자리</summary>
         public Vector3 AskedAt { get; private set; }
 
         public CommandDesk(Battle battle, Scenario scenario, string player, Hud hud, HexPaint paint, CameraRig rig, Director director,
-            Func<IEnumerator, Coroutine> run, Action again)
+            Func<IEnumerator, Coroutine> run, Action again, Action home)
         {
             _battle = battle;
             _scenario = scenario;
@@ -58,7 +66,8 @@ namespace Sam11.View
             _rig = rig;
             _director = director;
             _run = run;
-            _again = again;
+            Again = again;
+            _home = home;
             if (Remember) _battle.Responding = PlayerPrefs.GetInt(ModeKey, 0) == 0 ? Responding.Ask : Responding.Officer;
             Refresh();
         }
@@ -150,7 +159,12 @@ namespace Sam11.View
 
         public void EndTurn()
         {
-            if (Busy || _view.WinnerId != null) return;
+            if (Busy) return;
+            if (Over)
+            {
+                Passed();
+                return;
+            }
             _selected = null;
             _target = null;
             Busy = true;
@@ -163,6 +177,7 @@ namespace Sam11.View
             yield return Follow(_battle.EndTurn());
             while (_battle.WinnerId == null && _battle.ActiveFactionId != _player)
                 yield return Follow(_battle.RunAi(_player));
+            Passed();
             Finish();
         }
 
@@ -269,7 +284,7 @@ namespace Sam11.View
         private void Finish()
         {
             Busy = false;
-            Time.timeScale = 1;
+            Hurry = false;
             Refresh();
         }
 
@@ -323,7 +338,8 @@ namespace Sam11.View
                 : $"{goal.LastTurn}턴 동안 {Korean.Object(_view.Castle(goal.CityId).Name)} 지키면 승리");
             Show();
             if (_view.WinnerId != null)
-                _hud.ShowEnd(_view.WinnerId == _player ? "승리" : "패배", $"{_scenario.Factions.First(f => f.Id == _view.WinnerId).Name}이 이겼습니다.", _again);
+                _hud.ShowEnd(_view.WinnerId == _player ? "승리" : "패배", $"{_scenario.Factions.First(f => f.Id == _view.WinnerId).Name}이 이겼습니다.",
+                    new Choice { Text = "나라 살림 이어 가기", Strong = true, Do = _home }, new Choice { Text = "처음부터 다시", Do = Again });
         }
 
         private void Show()
@@ -375,7 +391,7 @@ namespace Sam11.View
         {
             _paint.Clear();
             _hud.ShowCards();
-            _hud.ShowTurn("진행 중", new (string, string, Color, Action)[0], new List<Choice>(), "빨리 넘기기", () => Time.timeScale = 4);
+            _hud.ShowTurn("진행 중", new (string, string, Color, Action)[0], new List<Choice>(), "빨리 넘기기", () => Hurry = true);
         }
 
         private void Paint()
@@ -408,6 +424,11 @@ namespace Sam11.View
 
         private void ShowTurn()
         {
+            if (Over)
+            {
+                _hud.ShowTurn("전투가 끝났습니다. 나라 살림은 이어집니다.", new List<(string, string, Color, Action)>(), new List<Choice>(), "진행", EndTurn);
+                return;
+            }
             List<KnownUnit> units = _view.Units.Where(u => u.Own != null).ToList();
             int Count(Duty duty) => units.Count(u => u.Own.Duty == duty);
             string heading = $"명령 {Count(Duty.Commanded)} · 자동 {Count(Duty.Auto)} · 대기 {Count(Duty.Idle)}"
@@ -417,17 +438,20 @@ namespace Sam11.View
                 : (u.Commander.Name, "혼란에 빠져 이번 턴을 쉽니다", Hud.Red, () => Pick(u))).ToList();
             List<string> idle = units.Where(u => u.Own.Duty == Duty.Idle).Select(u => u.Commander.Name).ToList();
             if (idle.Count > 0) rows.Add(("제자리", string.Join(", ", idle), Hud.Gold, Next));
-            List<Choice> modes = Enum.GetValues(typeof(Responding)).Cast<Responding>().Select(mode => new Choice
+            _hud.ShowTurn(heading, rows, Modes(), "진행", EndTurn);
+        }
+
+        /// <summary>공격받으면 대응을 누가 고를지 정하는 단추 (규칙서 RL-224)</summary>
+        public List<Choice> Modes() =>
+            Enum.GetValues(typeof(Responding)).Cast<Responding>().Select(mode => new Choice
             {
                 Text = Words.Of(mode), Chosen = _battle.Responding == mode, Do = () =>
                 {
                     _battle.Responding = mode;
                     if (Remember) PlayerPrefs.SetInt(ModeKey, (int)mode);
-                    Show();
+                    if (!Busy) Show();
                 },
             }).ToList();
-            _hud.ShowTurn(heading, rows, modes, "진행", EndTurn);
-        }
 
         /// <summary>고른 전법. 일반 공격이거나 지금은 쓸 수 없으면 null</summary>
         private Tactic Way(KnownUnit mine) => mine.Profile.Tactics.FirstOrDefault(t => t.Id == _way && Combat.TacticError(mine, t) == null);

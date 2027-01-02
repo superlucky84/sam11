@@ -12,6 +12,9 @@ namespace Sam11.View
         private static readonly string[] Responses = { "맞받아치기", "굳게 지키기", "흘려 물러나기" };
         private static readonly string[] Meanings = { "다 맞더라도 세게 되친다", "맞지만 덜 다치고 버틴다", "잘 피하지만 맞으면 크게 다친다" };
         private static readonly string[] Modes = { "내가 선택", "장수가 알아서" };
+        private static readonly string[] Lands = { "들판", "강가", "산기슭" };
+        private static readonly string[] Talents = { "통솔", "무력", "지력", "정치", "매력" };
+        private static readonly string[] Yields = { "병사", "창", "극", "노", "군마", "치안" };
         private static readonly string[] Decades = { "상순", "중순", "하순" };
 
         public static string Of(Branch branch) => Branches[(int)branch];
@@ -49,11 +52,14 @@ namespace Sam11.View
         public static string Of(Disposition nature) => nature == null ? "모름" : nature.Name;
 
         /// <summary>시나리오가 시작한 날에서 지난 턴만큼 나아간 날짜 (한 턴은 열흘)</summary>
-        public static string Date(Scenario scenario, int turn)
-        {
-            int decades = (scenario.Year * 12 + scenario.Month - 1) * 3 + scenario.Decade - 1 + turn - 1;
-            return $"{decades / 36}년 {decades / 3 % 12 + 1}월 {Decades[decades % 3]}";
-        }
+        public static string Date(Scenario scenario, int turn) => Of(new GameDate(scenario.Year, scenario.Month, scenario.Decade).Plus(turn - 1));
+
+        public static string Of(GameDate date) => $"{date.Year}년 {date.Month}월 {Decades[date.Decade - 1]}";
+
+        public static string Of(LandKind land) => Lands[(int)land];
+        public static string Of(Talent talent) => Talents[(int)talent];
+        /// <summary>맡긴 일로 얻는 것</summary>
+        public static string Of(Yield yield) => Yields[(int)yield];
 
         /// <summary>그 기질의 주장이 가장 자주 하는 대응</summary>
         public static string Usual(Disposition nature)

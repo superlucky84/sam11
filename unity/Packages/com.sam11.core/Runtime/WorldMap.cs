@@ -206,6 +206,48 @@ namespace Sam11.Core
             return found;
         }
 
+        /// <summary>그 자리에서 가장 가까운 강, 호수, 바다의 가장자리까지의 거리와 그 자리. 물속이면 음수</summary>
+        public double ToWater(WorldPoint p, out WorldPoint edge)
+        {
+            WorldBand river = Nearest(p, out WorldPoint middle);
+            double least = river == null ? double.MaxValue : p.DistanceTo(middle) - river.HalfWidth;
+            edge = river == null ? p : Away(middle, p, river.HalfWidth);
+            foreach (WorldLake lake in Lakes)
+            {
+                double gap = p.DistanceTo(lake.At) - lake.Radius;
+                if (gap >= least) continue;
+                least = gap;
+                edge = Away(lake.At, p, lake.Radius);
+            }
+            foreach (IReadOnlyList<WorldPoint> coast in Coasts)
+                for (int i = 0, j = coast.Count - 1; i < coast.Count; j = i++)
+                {
+                    WorldPoint q = p.NearestOn(coast[j], coast[i]);
+                    if (p.DistanceTo(q) >= least) continue;
+                    least = p.DistanceTo(q);
+                    edge = q;
+                }
+            return IsLand(p) ? least : -Math.Abs(least);
+        }
+
+        /// <summary>그 도시의 성 옆에 강이 흐르는지와, 강의 가운데 줄기에서 가장 가까운 곳</summary>
+        public bool ByRiver(WorldCity city, out WorldPoint middle)
+        {
+            WorldBand river = Nearest(city.At, out middle);
+            return river != null && city.At.DistanceTo(middle) - river.HalfWidth < 170;
+        }
+
+        /// <summary>
+        /// 성의 정문이 남쪽에서 벗어나는 각도(도). 위에서 볼 때 시계 방향이 양수다.
+        /// 물가의 성은 정문이 강을 보고, 다른 성은 가장 가까운 면을 강둑에 맞춘다.
+        /// </summary>
+        public double Facing(WorldCity city)
+        {
+            if (!ByRiver(city, out WorldPoint middle)) return 0;
+            double turn = Math.Atan2(city.At.X - middle.X, city.At.Z - middle.Z) * 180 / Math.PI;
+            return city.Style == "river" ? turn : turn - Math.Floor(turn / 90 + .5) * 90;
+        }
+
         private void Check()
         {
             var errors = new List<string>();

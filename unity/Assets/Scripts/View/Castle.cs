@@ -29,10 +29,11 @@ namespace Sam11.View
         public Castle(WorldCity city, Vector3 at, Art art, Transform parent) : this(city, at, 0, art, parent, true) { }
 
         /// <summary>전국 지도의 성. 가까운 강이 있으면 강 쪽으로 한 면을 맞춘다.</summary>
-        public Castle(WorldMap map, WorldCity city, Continent land, Art art, Transform parent)
-            : this(city, land.Place(city.At), Facing(map, city), art, parent, false)
+        /// <param name="lots">시설을 짓는 땅. 그곳에 있던 성 밖의 그림은 걷어 낸다. 없으면 null</param>
+        public Castle(WorldMap map, WorldCity city, Continent land, Art art, Transform parent, CityLand lots)
+            : this(city, land.Place(city.At), (float)map.Facing(city), art, parent, false)
         {
-            _outside = Part("성 밖", Surround(art.Mesh("out_" + Outskirts(map, city)), land), art, _root);
+            _outside = Part("성 밖", Surround(art.Mesh("out_" + Outskirts(map, city)), land, lots), art, _root);
             _outside.transform.localScale = Vector3.one;
         }
 
@@ -59,22 +60,8 @@ namespace Sam11.View
             return renderer;
         }
 
-        /// <summary>정문이 남쪽에서 벗어나는 각도. 물가의 성은 정문이 강을 보고, 다른 성은 가장 가까운 면을 강둑에 맞춘다.</summary>
-        public static float Facing(WorldMap map, WorldCity city)
-        {
-            if (!ByRiver(map, city, out WorldPoint bank)) return 0;
-            float turn = Vector3.SignedAngle(Vector3.back, new Vector3((float)(bank.X - city.At.X), 0, (float)(bank.Z - city.At.Z)), Vector3.up);
-            return city.Style == "river" ? turn : Mathf.DeltaAngle(0, turn - Mathf.Round(turn / 90) * 90);
-        }
-
-        private static bool ByRiver(WorldMap map, WorldCity city, out WorldPoint bank)
-        {
-            WorldBand river = map.Nearest(city.At, out bank);
-            return river != null && city.At.DistanceTo(bank) - river.HalfWidth < 170;
-        }
-
         /// <summary>성 밖 모델의 이름. 물가의 성이라도 곁에 강이 없으면 나루 대신 길과 논을 둔다.</summary>
-        public static string Outskirts(WorldMap map, WorldCity city) => city.Style == "river" && !ByRiver(map, city, out _) ? "delta" : city.Style;
+        public static string Outskirts(WorldMap map, WorldCity city) => city.Style == "river" && !map.ByRiver(city, out _) ? "delta" : city.Style;
 
         /// <summary>그 거리에서 전국 지도의 성을 키우는 배율</summary>
         public static float Scale(float distance) => Mathf.Clamp(distance / 900, Grown, 6);
@@ -92,7 +79,7 @@ namespace Sam11.View
         /// <summary>
         /// 성 밖의 밭, 집, 나무를 땅의 높이에 맞춘다. 물에 걸친 덩어리는 빼고, 나루는 물가에만, 배는 물 위에만 둔다.
         /// </summary>
-        private Mesh Surround(Mesh source, Continent land)
+        private Mesh Surround(Mesh source, Continent land, CityLand lots)
         {
             Vector3[] points = source.vertices;
             var codes = new List<Vector2>();
@@ -100,11 +87,13 @@ namespace Sam11.View
             var wet = new Dictionary<int, (int Wet, int Deep, int All)>();
             var centre = new Dictionary<int, Vector3>();
             var ground = new float[points.Length];
+            var cleared = new HashSet<int>();
             for (int i = 0; i < points.Length; i++)
             {
                 Vector3 p = _root.TransformPoint(points[i]);
                 ground[i] = land.Height(p.x, p.z);
                 int patch = Mathf.RoundToInt(codes[i].y);
+                if (lots?.At(land.ToMap(p)) != null) cleared.Add(patch);
                 wet.TryGetValue(patch, out (int Wet, int Deep, int All) n);
                 wet[patch] = (n.Wet + (ground[i] < Ground.WaterLevel + .3f ? 1 : 0), n.Deep + (ground[i] < Ground.WaterLevel - 1.2f ? 1 : 0), n.All + 1);
                 centre.TryGetValue(patch, out Vector3 sum);
@@ -120,8 +109,8 @@ namespace Sam11.View
                 }
                 return false;
             }
-            var kept = new HashSet<int>(wet.Where(w => w.Key >= Boat ? w.Value.Deep == w.Value.All
-                : w.Key >= Dock ? w.Value.Wet * 5 > w.Value.All * 2 : w.Value.Wet == 0 && !Across(centre[w.Key] / w.Value.All)).Select(w => w.Key));
+            var kept = new HashSet<int>(wet.Where(w => !cleared.Contains(w.Key) && (w.Key >= Boat ? w.Value.Deep == w.Value.All
+                : w.Key >= Dock ? w.Value.Wet * 5 > w.Value.All * 2 : w.Value.Wet == 0 && !Across(centre[w.Key] / w.Value.All))).Select(w => w.Key));
             float scale = _root.localScale.y, level = _root.position.y;
             for (int i = 0; i < points.Length; i++)
             {

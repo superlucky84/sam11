@@ -28,6 +28,9 @@ namespace Sam11.View
 
         public float Distance => _distance;
 
+        /// <summary>지금 가고 있는 곳. 잠시 다른 곳을 보았다가 돌아올 때 쓴다.</summary>
+        public (Vector3 Focus, float Yaw, float Distance) Goal => (_goal, _goalYaw, _goalDistance);
+
         /// <summary>전투가 아니라 전국을 보고 있는지. 멀리 물러났거나, 전장이 아닌 곳을 본다.</summary>
         public bool Away => _distance > Wide || !InField(_focus, 60 + _distance * .25f);
 
@@ -90,7 +93,7 @@ namespace Sam11.View
         /// <summary>그곳이 화면 가장자리나 밖에 있을 때만 그리로 옮긴다. 보는 방향과 거리는 그대로 둔다. 전국을 볼 때는 옮기지 않는다.</summary>
         public void Reveal(Vector3 place, Camera camera)
         {
-            if (_goalDistance > Wide) return;
+            if (Away || _goalDistance > Wide) return;
             Vector3 v = camera.WorldToViewportPoint(place);
             if (v.z < 0 || v.x < .2f || v.x > .8f || v.y < .28f || v.y > .82f) Look(place);
         }

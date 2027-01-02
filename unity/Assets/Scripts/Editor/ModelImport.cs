@@ -23,7 +23,7 @@ namespace Sam11.Editor
             importer.importTangents = ModelImporterTangents.None;
             importer.meshCompression = ModelImporterMeshCompression.Off;
             // 성 밖은 땅의 높이에 맞추느라 정점을 읽는다 (Castle.Surround).
-            importer.isReadable = assetPath.Contains("/out_");
+            importer.isReadable = assetPath.Contains("/out_") || assetPath.Contains("/site_");
             importer.indexFormat = ModelImporterIndexFormat.Auto;
         }
 

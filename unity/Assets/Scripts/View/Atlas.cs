@@ -26,15 +26,28 @@ namespace Sam11.View
         private readonly Realm _realm;
         private readonly Hud _hud;
         private readonly CameraRig _rig;
-        private readonly VisualElement _layer, _list, _card, _back;
+        private readonly VisualElement _layer, _list, _rows, _card;
         private readonly List<Sign> _signs = new List<Sign>();
         private readonly List<Castle> _castles = new List<Castle>();
         private WorldFaction _chosen;
+        /// <summary>목록의 오른쪽, 카드를 놓는 자리</summary>
+        internal const float CardLeft = 220;
+
+        /// <summary>목록에 내 도시 대신 세력을 보여 주는 중인지</summary>
+        private bool _factions;
 
         public bool Wide { get; private set; }
 
+        /// <summary>땅 위의 이름표를 놓는 층</summary>
+        internal VisualElement Layer => _layer;
+
+        /// <summary>목록의 [내 도시]에 놓을 것을 만든다.</summary>
+        internal Func<IEnumerable<Entry>> Own = Enumerable.Empty<Entry>;
+
         /// <param name="home">전장의 성. 멀어지면 다른 성과 함께 커진다.</param>
-        public Atlas(WorldMap map, Domain domain, Continent land, Realm realm, Hud hud, CameraRig rig, Art art, Transform parent, Castle home, string battleCityId)
+        /// <param name="lots">시설을 짓는 땅이 있는 도시면 그 땅, 아니면 null</param>
+        public Atlas(WorldMap map, Domain domain, Continent land, Realm realm, Hud hud, CameraRig rig, Art art, Transform parent, Castle home, string battleCityId,
+            Func<WorldCity, CityLand> lots)
         {
             _map = map;
             _domain = domain;
@@ -50,21 +63,25 @@ namespace Sam11.View
             foreach (WorldCity city in map.Cities)
             {
                 WorldFaction faction = map.Factions.First(f => f.Id == city.FactionId);
-                if (city.Id != battleCityId) _castles.Add(new Castle(map, city, land, art, parent));
+                if (city.Id != battleCityId) _castles.Add(new Castle(map, city, land, art, parent, lots(city)));
                 _signs.Add(CitySign(city, faction, city.Id == battleCityId));
             }
             foreach (KeyValuePair<WorldFaction, (Vector3 At, float Lift)> spot in NameSpots(map, land, realm)) _signs.Add(FactionSign(spot.Key, spot.Value.At, spot.Value.Lift));
 
             _list = Hud.Box(hud.Root, 16, Hud.BarHeight + 10, null, null);
-            _list.style.width = 176;
+            _list.style.width = 190;
             _list.style.backgroundColor = Hud.Thick;
             Hud.Pad(_list, 6, 6);
-            _card = Hud.Box(hud.Root, 206, null, null, 16);
-            _back = Hud.Box(hud.Root, null, null, 16, 16);
-            Hud.Press(_back, new Choice { Text = "전장으로 (M)", Strong = true, Do = Toggle }).style.fontSize = 16;
+            _rows = new VisualElement();
+            _card = Hud.Box(hud.Root, CardLeft, null, null, 16);
             ShowList();
             Show(false);
         }
+
+        /// <summary>전투가 끝나면 도시 이름 옆의 "전투 중"을 지운다.</summary>
+        public void Peace() => _fighting.style.display = DisplayStyle.None;
+
+        private Label _fighting;
 
         private Sign CitySign(WorldCity city, WorldFaction faction, bool fighting)
         {
@@ -78,7 +95,11 @@ namespace Sam11.View
             box.style.translate = new Translate(Length.Percent(-50), 8);
             Hud.Pad(box, 5, 1);
             Hud.Text(box, city.Name, 12, Hud.Paper, true);
-            if (fighting) Hud.Text(box, "전투 중", 10, Hud.Gold, true).style.marginLeft = 5;
+            if (fighting)
+            {
+                _fighting = Hud.Text(box, "전투 중", 10, Hud.Gold, true);
+                _fighting.style.marginLeft = 5;
+            }
             return new Sign { Box = box, At = _land.Place(city.At), City = city, Faction = faction };
         }
 
@@ -184,6 +205,10 @@ namespace Sam11.View
 
         public void ToField(Vector3 focus) => _rig.Fly(focus, -14, 122);
 
+        /// <summary>그 자리에 이름이 보이는 도시. 없으면 null</summary>
+        public WorldCity CityAt(Vector2 panel) =>
+            _signs.FirstOrDefault(s => s.City != null && s.Box.resolvedStyle.display != DisplayStyle.None && s.Box.worldBound.Contains(panel))?.City;
+
         /// <summary>지도에서 누른 곳. 성의 이름을 누르면 그 성, 땅을 누르면 그 땅을 지배하는 나라를 고른다.</summary>
         public void Tap(Vector2 panel, Vector3? ground)
         {
@@ -218,10 +243,27 @@ namespace Sam11.View
             _card.Add(Hud.Build(card));
         }
 
-        private void ShowList()
+        /// <summary>왼쪽 목록. [내 도시]와 [세력]을 오간다.</summary>
+        public void ShowList()
         {
             _list.Clear();
-            Hud.Text(_list, $"{_map.Year}년 세력 {_map.Factions.Count}", 13, Hud.Gold, true).style.marginBottom = 5;
+            VisualElement head = Hud.Row(_list);
+            head.style.marginBottom = 5;
+            Choice Tab(string name, bool factions) => new Choice { Text = name, Chosen = _factions == factions, Do = () =>
+            {
+                _factions = factions;
+                ShowList();
+            } };
+            List<Entry> own = Own().ToList();
+            Hud.Press(head, Tab($"내 도시 {own.Count}", false));
+            Hud.Press(head, Tab($"세력 {_map.Factions.Count}", true));
+            _rows.Clear();
+            _list.Add(_rows);
+            if (!_factions)
+            {
+                foreach (Entry entry in own) _rows.Add(Hud.Item(entry));
+                return;
+            }
             foreach ((WorldFaction faction, int cities) in _map.Factions.Select(f => (f, _map.Cities.Count(c => c.FactionId == f.Id))).OrderByDescending(x => x.Item2))
             {
                 var row = new Button(() =>
@@ -240,7 +282,7 @@ namespace Sam11.View
                 Hud.Pad(row, 8, 1);
                 Hud.Text(row, faction.Name, 13, Hud.Paper, true).style.flexGrow = 1;
                 Hud.Text(row, $"도시 {cities}", 11, Hud.Dim);
-                _list.Add(row);
+                _rows.Add(row);
             }
         }
 
@@ -248,7 +290,7 @@ namespace Sam11.View
         {
             Wide = wide;
             _hud.ShowBattle(!wide);
-            _list.style.display = _card.style.display = _back.style.display = _layer.style.display = wide ? DisplayStyle.Flex : DisplayStyle.None;
+            _list.style.display = _card.style.display = _layer.style.display = wide ? DisplayStyle.Flex : DisplayStyle.None;
         }
 
         public void Update(Camera camera)
