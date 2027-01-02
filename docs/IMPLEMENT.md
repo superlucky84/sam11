@@ -634,6 +634,7 @@ Refs: RQ-20, RQ-21, RQ-22, RQ-24, RQ-25, RQ-27, RQ-29, RQ-30, RQ-31, RQ-32, RQ-3
 - [x] Phase 20-12: 전국 지도에 도시 네 곳(신야, 상용, 안정, 운남), 관문, 항구를 놓고, 그곳으로만 산과 큰 강을 지나는 길을 계산해 그린다(RQ-38, DC-46, RL-806~809).
 - [x] Phase 20-13: 성이 차례마다 사거리 안의 적 하나를 쏜다(RL-403). 쏠 부대와 피해를 차례를 마치기 전에 보여 주고, 성의 사거리를 칸에 표시한다(RQ-38).
 - [x] Phase 20-14: 관문을 두고 싸우는 전장을 만들어, 좁은 길목에서 적은 병력으로 버티는 싸움을 해 본다(RQ-38, RL-117, RL-118, RL-407~410, DC-48).
+- [x] Phase 20-15: 이름표와 목록의 초상화를 얼굴 위주로 잘라 또렷하게 보이고, 다가갈수록 크게 한다(RQ-22).
 - [ ] 지형이 만드는 전법, 계략, 불을 데이터 파일 기반으로 구현한다.
 - [ ] 병과 숙련과 진화(규칙서 15장)를 기병과 노병에서 시험한다. 노병의 단계별 효과는 만들기 전에 규칙서에 먼저 적는다.
 - [ ] 둑, 언 강, 진창, 불탄 숲을 칸의 상태로 구현한다.
@@ -1625,6 +1626,71 @@ Files:
 - `unity/Packages/com.sam11.core/Tests/BattleTests.cs` (modified)
 - `unity/Packages/com.sam11.core/Tests/CombatTests.cs` (modified)
 - `unity/Packages/com.sam11.core/Tests/TestBattle.cs` (modified)
+
+### Phase 20-15 결과 (2027-01-02)
+
+사용자가 전장을 확대해 볼 때 장수 초상화가 흐리다고 했다. 원본은 384픽셀로 충분했지만, 상반신 전체를 30픽셀로 줄여 넣어 얼굴이 12픽셀 남짓이었다.
+
+- **얼굴만**: 이름표, 부대 목록, 카드의 주장·부장 줄에는 얼굴만 잘라 넣는다. 48장의 구도가 거의 같아 틀 하나로 자른다. 카드의 큰 초상화는 상반신 그대로다.
+- **크기**: 이름표의 초상화는 멀리서 34, 가까이서 76까지 커진다.
+- **선명도**: 줄인 그림을 만들 때 붓선이 덜 뭉개지는 방식을 쓰고, 한 단계 또렷한 그림을 고르게 했다.
+- **확인**: Unity 시험 172개 통과. M4 앱에서 2880×1800으로 찍어 전과 견주었다.
+
+Files:
+- `docs/IMPLEMENT.md` (modified)
+- `docs/MANUAL_TEST_CHECKLIST.md` (modified)
+- `docs/REQUIREMENTS.md` (modified)
+- `handsoff.md` (modified)
+- `unity/Assets/Art/Resources/Portraits/cao_cao.jpg.meta` (modified)
+- `unity/Assets/Art/Resources/Portraits/cao_hong.jpg.meta` (modified)
+- `unity/Assets/Art/Resources/Portraits/cao_ren.jpg.meta` (modified)
+- `unity/Assets/Art/Resources/Portraits/cao_xing.jpg.meta` (modified)
+- `unity/Assets/Art/Resources/Portraits/chen_deng.jpg.meta` (modified)
+- `unity/Assets/Art/Resources/Portraits/chen_gong.jpg.meta` (modified)
+- `unity/Assets/Art/Resources/Portraits/chen_gui.jpg.meta` (modified)
+- `unity/Assets/Art/Resources/Portraits/chen_ji.jpg.meta` (modified)
+- `unity/Assets/Art/Resources/Portraits/chen_lan.jpg.meta` (modified)
+- `unity/Assets/Art/Resources/Portraits/cheng_yu.jpg.meta` (modified)
+- `unity/Assets/Art/Resources/Portraits/dian_wei.jpg.meta` (modified)
+- `unity/Assets/Art/Resources/Portraits/gao_shun.jpg.meta` (modified)
+- `unity/Assets/Art/Resources/Portraits/guan_ping.jpg.meta` (modified)
+- `unity/Assets/Art/Resources/Portraits/guan_yu.jpg.meta` (modified)
+- `unity/Assets/Art/Resources/Portraits/guo_jia.jpg.meta` (modified)
+- `unity/Assets/Art/Resources/Portraits/han_yun.jpg.meta` (modified)
+- `unity/Assets/Art/Resources/Portraits/hao_meng.jpg.meta` (modified)
+- `unity/Assets/Art/Resources/Portraits/hou_cheng.jpg.meta` (modified)
+- `unity/Assets/Art/Resources/Portraits/ji_ling.jpg.meta` (modified)
+- `unity/Assets/Art/Resources/Portraits/jian_yong.jpg.meta` (modified)
+- `unity/Assets/Art/Resources/Portraits/lei_bo.jpg.meta` (modified)
+- `unity/Assets/Art/Resources/Portraits/li_dian.jpg.meta` (modified)
+- `unity/Assets/Art/Resources/Portraits/li_feng.jpg.meta` (modified)
+- `unity/Assets/Art/Resources/Portraits/liu_bei.jpg.meta` (modified)
+- `unity/Assets/Art/Resources/Portraits/liu_pi.jpg.meta` (modified)
+- `unity/Assets/Art/Resources/Portraits/liu_xun.jpg.meta` (modified)
+- `unity/Assets/Art/Resources/Portraits/lu_bu.jpg.meta` (modified)
+- `unity/Assets/Art/Resources/Portraits/mi_zhu.jpg.meta` (modified)
+- `unity/Assets/Art/Resources/Portraits/qiao_rui.jpg.meta` (modified)
+- `unity/Assets/Art/Resources/Portraits/song_xian.jpg.meta` (modified)
+- `unity/Assets/Art/Resources/Portraits/sun_qian.jpg.meta` (modified)
+- `unity/Assets/Art/Resources/Portraits/wei_xu.jpg.meta` (modified)
+- `unity/Assets/Art/Resources/Portraits/xiahou_dun.jpg.meta` (modified)
+- `unity/Assets/Art/Resources/Portraits/xiahou_yuan.jpg.meta` (modified)
+- `unity/Assets/Art/Resources/Portraits/xu_chu.jpg.meta` (modified)
+- `unity/Assets/Art/Resources/Portraits/xun_you.jpg.meta` (modified)
+- `unity/Assets/Art/Resources/Portraits/xun_yu.jpg.meta` (modified)
+- `unity/Assets/Art/Resources/Portraits/yan_xiang.jpg.meta` (modified)
+- `unity/Assets/Art/Resources/Portraits/yang_hong.jpg.meta` (modified)
+- `unity/Assets/Art/Resources/Portraits/yu_jin.jpg.meta` (modified)
+- `unity/Assets/Art/Resources/Portraits/yuan_shu.jpg.meta` (modified)
+- `unity/Assets/Art/Resources/Portraits/yue_jin.jpg.meta` (modified)
+- `unity/Assets/Art/Resources/Portraits/zang_ba.jpg.meta` (modified)
+- `unity/Assets/Art/Resources/Portraits/zhang_fei.jpg.meta` (modified)
+- `unity/Assets/Art/Resources/Portraits/zhang_liao.jpg.meta` (modified)
+- `unity/Assets/Art/Resources/Portraits/zhang_xun.jpg.meta` (modified)
+- `unity/Assets/Art/Resources/Portraits/zhao_yun.jpg.meta` (modified)
+- `unity/Assets/Art/Resources/Portraits/zhou_cang.jpg.meta` (modified)
+- `unity/Assets/Scripts/Editor/ModelImport.cs` (modified)
+- `unity/Assets/Scripts/View/Hud.cs` (modified)
 
 ## Phase 21 — C# 규칙 엔진 2: 거점·내정·인물·작전·외교·AI (예정)
 

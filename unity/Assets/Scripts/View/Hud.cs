@@ -72,6 +72,7 @@ namespace Sam11.View
     public sealed class Plate
     {
         internal VisualElement Box, Bar;
+        internal Image Face;
         internal Label Name, Detail, Tag;
         internal Func<Vector3> At;
 
@@ -326,6 +327,22 @@ namespace Sam11.View
 
         // ── 이름표 ─────────────────────────────
 
+        /// <summary>이름표의 초상화 크기. 멀리서 볼 때와 가까이서 볼 때</summary>
+        private const float FaceFar = 34, FaceNear = 76;
+        /// <summary>초상화에서 얼굴이 있는 자리 (왼쪽 아래가 0). 48장의 구도가 거의 같다.</summary>
+        private static readonly Rect FaceOnly = new Rect(.225f, .38f, .55f, .55f);
+
+        /// <param name="whole">상반신을 모두 보이는지. 작은 자리에는 얼굴만 잘라 넣어야 알아볼 수 있다.</param>
+        private static Image Portrait(VisualElement parent, Texture2D picture, float size, bool whole = false)
+        {
+            var image = new Image { image = picture, scaleMode = ScaleMode.ScaleAndCrop, pickingMode = PickingMode.Ignore };
+            if (!whole) image.uv = FaceOnly;
+            image.style.width = image.style.height = size;
+            image.style.flexShrink = 0;
+            parent.Add(image);
+            return image;
+        }
+
         public Plate AddPlate(string id, string name, Color color, Texture2D face, Func<Vector3> at)
         {
             VisualElement box = Box(_plates, 0, 0, null, null);
@@ -337,11 +354,10 @@ namespace Sam11.View
             box.style.borderLeftColor = color;
             box.style.paddingRight = 7;
             box.style.translate = new Translate(Length.Percent(-50), Length.Percent(-100));
+            Image image = null;
             if (face != null)
             {
-                var image = new Image { image = face, scaleMode = ScaleMode.ScaleAndCrop, pickingMode = PickingMode.Ignore };
-                image.style.width = image.style.height = 30;
-                box.Add(image);
+                image = Portrait(box, face, FaceFar);
             }
             var words = new VisualElement { pickingMode = PickingMode.Ignore };
             words.style.marginLeft = 6;
@@ -350,7 +366,7 @@ namespace Sam11.View
             top.style.flexDirection = FlexDirection.Row;
             top.style.alignItems = Align.Center;
             words.Add(top);
-            var plate = new Plate { Box = box, At = at, Name = Text(top, name, face == null ? 15 : 12, Paper, true), Tag = Text(top, "", 10, Gold, true) };
+            var plate = new Plate { Box = box, At = at, Face = image, Name = Text(top, name, face == null ? 15 : 12, Paper, true), Tag = Text(top, "", 10, Gold, true) };
             plate.Tag.style.marginLeft = 6;
             plate.Detail = Text(words, "", 11, Dim);
             plate.Bar = Box(box, 0, null, null, 0);
@@ -419,11 +435,7 @@ namespace Sam11.View
             box.Add(head);
             if (card.Face != null && !folded)
             {
-                var face = new Image { image = card.Face, scaleMode = ScaleMode.ScaleAndCrop };
-                face.style.width = face.style.height = 84;
-                face.style.marginRight = 12;
-                face.style.flexShrink = 0;
-                head.Add(face);
+                Portrait(head, card.Face, 84, true).style.marginRight = 12;
             }
             var words = new VisualElement();
             words.style.flexShrink = 1;
@@ -451,10 +463,7 @@ namespace Sam11.View
             {
                 VisualElement row = Row(box);
                 row.style.marginTop = 5;
-                var image = new Image { image = face, scaleMode = ScaleMode.ScaleAndCrop };
-                image.style.width = image.style.height = 26;
-                image.style.marginRight = 8;
-                row.Add(image);
+                Portrait(row, face, 30).style.marginRight = 8;
                 Text(row, name, 12, Paper, true).style.width = 78;
                 Text(row, text, 12, Dim);
             }
@@ -550,10 +559,7 @@ namespace Sam11.View
             Pad(row, 5, 1);
             if (entry.Face != null)
             {
-                var face = new Image { image = entry.Face, scaleMode = ScaleMode.ScaleAndCrop, pickingMode = PickingMode.Ignore };
-                face.style.width = face.style.height = 28;
-                face.style.marginRight = 7;
-                row.Add(face);
+                Portrait(row, entry.Face, 34).style.marginRight = 7;
             }
             var words = new VisualElement { pickingMode = PickingMode.Ignore };
             words.style.flexGrow = 1;
@@ -743,6 +749,9 @@ namespace Sam11.View
                 if (!Follow(camera, plate.Box, plate.At(), out float depth, out Vector2 p)) continue;
                 // 멀리서는 이름만 남겨 겹치지 않게 하고, 위쪽 막대 뒤로 숨지 않게 한다.
                 plate.Detail.style.display = depth < 205 ? DisplayStyle.Flex : DisplayStyle.None;
+                // 다가갈수록 초상화를 크게 보인다.
+                if (plate.Face != null)
+                    plate.Face.style.width = plate.Face.style.height = Mathf.Round(Mathf.Lerp(FaceNear, FaceFar, Mathf.InverseLerp(45, 125, depth)));
                 plate.Box.style.top = Mathf.Max(Mathf.Round(p.y), BarHeight + 6 + plate.Box.resolvedStyle.height);
             }
             for (int i = _pops.Count - 1; i >= 0; i--)
