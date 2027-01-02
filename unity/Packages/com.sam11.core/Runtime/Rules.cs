@@ -48,6 +48,8 @@ namespace Sam11.Core
         public double OpenHit;
         /// <summary>맡긴 부대와 AI가 전법을 견줄 때 보는 효과 하나의 값과 기력 1의 값. 병력 전체를 1로 본다.</summary>
         public double AutoEffect, AutoPrice;
+        /// <summary>자리를 바꿔 얻는 것 하나의 값 (규칙서 RL-226)</summary>
+        public double AutoGround;
     }
 
     /// <summary>쉬기 (규칙서 RL-220)</summary>

@@ -11,8 +11,8 @@ namespace Sam11.View
     {
         private const int Most = 512;
 
-        private readonly GraphicsBuffer _buffer = new GraphicsBuffer(GraphicsBuffer.Target.Structured, Most * 2, 16);
-        private readonly Vector4[] _data = new Vector4[Most * 2];
+        private readonly GraphicsBuffer _buffer = new GraphicsBuffer(GraphicsBuffer.Target.Structured, Most * 3, 16);
+        private readonly Vector4[] _data = new Vector4[Most * 3];
         private readonly MaterialPropertyBlock _block = new MaterialPropertyBlock();
         private readonly Material _material = Art.Load("Arrow");
         private readonly Mesh _mesh = Shaft();
@@ -21,8 +21,8 @@ namespace Sam11.View
 
         public Arrows()
         {
-            for (int i = 0; i < Most; i++) _data[i * 2] = new Vector4(0, 0, 0, -1000);
-            for (int i = 0; i < Most; i++) _data[i * 2 + 1] = new Vector4(0, 0, 1, 1);
+            for (int i = 0; i < Most; i++) _data[i * 3] = new Vector4(0, 0, 0, -1000);
+            for (int i = 0; i < Most; i++) _data[i * 3 + 1] = new Vector4(0, 0, 1, 1);
             _buffer.SetData(_data);
             _block.SetBuffer("_Items", _buffer);
             _block.SetInteger("_First", 0);
@@ -47,17 +47,20 @@ namespace Sam11.View
         }
 
         /// <summary>쏜 자리마다 화살을 하나씩, 맞을 곳 가운데 아무 데나 날린다. 마지막 화살이 닿을 때까지 걸리는 시간을 돌려준다.</summary>
-        public float Volley(IReadOnlyList<Vector3> from, IReadOnlyList<Vector3> to)
+        /// <param name="arch">포물선의 높이. 거리에 견준 비율이다.</param>
+        /// <param name="spread">첫 화살과 마지막 화살을 쏘는 때의 차이</param>
+        /// <param name="size">화살의 크기</param>
+        public float Volley(IReadOnlyList<Vector3> from, IReadOnlyList<Vector3> to, float arch = .22f, float spread = .45f, float size = 1)
         {
             if (from.Count == 0 || to.Count == 0) return 0;
-            const float spread = .45f;
-            float flight = .55f + Vector3.Distance(from[0], to[0]) * .016f;
+            float flight = .55f + Vector3.Distance(from[0], to[0]) * (.010f + .027f * arch);
             foreach (Vector3 shooter in from)
             {
                 Vector3 target = to[Random.Range(0, to.Count)] + new Vector3(Random.Range(-.8f, .8f), 0, Random.Range(-.8f, .8f));
                 Vector3 bow = shooter + Vector3.up * 1.4f;
-                _data[_next * 2] = new Vector4(bow.x, bow.y, bow.z, Time.timeSinceLevelLoad + Random.Range(0, spread));
-                _data[_next * 2 + 1] = new Vector4(target.x, target.y, target.z, flight);
+                _data[_next * 3] = new Vector4(bow.x, bow.y, bow.z, Time.timeSinceLevelLoad + Random.Range(0, spread));
+                _data[_next * 3 + 1] = new Vector4(target.x, target.y, target.z, flight);
+                _data[_next * 3 + 2] = new Vector4(arch, size, 0, 0);
                 _next = (_next + 1) % Most;
             }
             _buffer.SetData(_data);

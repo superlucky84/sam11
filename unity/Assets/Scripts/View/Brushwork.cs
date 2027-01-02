@@ -106,8 +106,12 @@ namespace Sam11.View
         {
             if (Look == Look.Real) return;
             // 전국 지도에서는 나라마다 색이 달라야 하므로 수묵에서도 색을 더 남긴다.
+            bool tinted = Look == Look.Tinted;
             float wide = Mathf.SmoothStep(0, 1, Mathf.InverseLerp(500, 2200, distance));
-            _material.SetFloat("_Chroma", Look == Look.Tinted ? Mathf.Lerp(.78f, .85f, wide) : Mathf.Lerp(.25f, .5f, wide));
+            _material.SetFloat("_Chroma", tinted ? Mathf.Lerp(.95f, .9f, wide) : Mathf.Lerp(.25f, .5f, wide));
+            // 담채는 밝기를 덜 올리고 먼 곳도 덜 지워 맑게 한다. 여백은 수묵의 몫이다 (DC-49).
+            _material.SetVector("_Tone", tinted ? new Vector3(.05f, .76f, .88f) : new Vector3(.09f, .64f, .76f));
+            _material.SetFloat("_Mist", tinted ? .5f : .78f);
             _material.SetFloat("_Reach", distance);
             _material.SetFloat("_Wide", wide);
         }

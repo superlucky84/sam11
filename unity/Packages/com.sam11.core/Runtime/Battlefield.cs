@@ -66,6 +66,8 @@ namespace Sam11.Core
         public IReadOnlyList<Trait> Traits { get; }
         /// <summary>쓸 수 있는 전법. 병과의 기본 전법이 맨 앞이다 (규칙서 RL-203).</summary>
         public IReadOnlyList<Tactic> Tactics { get; }
+        /// <summary>병과의 전법이지만 적성이 모자라 아직 쓰지 못하는 것</summary>
+        public IReadOnlyList<Tactic> Locked { get; }
         public MoveProfile Move { get; }
         public int MoveBudget { get; internal set; }
         public bool IgnoreZoc { get; internal set; }
@@ -86,8 +88,10 @@ namespace Sam11.Core
             };
             Aptitude = officers.Max(o => o.Aptitudes[branch]);
             Traits = officers.Select(o => o.Trait).Distinct().ToList();
-            Tactics = tactics.Where(t => t.Branch == branch && (t.OfficerId == null || officers.Any(o => o.Id == t.OfficerId)))
+            List<Tactic> mine = tactics.Where(t => t.Branch == branch && (t.OfficerId == null || officers.Any(o => o.Id == t.OfficerId)))
                 .OrderBy(t => t.OfficerId != null).ToList();
+            Tactics = mine.Where(t => Aptitude >= t.Aptitude).ToList();
+            Locked = mine.Where(t => Aptitude < t.Aptitude).ToList();
             Move = new MoveProfile(branch);
             MoveBudget = Movement.BaseMove(branch);
             foreach (Trait trait in Traits) TraitRules.ApplyMove(trait, this);
@@ -128,10 +132,13 @@ namespace Sam11.Core
             field.Castles.FirstOrDefault(c => c.Cells.Contains(coord));
 
         /// <summary>밀려나거나 물러나 들어설 수 있는 칸인지. 물과 뭍을 넘나들지 않고(규칙서 RL-413), 좁은 산길로는 들어서지 못한다 (RL-425).</summary>
-        public static bool IsFree(this IBattlefield field, HexCoord coord, ICombatant mover) =>
+        public static bool IsFree(this IBattlefield field, HexCoord coord, ICombatant mover) => field.CanStand(coord, mover) && field.UnitAt(coord) == null;
+
+        /// <summary>그 칸에 선 부대가 비켜 주면 들어설 수 있는지</summary>
+        public static bool CanStand(this IBattlefield field, HexCoord coord, ICombatant mover) =>
             field.Map.TryGet(coord, out Terrain terrain)
             && Movement.TerrainCost(terrain == Terrain.Trail ? Terrain.Mountain : terrain, mover.Profile.Move) != Movement.Impassable && field.Afloat(coord) == field.Afloat(mover.Coord)
-            && field.CastleAt(coord) == null && field.WorkAt(coord) == null && field.UnitAt(coord) == null;
+            && field.CastleAt(coord) == null && field.WorkAt(coord) == null;
 
         public static MoveQuery Query(this IBattlefield field, ICombatant mover) => new MoveQuery
         {

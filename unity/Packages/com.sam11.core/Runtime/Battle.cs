@@ -424,6 +424,8 @@ namespace Sam11.Core
                 ShiftMorale(defender, -Rules.Round((e.Crit ? rules.CritMoraleLoss : rules.MoraleLoss) * TraitRules.MoraleLoss(defender)));
                 if (defender.Troops > 0) ShiftMorale(defender, MoraleEvent.EndureHit);
                 if (tactic != null) Apply(tactic, odds, attacker, defender, e);
+                e.Splash = odds.Splash;
+                foreach (Splash hurt in odds.Splash) _state.Unit(hurt.UnitId).Troops = hurt.Troops;
             }
             else if (odds.YieldTo.HasValue)
             {
@@ -444,6 +446,7 @@ namespace Sam11.Core
 
             if (defender.Troops <= 0) Rout(defender, attacker);
             else if (confused) Bewilder(defender);
+            foreach (Splash hurt in e.Splash.Where(h => h.Troops <= 0)) Rout(_state.Unit(hurt.UnitId), attacker);
             if (attacker.Troops <= 0) Rout(attacker, defender);
         }
 
@@ -463,16 +466,18 @@ namespace Sam11.Core
             e.Crushed = odds.Crushed;
             e.Bound = defender.Bound |= odds.Binds;
             e.Opened = defender.Opened |= odds.Opens;
-            e.PushedTo = odds.PushTo;
-            e.FollowedTo = odds.FollowTo;
-            if (odds.PushTo.HasValue) defender.Coord = odds.PushTo.Value;
-            if (odds.FollowTo.HasValue) attacker.Coord = odds.FollowTo.Value;
+            e.FoeTo = odds.FoeTo;
+            e.SelfTo = odds.SelfTo;
+            if (odds.FoeTo.HasValue) defender.Coord = odds.FoeTo.Value;
+            if (odds.SelfTo.HasValue) attacker.Coord = odds.SelfTo.Value;
         }
 
-        private static string Describe(UnitAttacked e)
+        private string Describe(UnitAttacked e)
         {
             var effects = new List<string> { DescribeResponse(e) };
-            if (e.PushedTo.HasValue) effects.Add("한 칸 밀려남");
+            if (e.SelfTo.HasValue && e.Tactic.Shift == Shift.Pass) effects.Add("뒤로 지나감");
+            else if (e.FoeTo.HasValue) effects.Add(e.Tactic.Shift == Shift.Pull ? "끌려옴" : e.Tactic.Shift == Shift.Swap ? "자리가 바뀜" : "한 칸 밀려남");
+            effects.AddRange(e.Splash.Select(h => $"{_state.Unit(h.UnitId).Name}도 피해 {h.Damage:N0}"));
             if (e.Crushed) effects.Add("밀릴 곳이 없어 더 다침");
             if (e.Tactic != null && e.Tactic.Bind && e.Bound) effects.Add("발이 묶임");
             if (e.Tactic != null && e.Tactic.Open && e.Opened) effects.Add("틈이 생김");

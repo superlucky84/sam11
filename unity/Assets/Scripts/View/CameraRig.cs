@@ -43,6 +43,8 @@ namespace Sam11.View
         private Vector3 _focus, _goal;
         /// <summary>눈이 따라가는 빠르기. 먼 곳으로 날아갈 때만 느리다.</summary>
         private float _rate = 9;
+        /// <summary>부딪칠 때 흔들리는 세기. 금세 잦아든다.</summary>
+        private float _shake;
         private float _height, _yaw, _goalYaw, _distance = 110, _goalDistance = 110;
 
         /// <summary>붙잡은 땅과 그 땅이 있어야 할 화면 자리</summary>
@@ -90,6 +92,9 @@ namespace Sam11.View
             Place();
         }
 
+        /// <summary>전법이 부딪치는 순간 화면을 조금 흔든다 (DC-57).</summary>
+        public void Shake(float power) => _shake = Mathf.Max(_shake, power);
+
         /// <summary>그곳이 화면 가장자리나 밖에 있을 때만 그리로 옮긴다. 보는 방향과 거리는 그대로 둔다. 전국을 볼 때는 옮기지 않는다.</summary>
         public void Reveal(Vector3 place, Camera camera)
         {
@@ -133,6 +138,7 @@ namespace Sam11.View
         public void Step(float dt)
         {
             float k = 1 - Mathf.Exp(-_rate * dt);
+            _shake *= Mathf.Exp(-7 * dt);
             _yaw = Mathf.LerpAngle(_yaw, _goalYaw, k);
             // 확대와 축소는 비율로 바뀌어야 고르게 느껴진다.
             _distance = _dragging ? _goalDistance : _distance * Mathf.Pow(_goalDistance / _distance, k);
@@ -246,6 +252,9 @@ namespace Sam11.View
             Vector3 eye = focus - Quaternion.Euler(pitch, yaw, 0) * Vector3.forward * _distance;
             if (Ground != null) eye.y = Mathf.Max(eye.y, Ground.Height(eye.x, eye.z) + 2.5f);
             transform.SetPositionAndRotation(eye, Quaternion.LookRotation(focus - eye));
+            if (_shake < .01f || Away) return;
+            float now = Time.unscaledTime * 31;
+            transform.position += (transform.right * Mathf.Sin(now) + transform.up * Mathf.Sin(now * 1.37f + 1)) * (_shake * _distance * .006f);
         }
     }
 }

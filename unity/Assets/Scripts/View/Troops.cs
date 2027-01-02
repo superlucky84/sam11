@@ -65,6 +65,8 @@ namespace Sam11.View
         private readonly float _density;
         private Bounds _bounds;
         private Act _act = Act.Idle, _front = Act.Idle;
+        /// <summary>한 번만 하는 동작을 시작한 때. 되풀이하는 동작이면 null</summary>
+        private float? _once;
         private int _frontRanks;
         private float _push, _yaw, _heading, _afloat;
         private bool _settled, _dazed, _aboard;
@@ -90,6 +92,11 @@ namespace Sam11.View
                 _dazed = value;
             }
         }
+
+        /// <summary>걸어가는 동안의 동작. 달려들 때는 무기를 겨눈다.</summary>
+        public Act Gait { get; set; } = Act.March;
+        /// <summary>밀려나거나 물러서느라, 가는 쪽이 아니라 보던 쪽을 보고 걷는지</summary>
+        public bool Backing { get; set; }
 
         /// <summary>대열의 너비 (1이 보통). 관문을 지날 때 좁아지고 그만큼 길어진다.</summary>
         public float Width { get; set; } = 1;
@@ -231,12 +238,17 @@ namespace Sam11.View
         /// <summary>대열을 옮긴다. 병사들은 걸어서 따라간다. now면 바로 그 자리에 선다.</summary>
         public void Move(Vector3 centre, float yaw, bool now = false)
         {
+            // 뒤로 돌 때는 저마다 제자리에서 돌아선다. 앞줄과 뒷줄이 서로 지나가면 한가운데에 뭉친다.
+            bool about = !now && !_aboard && _engines.Count == 0 && Mathf.Abs(Mathf.DeltaAngle(_yaw * Mathf.Rad2Deg, yaw * Mathf.Rad2Deg)) > 120;
             Centre = centre;
             _heading = yaw;
             _settled = false;
             if (!now)
             {
                 if (!_aboard) _yaw = yaw;      // 배는 천천히 뱃머리를 돌린다.
+                if (!about) return;
+                _men.Reverse();
+                Form();
                 return;
             }
             _yaw = yaw;
@@ -262,8 +274,16 @@ namespace Sam11.View
             _front = front;
             _frontRanks = frontRanks;
             _push = push;
+            _once = null;
             foreach (SiegeEngine engine in _engines) engine.Strike(front == Act.Attack);
             _settled = false;
+        }
+
+        /// <summary>모두가 거의 한꺼번에 그 동작을 한 번 한다.</summary>
+        public void Perform(Act act, float push)
+        {
+            Pose(act, act, 0, push);
+            _once = Time.timeSinceLevelLoad;
         }
 
         /// <summary>남은 병력에 맞춰 병사를 쓰러뜨린다. 앞줄이 많이 다친다.</summary>
@@ -377,11 +397,13 @@ namespace Sam11.View
                 Act act = Doing(man);
                 Clip clip = _motion[_dress, act];
                 float beat = act == Act.March ? .25f * man.Start : man.Start;
-                float rate = clip.Rate * (act == Act.March ? Horse ? 1.5f : 2.1f : .88f + .24f * man.Random);
+                float rate = clip.Rate * (act == Act.March || act == Act.Rush ? Horse ? 1.5f : 2.1f : .88f + .24f * man.Random);
                 Vector3 p = man.Engine != null ? man.Engine.On(man.Perch) : Stand(man.At, man.Ship);
                 _data[k++] = new Vector4(p.x, p.y, p.z, man.Yaw + man.Turn * (act == Act.Attack ? 1.6f : 1)
                     + (_dazed ? Mathf.Sin(now * (1.1f + man.Random) + man.Random * 40) * 1.5f : 0));
                 _data[k++] = new Vector4(man.Size, man.Random, clip.Start, clip.Frames);
+                // 음수는 시작한 때부터 한 번만 하라는 뜻이다 (Soldier.shader).
+                if (_once.HasValue && act == _act) (beat, rate) = (_once.Value + .12f * man.Start + .03f * man.Rank, -clip.Rate);
                 _data[k++] = new Vector4(beat, rate, .88f + .24f * (man.Random * 7 % 1), man.Random * 13 % 1);
                 _bounds.Encapsulate(p);
             }
@@ -420,7 +442,7 @@ namespace Sam11.View
         private Act Doing(Man man)
         {
             bool riding = man.Engine != null;
-            if (riding ? man.Engine.Rolling && !Towers : man.Walking) return Act.March;
+            if (riding ? man.Engine.Rolling && !Towers : man.Walking) return riding ? Act.March : Gait;
             if (_engines.Count > 0 && _front == Act.Attack) return riding && Towers ? Act.Attack : Act.Guard;
             return man.Rank < _frontRanks ? _front : _act;
         }
@@ -443,7 +465,7 @@ namespace Sam11.View
                 // 뒤처질수록 빨리 걸어 대열이 흩어지지 않게 한다.
                 float speed = (gap > 3 ? Speed * (1 + Mathf.Min(1, gap / 12)) : Speed * .35f) * (.9f + .2f * man.Random);
                 man.At += way * Mathf.Min(1, speed * dt / gap);
-                if (gap > 3) yaw = Mathf.Atan2(way.x, way.y);
+                if (gap > 3 && !Backing) yaw = Mathf.Atan2(way.x, way.y);
             }
             float turn = Mathf.DeltaAngle(man.Yaw * Mathf.Rad2Deg, yaw * Mathf.Rad2Deg) * Mathf.Deg2Rad;
             man.Yaw += Mathf.Clamp(turn, -9 * dt, 9 * dt);

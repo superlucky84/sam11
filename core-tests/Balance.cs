@@ -60,6 +60,7 @@ internal static class Balance
         GameData data = GameData.Load(TestFiles.ReadData, file);
         var wins = new Dictionary<string, int>();
         var turns = new List<int>();
+        var used = new Dictionary<string, int>();
         int attacks = 0, tactics = 0, questions = 0, walls = 0, falls = 0, raids = 0, behind = 0;
         for (uint seed = 1; seed <= battles; seed++)
         {
@@ -74,6 +75,8 @@ internal static class Balance
                     List<UnitAttacked> hits = o.Events.OfType<UnitAttacked>().ToList();
                     attacks += hits.Count;
                     tactics += hits.Count(h => h.Tactic != null);
+                    foreach (UnitAttacked hit in hits.Where(h => h.Tactic != null))
+                        used[hit.Tactic.Name] = (used.TryGetValue(hit.Tactic.Name, out int times) ? times : 0) + 1;
                     if (!o.Events.OfType<CastleFell>().Any()) return;
                     falls++;
                     if (o.Events.OfType<CastleAttacked>().Last().Defense <= 0) walls++;
@@ -100,5 +103,6 @@ internal static class Balance
         string rates = string.Join(", ", data.Scenario.Factions.Select(f => $"{f.Name} {100.0 * (wins.TryGetValue(f.Id, out int n) ? n : 0) / battles:0}%"));
         Console.WriteLine($"{label,-10} {rates}  걸린 턴: 가운데 {turns[battles / 2]}, 열 판 중 여덟 판이 {turns[battles / 10]}~{turns[battles * 9 / 10]}"
             + $"  전법 {100.0 * tactics / attacks:0}%" + (falls > 0 ? $"  함락 {falls}번 가운데 성벽이 무너져서 {walls}번" : "") + (raids > 0 ? $"  산길로 간 판 {raids}, 뒤에서 친 판 {behind}" : "") + (questions > 0 ? $"  한 턴에 묻는 횟수 {(double)questions / turns.Sum():0.0}" : ""));
+        if (player == null) Console.WriteLine("           한 판에 쓴 전법: " + string.Join(", ", used.OrderByDescending(u => u.Value).Select(u => $"{u.Key} {(double)u.Value / battles:0.0}")));
     }
 }

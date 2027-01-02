@@ -207,7 +207,7 @@ namespace Sam11.Core.Tests
                 FactionView view = Pass(units, knows).ViewFor("wei");
                 KnownUnit mine = view.Unit("wei-1"), foe = view.Unit("lu-1");
                 Assert.AreEqual(1, Hex.Distance(mine.Coord, foe.Coord));
-                return string.Join(" ", view.PreviewAttack(mine, foe, mine.Profile.Tactics.First(t => t.Push)).Select(f => $"{f.Response} {f.PushTo} {f.Crushed} {f.Damage} {f.YieldTo}"));
+                return string.Join(" ", view.PreviewAttack(mine, foe, mine.Profile.Tactics.First(t => t.Push)).Select(f => $"{f.Response} {f.FoeTo} {f.Crushed} {f.Damage} {f.YieldTo}"));
             }
             Assert.AreEqual(Look("wei"), Look("lu"));
         }

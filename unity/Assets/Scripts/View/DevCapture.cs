@@ -30,7 +30,10 @@ namespace Sam11.View
             if (Value("-density") is string density) Battlefield.Density = float.Parse(density);
             if (Value("-seed") is string seed) Battlefield.Seed = uint.Parse(seed);
             // -battle 연습할 전장의 자리,세력 (예: hulao,wei). 없으면 하던 판이다.
-            if (Value("-battle") is string battle && Battles.At(battle.Split(',')[0]) is BattleSite site) Battles.Choose(site, battle.Split(',')[1]);
+            // 시험용 전장은 파일의 경로로도 연다.
+            if (Value("-battle") is string file && file.Contains(".json"))
+                Battles.Choose(new BattleSite { File = file.Split(',')[0], Name = "시험", PlaceId = file.Split(',')[2], Sides = new (string, string)[0] }, file.Split(',')[1]);
+            else if (Value("-battle") is string battle && Battles.At(battle.Split(',')[0]) is BattleSite site) Battles.Choose(site, battle.Split(',')[1]);
             if (Value("-size") is string size)
             {
                 int[] wh = size.Split('x').Select(int.Parse).ToArray();
@@ -219,6 +222,17 @@ namespace Sam11.View
                     break;
                 case "fps":
                     yield return Measure(float.Parse(with));
+                    break;
+                case "film":        // film 이름,장수,간격,단추: 시간을 늦추고 단추를 누른 뒤 게임 속 간격(초)마다 이어 찍는다
+                    string[] film = with.Split(',');
+                    Time.timeScale = .15f;
+                    if (film.Length > 3) yield return Do("press", film[3]);
+                    for (int i = 0; i < int.Parse(film[1]); i++)
+                    {
+                        ScreenCapture.CaptureScreenshot(Value("-shot").Replace(".png", $"_{film[0]}{i:00}.png"));
+                        yield return new WaitForSeconds(float.Parse(film[2]));
+                    }
+                    Time.timeScale = 1;
                     break;
                 case "shot":
                     string path = Value("-shot");

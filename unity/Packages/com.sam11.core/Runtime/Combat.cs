@@ -36,17 +36,17 @@ namespace Sam11.Core
         /// <summary>빗나갔을 때 상대가 물러날 칸</summary>
         public HexCoord? YieldTo;
 
-        // 전법이 맞았을 때 생기는 일 (규칙서 RL-222)
-        /// <summary>상대가 밀려날 칸</summary>
-        public HexCoord? PushTo;
-        /// <summary>밀어낸 뒤 공격자가 들어갈 칸</summary>
-        public HexCoord? FollowTo;
+        // 전법이 맞았을 때 생기는 일 (규칙서 RL-222, RL-226, RL-227)
+        /// <summary>맞은 부대가 옮겨질 칸과 친 부대가 옮겨 갈 칸. 그대로면 null</summary>
+        public HexCoord? FoeTo, SelfTo;
+        /// <summary>함께 다칠 다른 부대</summary>
+        public IReadOnlyList<Splash> Splash = Array.Empty<Splash>();
         /// <summary>밀릴 곳이 없어 더 다치는지. 피해에 이미 들어 있다.</summary>
         public bool Crushed;
         public bool Binds, Opens;
         /// <summary>맞은 부대가 더 잃는 기력</summary>
         public int Shock;
-        /// <summary>맞으면 밀려나 반격이 닿지 않는지</summary>
+        /// <summary>맞으면 반격이 닿지 않는지. 밀려났거나, 친 부대가 지나간 뒤다.</summary>
         public bool Silenced;
 
         /// <summary>여러 번 싸웠을 때 평균으로 주는 피해</summary>
@@ -55,8 +55,17 @@ namespace Sam11.Core
         public double ExpectedCounter => CounterChance * CounterDamage * (Kills || Silenced ? 1 - HitChance : 1);
 
         /// <summary>전법의 효과가 몇 개 몫인지. 맡긴 부대와 AI가 어림할 때 쓴다.</summary>
-        internal double Effects => Kills ? 0 : (PushTo.HasValue ? 1 : 0) + (Binds ? 1 : 0) + (Opens ? 1 : 0)
+        internal double Effects => Kills ? 0 : (Tactic?.Push == true && FoeTo.HasValue ? 1 : 0) + (Binds ? 1 : 0) + (Opens ? 1 : 0)
             + (Shock + (Tactic?.Awe ?? 0)) / 15.0 + ConfuseChance * 3;
+    }
+
+    /// <summary>노린 부대와 함께 다치는 부대 (규칙서 RL-227)</summary>
+    public sealed class Splash
+    {
+        public string UnitId { get; internal set; }
+        public int Damage { get; internal set; }
+        /// <summary>다친 뒤에 남는 병력. 0이면 무너진다.</summary>
+        public int Troops { get; internal set; }
     }
 
     public sealed class SiegeForecast
@@ -211,19 +220,16 @@ namespace Sam11.Core
                 forecast.Binds = tactic.Bind;
                 forecast.Opens = tactic.Open;
                 forecast.Shock = tactic.Shock;
-                if (tactic.Push && (response != Response.Hold || tactic.Pierce))
+                // 굳게 지키면 자리를 지키지만, 걸어 당기는 것은 버티지 못한다.
+                if (response != Response.Hold || tactic.Pierce || tactic.Shift == Shift.Pull)
                 {
-                    HexCoord behind = defender.Coord * 2 - attacker.Coord;
-                    if (field.IsFree(behind, defender)) forecast.PushTo = behind;
-                    else
+                    (forecast.FoeTo, forecast.SelfTo) = Relocate(field, attacker, defender, tactic.Shift);
+                    if (tactic.Push && !forecast.FoeTo.HasValue)
                     {
                         forecast.Crushed = true;
                         taken *= field.Rules.Tactic.CrushDamage;
                     }
-                    if (tactic.Follow && forecast.PushTo.HasValue && field.Afloat(defender.Coord) == field.Afloat(attacker.Coord)
-                        && Movement.TerrainCost(field.Map[defender.Coord], attacker.Profile.Move) != Movement.Impassable)
-                        forecast.FollowTo = defender.Coord;
-                    forecast.Shock += skill.PushShock;
+                    if (forecast.FoeTo.HasValue || forecast.Crushed) forecast.Shock += skill.PushShock;
                 }
             }
 
@@ -235,6 +241,7 @@ namespace Sam11.Core
             forecast.Damage = Damage(field, attacker, defender, close * taken, effect.Power);
             forecast.CritDamage = Rules.Round(forecast.Damage * field.Rules.Attack.CritDamage);
             forecast.Kills = forecast.Damage >= defender.Troops;
+            if (tactic?.Line > 0 || tactic?.Spread > 0) forecast.Splash = Around(field, attacker, defender, tactic, close * tactic.Power * skill.Power);
             int might = attacker.Profile.Force - defender.Profile.Force;
             forecast.CritChance = Math.Max(.02, Math.Min(.95,
                 field.Rules.Attack.CritBase + Math.Max(0, might * field.Rules.Attack.CritPerMight) + effect.Crit + skill.Crit));
@@ -247,10 +254,40 @@ namespace Sam11.Core
                 if (defender.Profile.Branch == Branch.Belfry) counter *= Close(field.Rules, defender, attacker);
                 forecast.CounterDamage = Damage(field, defender, attacker, counter,
                     TraitRules.Attack(defender.Profile, attacker.Profile, field.Map[attacker.Coord]).Power);
-                HexCoord back = forecast.PushTo ?? defender.Coord;
-                forecast.Silenced = Hex.Distance(back, forecast.FollowTo ?? attacker.Coord) > Reach(field, defender, back);
+                HexCoord foe = forecast.FoeTo ?? defender.Coord;
+                forecast.Silenced = tactic?.Shift == Shift.Pass && forecast.SelfTo.HasValue
+                    || Hex.Distance(foe, forecast.SelfTo ?? attacker.Coord) > Reach(field, defender, foe);
             }
             return forecast;
+        }
+
+        /// <summary>전법이 맞으면 적과 내가 갈 칸 (규칙서 RL-222, RL-226)</summary>
+        private static (HexCoord? Foe, HexCoord? Self) Relocate(IBattlefield field, ICombatant attacker, ICombatant defender, Shift shift)
+        {
+            HexCoord mine = attacker.Coord, foe = defender.Coord, behind = foe * 2 - mine, back = mine * 2 - foe;
+            // 발이 묶이면 저를 옮기지 못한다.
+            bool enters = !attacker.Bound && field.CanStand(foe, attacker), pulls = !attacker.Bound && field.CanStand(mine, defender);
+            switch (shift)
+            {
+                case Shift.Push: return (field.IsFree(behind, defender) ? behind : (HexCoord?)null, null);
+                case Shift.Shove when field.IsFree(behind, defender): return (behind, enters ? foe : (HexCoord?)null);
+                case Shift.Pull when pulls && field.IsFree(back, attacker): return (mine, back);
+                case Shift.Swap when pulls && enters: return (mine, foe);
+                case Shift.Pass when enters && field.IsFree(behind, attacker): return (null, behind);
+                default: return (null, null);
+            }
+        }
+
+        /// <summary>노린 부대와 함께 다칠 적 부대들 (규칙서 RL-227)</summary>
+        private static IReadOnlyList<Splash> Around(IBattlefield field, ICombatant attacker, ICombatant defender, Tactic tactic, double factor)
+        {
+            HexCoord behind = defender.Coord * 2 - attacker.Coord;
+            double Share(HexCoord c) => tactic.Line > 0 && c == behind ? tactic.Line : tactic.Spread > 0 && Hex.Distance(c, defender.Coord) == 1 ? tactic.Spread : 0;
+            return field.Units.Where(u => u.FactionId != attacker.FactionId && u.Id != defender.Id && Share(u.Coord) > 0).Select(u =>
+            {
+                int damage = Math.Min(u.Troops, Damage(field, attacker, u, factor * Share(u.Coord), TraitRules.Attack(attacker.Profile, u.Profile, field.Map[u.Coord]).Power));
+                return new Splash { UnitId = u.Id, Damage = damage, Troops = u.Troops - damage };
+            }).ToList();
         }
 
         /// <summary>쏘는 부대가 옆 칸의 적을 칠 때 내는 힘의 비율</summary>

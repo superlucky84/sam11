@@ -6,7 +6,8 @@ using UnityEngine;
 
 namespace Sam11.View
 {
-    public enum Act { Idle, Guard, March, Attack, Fall }
+    /// <summary>Rush는 무기를 겨누고 달려드는 걸음, First와 Second는 병과의 첫째와 둘째 전법이다. 기병의 First는 앞발을 드는 것이다.</summary>
+    public enum Act { Idle, Guard, March, Attack, Fall, Rush, First, Second }
 
     public struct Clip
     {
@@ -65,12 +66,17 @@ namespace Sam11.View
                 Bake(branch, Act.March, 32, 30, t => Walk(branch, t));
                 Bake(branch, Act.Attack, branch == Branch.Bow ? 120 : 44, 30, t => Strike(branch, t));
                 Bake(branch, Act.Fall, 24, 30, t => Fall(branch, t * 24 / 23));
+                Bake(branch, Act.Rush, 24, 30, t => Walk(branch, t, true));
+                Bake(branch, Act.First, 44, 30, t => Skill(branch, t * 44 / 43, false));
+                Bake(branch, Act.Second, 44, 30, t => Skill(branch, t * 44 / 43, true));
             }
             Bake(Branch.Cavalry, Act.Idle, 90, 20, t => Ride(t, 0, 0));
             Bake(Branch.Cavalry, Act.Guard, 90, 20, t => Ride(t, 0, .6f));
             Bake(Branch.Cavalry, Act.March, 20, 30, t => Ride(t, 1, 0));
             Bake(Branch.Cavalry, Act.Attack, 20, 30, t => Ride(t, 1, 1));
             Bake(Branch.Cavalry, Act.Fall, 24, 30, t => Topple(t * 24 / 23));
+            Bake(Branch.Cavalry, Act.First, 34, 30, t => Rear(t * 34 / 33));
+            _clips[(Branch.Cavalry, Act.Rush)] = _clips[(Branch.Cavalry, Act.Second)] = _clips[(Branch.Cavalry, Act.Attack)];
 
             Texture = new Texture2D(Bones * 3, _pixels.Count / (Bones * 3), TextureFormat.RGBAFloat, false, true)
                 { filterMode = FilterMode.Point, name = "병사 동작" };
@@ -225,25 +231,37 @@ namespace Sam11.View
             b.RightFoot = new Vector3(.17f, .08f, -.27f);
         }
 
-        private void Walk(Branch branch, float t)
+        private void Walk(Branch branch, float t, bool rush = false)
         {
             Body b = Upright();
+            float stride = rush ? .46f : .34f;
             Vector3 Foot(float phase, float side)
             {
                 float p = Mathf.Repeat(t + phase, 1);
-                float z = p < .58f ? Mathf.Lerp(.34f, -.34f, p / .58f) : Mathf.Lerp(-.34f, .34f, Ease(.58f, 1, p));
-                float y = p < .58f ? 0 : Mathf.Sin((p - .58f) / .42f * Mathf.PI) * .15f;
+                float z = p < .58f ? Mathf.Lerp(stride, -stride, p / .58f) : Mathf.Lerp(-stride, stride, Ease(.58f, 1, p));
+                float y = p < .58f ? 0 : Mathf.Sin((p - .58f) / .42f * Mathf.PI) * (rush ? .24f : .15f);
                 return new Vector3(side, .08f + y, z);
             }
             b.LeftFoot = Foot(0, -.10f);
             b.RightFoot = Foot(.5f, .10f);
             b.Hips.y = .905f + Mathf.Cos(t * Mathf.PI * 4) * .018f;
             b.HipTurn = Quaternion.Euler(3, Wave(t, .2f) * 7, 0);
-            b.ChestTurn = Quaternion.Euler(6, -Wave(t, .2f) * 6, 0);
+            b.ChestTurn = Quaternion.Euler(rush ? 19 : 6, -Wave(t, .2f) * 6, 0);
+            if (rush) b.Hips.y -= .07f;
             b.LeftHand = new Vector3(-.28f, .92f, .05f - Wave(t, .25f) * .20f);
             float sway = Wave(t * 2) * .012f;
             switch (branch)
             {
+                case Branch.Spear when rush:
+                case Branch.Halberd when rush:
+                    Hold(ref b, new Vector3(.20f, 1.06f + sway, .26f), Quaternion.Euler(branch == Branch.Spear ? -3 : -16, -6, 0), -.38f, .34f);
+                    break;
+                case Branch.Sword when rush:
+                    b.Weapon = new Vector3(.36f, 1.20f + sway, -.02f);
+                    b.WeaponTurn = Quaternion.Euler(-96, -18, 0);
+                    b.RightHand = b.Weapon;
+                    Shield(ref b, new Vector3(-.06f, 1.12f + sway, .46f), Quaternion.Euler(-6, 2, 0));
+                    break;
                 case Branch.Spear:
                 case Branch.Halberd:
                     Vector3 free = b.LeftHand;
@@ -311,6 +329,100 @@ namespace Sam11.View
             Apply(b);
         }
 
+        /// <summary>전법의 몸짓. 한 번만 하고, 처음과 끝은 겨눈 자세다 (DC-57).</summary>
+        private void Skill(Branch branch, float t, bool second)
+        {
+            Body b = Upright();
+            Brace(ref b, 0);
+            float spin = 0;
+            switch (branch)
+            {
+                case Branch.Spear when second:      // 꿰뚫기: 창을 끝까지 당겼다가 온몸을 던져 찌른다.
+                {
+                    float back = Pulse(0, .30f, .32f, .40f, t), thrust = Pulse(.32f, .42f, .66f, .96f, t);
+                    b.Hips += new Vector3(0, -.05f * back - .16f * thrust, .34f * thrust - .14f * back);
+                    b.LeftFoot.z += .34f * thrust;
+                    b.ChestTurn = Quaternion.Euler(9 + 20 * thrust - 4 * back, 24 - 42 * thrust + 22 * back, 0);
+                    Hold(ref b, new Vector3(.20f, 1.05f - .04f * thrust, .08f - .34f * back + .80f * thrust), Quaternion.Euler(-5 + 3 * thrust, -6, 0), -.38f, .34f);
+                    break;
+                }
+                case Branch.Spear:                  // 밀어붙이기: 창을 나란히 대고 힘주어 민다.
+                {
+                    float set = Pulse(0, .22f, .78f, 1, t), heave = set * (.5f - .5f * Mathf.Cos(t * Mathf.PI * 6));
+                    b.Hips += new Vector3(0, -.10f * set, .10f * set + .10f * heave);
+                    b.RightFoot.z -= .12f * set;
+                    b.ChestTurn = Quaternion.Euler(9 + 17 * set, 24 - 16 * set, 0);
+                    Hold(ref b, new Vector3(.17f, 1.06f, .12f + .16f * set + .20f * heave), Quaternion.Euler(-6, -6, 0), -.38f, .34f);
+                    break;
+                }
+                case Branch.Halberd when second:    // 걸어 당기기: 높이 뻗어 내려 걸고, 뒤로 누우며 당긴다.
+                {
+                    float reach = Pulse(0, .22f, .34f, .50f, t), drop = Pulse(.22f, .34f, .80f, 1, t), pull = Pulse(.34f, .58f, .80f, 1, t);
+                    b.Hips += new Vector3(0, -.04f * reach - .14f * pull, .20f * reach - .20f * pull);
+                    b.ChestTurn = Quaternion.Euler(9 + 12 * reach - 24 * pull, 24 - 30 * reach + 26 * pull, 0);
+                    Hold(ref b, new Vector3(.20f, 1.06f + .22f * reach * (1 - drop) - .08f * pull, .10f + .62f * reach - .26f * pull),
+                        Quaternion.Euler(-32 - 14 * reach * (1 - drop) + 36 * drop, -7, 70 * drop), -.36f, .32f);
+                    break;
+                }
+                case Branch.Halberd:                // 발 묶기: 몸을 낮춰 발목 높이를 크게 쓸어 낸다.
+                {
+                    float low = Pulse(0, .24f, .74f, 1, t), sweep = Ease(.28f, .58f, t);
+                    float side = low * Mathf.Lerp(66, -74, sweep);
+                    b.Hips += new Vector3(0, -.26f * low, .06f * low);
+                    b.HipTurn = Quaternion.Euler(3, 16 + side * .25f, 0);
+                    b.ChestTurn = Quaternion.Euler(9 + 20 * low, 24 * (1 - low) + side * .55f, 0);
+                    Quaternion swing = Quaternion.Euler(0, side * .8f, 0);
+                    Hold(ref b, swing * new Vector3(.06f, 0, .36f) + Vector3.up * Mathf.Lerp(1.02f, .74f, low), Quaternion.Euler(Mathf.Lerp(-32, 13, low), -7 * (1 - low) + side, 0), -.30f, .26f);
+                    break;
+                }
+                case Branch.Sword when second:      // 파고들기: 방패로 밀고 들어가 한 바퀴 돌며 벤다.
+                {
+                    float bash = Pulse(0, .18f, .24f, .38f, t), cut = Pulse(.26f, .36f, .76f, 1, t);
+                    spin = 360 * Ease(.28f, .72f, t);
+                    b.Hips += new Vector3(0, -.08f * cut, .12f * bash);
+                    b.ChestTurn = Quaternion.Euler(9 + 6 * cut, 24 - 20 * bash, 0);
+                    b.Weapon = Vector3.Lerp(new Vector3(.34f, 1.08f, .20f), new Vector3(.52f, 1.16f, .22f), cut);
+                    b.WeaponTurn = Quaternion.Euler(Mathf.Lerp(-48, -4, cut), Mathf.Lerp(-12, 62, cut), 0);
+                    b.RightHand = b.Weapon;
+                    Shield(ref b, new Vector3(-.12f, 1.12f, .40f + .18f * bash - .06f * cut), Quaternion.Euler(0, 4 - 20 * cut, 0));
+                    break;
+                }
+                case Branch.Sword:                  // 틈 벌리기: 내려 베고, 되돌려 올려 벤다.
+                {
+                    float lift = Pulse(0, .18f, .20f, .30f, t), down = Pulse(.20f, .30f, .42f, .52f, t), up = Pulse(.44f, .56f, .72f, 1, t);
+                    b.Hips += new Vector3(0, -.06f * down, .12f * down + .16f * up);
+                    b.ChestTurn = Quaternion.Euler(9 + 12 * down - 8 * up, 24 + 16 * lift - 56 * down + 20 * up, 0);
+                    b.Weapon = new Vector3(.34f - .36f * down - .02f * up, 1.08f + .48f * lift - .20f * down + .44f * up, .20f - .12f * lift + .38f * down + .34f * up);
+                    b.WeaponTurn = Quaternion.Euler(-48 - 62 * lift + 74 * down - 30 * up, -12 - 52 * down + 46 * up, 0);
+                    b.RightHand = b.Weapon;
+                    Shield(ref b, new Vector3(-.18f - .10f * down, 1.08f, .38f - .14f * down), Quaternion.Euler(0, 4 - 26 * down, 0));
+                    break;
+                }
+                default:                            // 노병: 둘째는 하늘로 세 번 쏘고, 첫째는 숨을 고르고 한꺼번에 쏜다.
+                {
+                    float aim = Pulse(0, .22f, .84f, 1, t), kick = second
+                        ? Pulse(.30f, .32f, .34f, .44f, t) + Pulse(.48f, .50f, .52f, .62f, t) + Pulse(.66f, .68f, .70f, .80f, t) : Pulse(.50f, .52f, .55f, .74f, t);
+                    float up = second ? 52 : 7;
+                    b.Hips += new Vector3(0, -.06f * aim, -.03f * kick);
+                    b.ChestTurn = Quaternion.Euler(5 - (second ? 20 : 2) * aim - 5 * kick, 20, 0);
+                    b.HeadTurn = Quaternion.Euler(-up * .5f * aim, 6, 0);
+                    Hold(ref b, Vector3.Lerp(new Vector3(.10f, 1.30f, .26f), new Vector3(.08f, second ? 1.56f : 1.45f, second ? .20f : .26f), aim) + new Vector3(0, .03f, -.07f) * kick,
+                        Quaternion.Euler(Mathf.Lerp(-6, -up, aim) - 6 * kick, -4, 0), -.06f, .22f);
+                    break;
+                }
+            }
+            Apply(b);
+            if (spin > 0) Tip(Vector3.zero, Quaternion.Euler(0, spin, 0), 0);
+        }
+
+        /// <summary>달려들기 전에 말이 앞발을 들고 선다.</summary>
+        private void Rear(float t)
+        {
+            float up = Pulse(0, .38f, .56f, 1, t);
+            Ride(t, 0, .25f * up, up);
+            Tip(new Vector3(0, 0, -.72f), Quaternion.Euler(-34 * up, 0, 0), 0);
+        }
+
         /// <summary>무릎이 꺾이며 뒤로 쓰러진다.</summary>
         private void Fall(Branch branch, float t)
         {
@@ -345,7 +457,8 @@ namespace Sam11.View
         // ── 기병 ─────────────────────────────
 
         /// <summary>speed 0은 서 있기, .5는 속보, 1은 질주. level이 1이면 창을 앞으로 겨눈다.</summary>
-        private void Ride(float t, float speed, float level)
+        /// <param name="paw">앞발을 들어 접은 정도</param>
+        private void Ride(float t, float speed, float level, float paw = 0)
         {
             bool gallop = speed > .7f;
             float bob = speed == 0 ? Wave(t) * .004f : gallop ? Wave(t) * .075f : Wave(t * 2) * .025f;
@@ -368,6 +481,7 @@ namespace Sam11.View
                 Vector3[] chain = front ? _front : _hind;
                 Vector3 rest = Side(chain[chain.Length - 1], right), hoof = rest;
                 float fold = 0;
+                if (front && paw > 0) hoof += new Vector3(0, .42f + (right ? .10f : 0), .22f) * paw;
                 if (speed > 0)
                 {
                     float p = Mathf.Repeat(t + phase[i], 1);

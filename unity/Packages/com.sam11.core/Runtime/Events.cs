@@ -56,10 +56,11 @@ namespace Sam11.Core
         public int CounterDamage { get; internal set; }
         /// <summary>맞은 부대가 흘려 물러난 칸</summary>
         public HexCoord? YieldedTo { get; internal set; }
-        /// <summary>전법에 맞은 부대가 밀려난 칸</summary>
-        public HexCoord? PushedTo { get; internal set; }
-        /// <summary>밀어낸 부대가 들어간 칸</summary>
-        public HexCoord? FollowedTo { get; internal set; }
+        /// <summary>전법에 맞은 부대가 옮겨진 칸과 친 부대가 옮겨 간 칸 (규칙서 RL-222, RL-226)</summary>
+        public HexCoord? FoeTo { get; internal set; }
+        public HexCoord? SelfTo { get; internal set; }
+        /// <summary>함께 다친 다른 부대 (규칙서 RL-227)</summary>
+        public IReadOnlyList<Splash> Splash { get; internal set; } = System.Array.Empty<Splash>();
         /// <summary>밀릴 곳이 없어 더 다쳤는지</summary>
         public bool Crushed { get; internal set; }
         public bool Bound { get; internal set; }

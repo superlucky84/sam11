@@ -283,6 +283,7 @@ namespace Sam11.View
                 reply.Damage = (hold ? "반드시 맞음 " : "맞으면 ") + $"−{f.Damage:N0}" + (f.Kills ? " (무너짐)" : "");
                 reply.After = response == Response.Yield ? "빗나가면 한 칸 물러남" : (f.Silenced ? "빗나갈 때만 반격 " : "반격 ") + Words.Counter(f);
                 string effect = string.Join(", ", Words.Effects(f));
+                if (f.Splash.Count > 0) effect += (effect.Length > 0 ? ", " : "") + Words.Together(view, f);
                 if (effect.Length > 0) reply.Effect = hold ? effect : "맞으면 " + effect;
                 if (response == _natural) reply.Tag = $"{leader}의 뜻";
                 return reply;
@@ -303,6 +304,8 @@ namespace Sam11.View
             _paint.Set(foe.Coord, Mark.Target);
             _paint.Set(mine.Coord, Mark.Select);
             if (forecasts.Select(f => f.YieldTo).FirstOrDefault(c => c.HasValue) is HexCoord back) _paint.Set(back, Mark.Plan);
+            _director.Unguide();
+            Foresee(view, forecasts, foe.Coord, mine.Coord);
             _director.Confront(foe.Id, mine.Id);
         }
 
@@ -475,6 +478,29 @@ namespace Sam11.View
             _hud.ShowTurn("진행 중", new (string, string, Color, Action)[0], new List<Choice>(), "빨리 넘기기", () => Hurry = true);
         }
 
+        /// <summary>전법이 맞으면 누가 어느 칸으로 가고 누가 함께 다치는지 칸과 화살표로 보인다 (규칙서 RL-226, RL-227).</summary>
+        private void Foresee(FactionView view, IReadOnlyList<AttackForecast> ends, HexCoord from, HexCoord at)
+        {
+            if (ends.FirstOrDefault(f => f.FoeTo.HasValue || f.SelfTo.HasValue) is AttackForecast moved)
+            {
+                if (moved.FoeTo is HexCoord thrown)
+                {
+                    if (thrown != from) _paint.Set(thrown, Mark.Hover);
+                    _director.Guide(at, thrown, View.Paint.Red);
+                }
+                if (moved.SelfTo is HexCoord gone)
+                {
+                    if (gone != at) _paint.Set(gone, Mark.Plan);
+                    _director.Guide(from, gone, View.Paint.Blue);
+                }
+            }
+            foreach (Splash hurt in ends.Take(1).SelectMany(f => f.Splash))
+            {
+                _paint.Set(view.Unit(hurt.UnitId).Coord, Mark.Target);
+                _director.Guide(at, view.Unit(hurt.UnitId).Coord, View.Paint.Red);
+            }
+        }
+
         private void Paint()
         {
             _paint.Clear();
@@ -482,6 +508,7 @@ namespace Sam11.View
             // 부대를 움직이려 하거나 적 성을 눌렀으면 성의 화살이 닿는 칸을 보여 준다 (규칙서 RL-403).
             KnownCastle looked = _target.HasValue ? _view.CastleOn(_target.Value) : null;
             bool Open(HexCoord c) => _view.CastleOn(c) == null && _view.WorkOn(c)?.Kind != WorkKind.Tower && Movement.TerrainCost(_view.Map[c], Walker) != Movement.Impassable;
+            _director.Unguide();
             // 지으려는 탑이나 누른 탑은 그 탑의 화살이 닿는 칸만 보여 준다.
             HexCoord? tower = _target.HasValue && (_build == WorkKind.Tower || _build == null && _view.WorkOn(_target.Value)?.Kind == WorkKind.Tower) ? _target : null;
             if (tower.HasValue) foreach (HexCoord cell in Hex.Spiral(tower.Value, (int)_view.Rules.Siege.ShotRange).Where(c => _view.Map.Contains(c) && Open(c))) _paint.Warn(cell);
@@ -515,11 +542,10 @@ namespace Sam11.View
             if (mine != null && !mine.Own.Acted && _target.HasValue && SpotFor(mine, _target.Value) is HexCoord spot)
             {
                 if (spot != mine.Coord) _paint.Set(spot, _build.HasValue ? Mark.Move : Mark.Plan);
-                // 전법으로 밀어낼 칸을 미리 보여 준다.
+                // 전법이 맞으면 누가 어디로 가고 누가 함께 다치는지 미리 보여 준다 (규칙서 RL-226, RL-227).
                 FactionView there = _view.WithUnitAt(mine.Id, spot);
                 KnownUnit foe = there.UnitOn(_target.Value);
-                HexCoord? pushed = foe == null ? null : there.PreviewAttack(there.Unit(mine.Id), foe, Way(mine, foe)).Select(f => f.PushTo).FirstOrDefault(c => c.HasValue);
-                if (pushed.HasValue) _paint.Set(pushed.Value, Mark.Hover);
+                if (foe != null) Foresee(there, there.PreviewAttack(there.Unit(mine.Id), foe, Way(mine, foe)), spot, foe.Coord);
             }
             if (_target.HasValue) _paint.Set(_target.Value, _view.UnitOn(_target.Value) != null ? Mark.Target : Mark.Hover);
             if (_target.HasValue && _build == WorkKind.Chain && _view.NarrowAt(_target.Value) is Narrow narrow)
@@ -843,7 +869,10 @@ namespace Sam11.View
                             Show();
                         },
                     };
-                    card.Ways.Add(("공격 방법", mine.Profile.Tactics.Prepend(null).Select(Method).ToList()));
+                    card.Ways.Add(("공격 방법", mine.Profile.Tactics.Prepend(null).Select(Method).Concat(mine.Profile.Locked.Select(t => new Choice
+                    {
+                        Text = t.Name, Blocked = $"{Words.Of(t.Branch)} 적성이 {t.Aptitude} 이상인 장수가 있어야 합니다.",
+                    })).ToList()));
                     if (way != null) card.Ways.Add((way.Summary, new List<Choice>()));
                 }
                 HexCoord? spot = busy == null ? _view.SpotAgainst(mine, enemy, way) : null;

@@ -498,7 +498,7 @@ namespace Sam11.Core.Tests
             (Battle battle, UnitAttacked hit) = Land("cavalry_surge", Response.Counter, Facing);
             FactionView view = battle.ViewFor("wei");
             Assert.AreEqual(TestBattle.At(7, 7), view.Unit("lu-1").Coord, "한 칸 밀려난다");
-            Assert.AreEqual(TestBattle.At(7, 7), hit.PushedTo.Value);
+            Assert.AreEqual(TestBattle.At(7, 7), hit.FoeTo.Value);
             Assert.IsFalse(hit.Countered, "밀려나 반격이 닿지 않는다");
             Assert.AreEqual(80 - 15 + 3, view.Unit("wei-1").Morale, "기력을 쓰고, 통하면 조금 오른다");
 
@@ -580,8 +580,8 @@ namespace Sam11.Core.Tests
             Battle battle = TestBattle.Start(1, units);
             battle.EndTurn().Do();
             FactionView view = battle.ViewFor("lu");
-            Assert.AreEqual("cavalry_surge lu_bu_peerless", string.Join(" ", view.Unit("lu-1").Profile.Tactics.Select(t => t.Id)));
-            Assert.AreEqual("cavalry_surge", string.Join(" ", view.Unit("lu-2").Profile.Tactics.Select(t => t.Id)));
+            Assert.AreEqual("cavalry_surge cavalry_cross lu_bu_peerless", string.Join(" ", view.Unit("lu-1").Profile.Tactics.Select(t => t.Id)));
+            Assert.AreEqual("cavalry_surge cavalry_cross", string.Join(" ", view.Unit("lu-2").Profile.Tactics.Select(t => t.Id)));
             StringAssert.Contains("기력이 90", battle.Act("lu-1", UnitAction.Attack("wei-1", "lu_bu_peerless")).Error);
             Assert.IsFalse(battle.Act("lu-2", UnitAction.Attack("wei-1", "lu_bu_peerless")).Ok);
             Assert.AreEqual(80, battle.ViewFor("lu").Unit("lu-1").Morale, "못 쓰면 기력도 그대로다");
@@ -602,7 +602,7 @@ namespace Sam11.Core.Tests
                 AttackForecast f = before.PreviewAttack(foe, mine, foe.Profile.Tactics[0]).Single(x => x.Response == response);
                 UnitAttacked hit = Land("cavalry_surge", response, Facing).Event;
                 Assert.AreEqual(f.Damage, hit.Damage, response.ToString());
-                Assert.AreEqual(f.PushTo, hit.PushedTo, response.ToString());
+                Assert.AreEqual(f.FoeTo, hit.FoeTo, response.ToString());
                 if (hit.CounterDamage > 0) Assert.AreEqual(f.CounterDamage, hit.CounterDamage, response.ToString());
             }
         }
@@ -1083,7 +1083,7 @@ namespace Sam11.Core.Tests
             KnownUnit mine = shore.Unit("wei-1"), foe = shore.Unit("lu-1");
             Tactic push = mine.Profile.Tactics.First(t => t.Push);
             AttackForecast hit = shore.PreviewAttack(mine, foe, push).First(f => f.Response == Response.Counter);
-            Assert.IsTrue(hit.Crushed && !hit.PushTo.HasValue, "등 뒤가 물이면 물러날 곳이 없다");
+            Assert.IsTrue(hit.Crushed && !hit.FoeTo.HasValue, "등 뒤가 물이면 물러날 곳이 없다");
             foreach (HexCoord? to in shore.PreviewAttack(mine, foe).Select(f => f.YieldTo).Where(c => c.HasValue))
                 Assert.IsFalse(shore.Afloat(to.Value));
         }

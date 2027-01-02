@@ -28,20 +28,37 @@ namespace Sam11.View
         /// <summary>대응의 얻는 것과 약점 (규칙서 RL-211). 전법에 막히면 그 이유를 적는다.</summary>
         public static string About(Response response, Tactic tactic) =>
             response == Response.Yield && tactic?.Chase == true ? "이 전법은 따라잡는다"
-            : response == Response.Hold && tactic?.Pierce == true ? "이 전법은 지켜도 뚫린다" : Meanings[(int)response];
+            : response == Response.Hold && tactic?.Pierce == true ? "이 전법은 지켜도 뚫린다"
+            : response == Response.Hold && tactic?.Shift == Shift.Pull ? "이 전법은 지켜도 끌려간다"
+            : response == Response.Counter && tactic?.Shift == Shift.Pass ? "지나간 뒤라 반격이 닿지 않는다" : Meanings[(int)response];
 
         /// <summary>전법이 맞으면 생기는 일 (규칙서 RL-222)</summary>
         public static IEnumerable<string> Effects(AttackForecast f)
         {
             if (f.Tactic == null) yield break;
-            if (f.PushTo.HasValue) yield return f.FollowTo.HasValue ? "밀려나고 자리를 뺏김" : "한 칸 밀려남";
-            else if (f.Crushed) yield return "밀릴 곳이 없어 더 다침";
-            else if (f.Tactic.Push) yield return "밀려나지 않음";
+            if (f.Tactic.Shift != Shift.None) yield return Moved(f);
             if (f.Binds) yield return "발이 묶임";
             if (f.Opens) yield return "틈이 생김";
             if (f.Shock > 0) yield return $"기력 −{f.Shock}";
             if (f.Tactic.Awe > 0) yield return $"옆 부대 기력 −{f.Tactic.Awe}";
             if (f.ConfuseChance > 0) yield return $"혼란 {Percent(f.ConfuseChance)}";
+        }
+
+        /// <summary>그 부대와 함께 다칠 부대 (규칙서 RL-227)</summary>
+        public static string Together(FactionView view, AttackForecast f) =>
+            "함께 다침: " + string.Join(", ", f.Splash.Select(s => $"{view.Unit(s.UnitId).Name} −{s.Damage:N0}{(s.Troops == 0 ? " 무너짐" : "")}"));
+
+        /// <summary>전법이 자리를 어떻게 바꾸는지 (규칙서 RL-226). 굳게 지켜서, 또는 갈 칸이 없어서 그대로일 수도 있다.</summary>
+        private static string Moved(AttackForecast f)
+        {
+            bool held = f.Response == Response.Hold;
+            switch (f.Tactic.Shift)
+            {
+                case Shift.Pull: return f.FoeTo.HasValue ? "한 칸 끌려옴" : "물러설 칸이 없어 끌어오지 못함";
+                case Shift.Swap: return f.FoeTo.HasValue ? "서로 자리가 바뀜" : held ? "비켜 주지 않음" : "설 수 없는 땅이라 자리가 바뀌지 않음";
+                case Shift.Pass: return f.SelfTo.HasValue ? "뚫고 바로 뒤 칸으로 나감" : held ? "뚫지 못함" : "뒤가 막혀 지나가지 못함";
+                default: return f.FoeTo.HasValue ? f.SelfTo.HasValue ? "밀려나고 자리를 뺏김" : "한 칸 밀려남" : f.Crushed ? "밀릴 곳이 없어 더 다침" : "밀려나지 않음";
+            }
         }
 
         public static string Cost(Tactic tactic, int cost) =>
@@ -97,7 +114,10 @@ namespace Sam11.View
             if (any.Tactic != null)
                 foreach (IGrouping<string, AttackForecast> same in forecasts.GroupBy(f => string.Join(", ", Effects(f))))
                     yield return (same.Count() == forecasts.Count ? "맞으면 " : string.Join("·", same.Select(f => Of(f.Response.Value))) + "면 ") + same.Key;
-            if (forecasts.Any(f => f.Silenced)) yield return "맞아서 밀려나면 반격하지 못합니다.";
+            if (any.Splash.Count > 0) yield return "맞으면 " + Together(view, any);
+            else if (any.Tactic?.Line > 0) yield return "바로 뒤에 선 적이 없어 노린 부대만 찌릅니다.";
+            else if (any.Tactic?.Spread > 0) yield return "옆에 붙어 선 적이 없어 노린 부대만 맞습니다.";
+            if (forecasts.Any(f => f.Silenced)) yield return any.Tactic.Shift == Shift.Pass ? "뚫고 지나가면 반격하지 못합니다." : "맞아서 밀려나면 반격하지 못합니다.";
             if (any.Likelihood == null) yield return "적장의 기질을 알아내면 가능성이 보입니다.";
         }
 

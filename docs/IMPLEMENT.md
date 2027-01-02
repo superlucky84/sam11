@@ -24,13 +24,14 @@
 
 ## Phase 22 — 나라 살림과 전쟁 잇기 (진행 중)
 
-Refs: RQ-21, RQ-25, RQ-36, RQ-38, RQ-40, RQ-41, RQ-42, RQ-46, DC-22, DC-24, DC-27, DC-44, DC-54, DC-55, DC-56, M-21, M-36, M-48, M-49, M-50, M-56, M-57
+Refs: RQ-21, RQ-25, RQ-31, RQ-36, RQ-38, RQ-40, RQ-41, RQ-42, RQ-46, DC-22, DC-24, DC-27, DC-44, DC-54, DC-55, DC-56, DC-57, M-21, M-36, M-48, M-49, M-50, M-56, M-57, M-58
 
 진입 조건은 Phase 21 완료와 규칙서 4~6장 대조 완료다. 대조는 2027-01-02에 마쳤고, 자료가 없는 것은 이 게임의 규칙으로 정했다(규칙서의 "자료").
 
 - [x] Phase 22-1: 부대를 꾸려 보내고, 싸우고, 빼앗는다. 내 도시에서 부대를 꾸려 내보내면 길을 따라 행군해 복양의 싸움에 지원군으로 들어간다. 이기면 복양의 땅과 시설과 살림을 이어받고, 지거나 물러나면 돌아와 다시 칠 수 있다. 병사의 기력과 훈련을 더한다(RL-430~444).
 - [x] Phase 22-2: 길이 닿으면 도시, 관문, 항구 어디든 친다(사용자 결정 2027-01-02, RL-444). 전장을 그리지 않은 곳은 전국 지도의 땅에서 전장을 만든다. 싸움이 여러 곳에서 벌어져도 오갈 수 있게 하고, 길목을 얻은 부대가 다음 곳으로 나아가게 한다. 공성 병기를 만드는 병기창을 더한다(RL-446~451, DC-55).
 - [x] Phase 22-3: 다른 나라도 살림을 하고 쳐들어온다. 본 정보만으로 거점을 지키고 공격한다. 모든 나라에 장수를 두고, 다가오는 부대와 남의 싸움을 지도에 보이고, 멸망과 통일로 한 판을 끝낸다(RL-450, RL-452~459, DC-56).
+- [x] Phase 22-3b: 전법을 보강한다(사용자 요청 2027-01-02). 극병의 끌어오기를 비롯해 병과마다 둘째 전법을 두고, 전법마다 다른 몸짓과 붓자국 효과를 보인다(RL-203, RL-226, RL-227, DC-57).
 - [ ] Phase 22-4: 도시 사이의 수송과 먼 도시를 군단으로 묶어 맡기기(RL-605)의 범위를 정하고 만든다.
 - [ ] Phase 22-5: 저장하고 이어 하기. 저장과 복원, 같은 시드와 명령의 결과가 같은지 시험한다.
 - [ ] Phase 22-6: 규칙서를 세 파일로 나눈다. 사용자가 전투를 해 본 뒤 웹판 코드와 웹판용 도구 설정을 저장소에서 지운다.
@@ -165,7 +166,7 @@ Files:
 - **전장의 균형** (300판, AI끼리): 복양 34/66(전에는 37/63), 호로관 55/45, 연진 58/42, 낙양 54/46. 이기기 어려워진 부대가 물러나게 되어 복양만 조금 바뀌었다.
 - **속도** (M4, 2880×1790, 담채): 40턴을 이어 재면 한 턴은 대개 6~120ms다. 길을 처음 만드는 첫 턴과, 땅의 주인이 바뀌어 지도를 다시 칠하는 턴은 0.2~0.3초다. 복양 전장 59.3, 느린 1%는 49.7 FPS. 전국 지도 52.2, 허창 전장 60.0 FPS.
 - **아직**: 나라 AI는 병기창을 짓지 않아 충차와 정란을 쓰지 않는다. 외교가 없어 이로우면 누구든 친다(13장). 새 장수의 초상화는 Phase 25에서 채운다.
-- **확인**: 명령줄 시험 216개, Unity 시험 /private/tmp/claude-501/s/939290773581/scratchpad/d223.py개 통과. M4 앱에서 유표군이 허창으로 쳐들어오는 것을 미리 보고, 전장에서 지키고, 성문으로 부대를 더 내보내고, 적의 지원군이 오는 것을 보았다. 사람이 하는 차례대로 [진행]을 되풀이해 60턴과 50턴을 이어 해 멈추지 않는 것과, 멸망 창과 둘러보기를 확인했다. 통일 창은 엔진 시험으로만 확인했다. 지키는 재미와 세기는 사용자가 볼 것(M-57).
+- **확인**: 명령줄 시험 216개, Unity 시험 288개 통과. M4 앱에서 유표군이 허창으로 쳐들어오는 것을 미리 보고, 전장에서 지키고, 성문으로 부대를 더 내보내고, 적의 지원군이 오는 것을 보았다. 사람이 하는 차례대로 [진행]을 되풀이해 60턴과 50턴을 이어 해 멈추지 않는 것과, 멸망 창과 둘러보기를 확인했다. 통일 창은 엔진 시험으로만 확인했다. 지키는 재미와 세기는 사용자가 볼 것(M-57).
 
 Files:
 - `art/build.py` (modified)
@@ -226,6 +227,55 @@ Files:
 - `unity/Packages/com.sam11.core/Tests/CampaignTests.cs` (modified)
 - `unity/Packages/com.sam11.core/Tests/FrontTests.cs` (modified)
 - `unity/Packages/com.sam11.core/Tests/RivalTests.cs` (added)
+
+### Phase 22-3b 결과 (2027-01-03)
+
+- **둘째 전법 다섯**: 기병 가로지르기(뚫고 뒤 칸으로 나감), 창병 꿰뚫기(뒤에 선 적도 찌름), 극병 걸어 당기기(한 칸 끌어옴, 굳게 지켜도 끌려감), 노병 화살비(옆에 붙어 선 적도 맞음), 검병 파고들기(자리를 맞바꿈). 그 병과 적성이 A 이상인 장수가 주장이나 부장에 있어야 쓴다. 모자라면 단추가 흐리게 보이고 이유가 적힌다.
+- **전법마다 다른 몸짓**: 기병은 물러섰다가 달려들고, 창병은 나란히 밀거나 길게 찌르고, 극병은 발밑을 쓸거나 걸어서 뒷걸음친다. 노병은 낮고 곧게 쏘거나 하늘로 세 번 쏘고, 검병은 두 번 베거나 적을 지나쳐 돌아선다. 궤적은 먹과 흰 붓자국으로 그리고, 부딪칠 때 먹이 튀며 화면이 조금 흔들린다. 장수 전법은 금빛이다. 하나에 2.5~4초다.
+- **미리 보기**: 전법을 고르면 누가 어느 칸으로 가는지 화살표로 보이고, 함께 다칠 부대의 이름과 피해가 나온다. 적이 쓸 때의 대응 창에서도 같다.
+- **밀려나는 모습**: 밀리거나 끌려가는 부대가 등을 보이지 않고 적을 본 채 물러난다. 뒤로 돌 때 병사들이 한가운데로 뭉치던 것도 고쳤다.
+- **맑은 담채**: 사용자가 담채가 뿌옇다고 했다. 재 보니 땅의 가운데 밝기(0~255)가 사실 화풍에서는 104~124인데 담채에서는 166~180이었다. 이제 135~151이다. 수묵과 사실은 그대로다.
+- **전장의 균형** (300판, AI끼리): 복양 32/68(전에는 34/66), 호로관 46/54(55/45), 연진 64/36(58/42), 낙양 61/39(54/46). AI도 새 전법을 쓴다. 처음에는 화살비가 너무 세서 낮췄다.
+- **천하** (4판 300턴, 모두 AI): 멈추지 않는다.
+- **속도** (M4, 2880×1790, 담채): 복양 평균 62.0, 느린 1%는 56.9 FPS. 전국 지도 53.0 FPS.
+- **아직**: 배 위에서는 전과 같이 노병의 전법만 쓴다. 이름난 장수의 전법은 아직 네 명뿐이다. 전법 때의 얼굴 연출은 정하지 않았다.
+- **확인**: 명령줄 시험 227개, Unity 시험 299개 통과. M4 앱에서 시험용 전장을 만들어 기본 전법 열과 장수 전법 둘을 이어 찍어 보았고, 싸움을 찾아가며 40턴을 이어 해 멈추지 않는 것을 확인했다. 보는 재미와 길이는 사용자가 볼 것(M-58).
+
+Files:
+- `core-tests/Balance.cs` (modified)
+- `docs/DESIGN.md` (modified)
+- `docs/IMPLEMENT.md` (modified)
+- `docs/MANUAL_TEST_CHECKLIST.md` (modified)
+- `docs/REQUIREMENTS.md` (modified)
+- `docs/RULES.md` (modified)
+- `handsoff.md` (modified)
+- `unity/Assets/Art/Resources/Shaders/Arrow.shader` (modified)
+- `unity/Assets/Art/Resources/Shaders/Ink.shader` (modified)
+- `unity/Assets/Art/Resources/Shaders/Stroke.shader` (added)
+- `unity/Assets/Scripts/View/Arrows.cs` (modified)
+- `unity/Assets/Scripts/View/Brushwork.cs` (modified)
+- `unity/Assets/Scripts/View/CameraRig.cs` (modified)
+- `unity/Assets/Scripts/View/CommandDesk.cs` (modified)
+- `unity/Assets/Scripts/View/DevCapture.cs` (modified)
+- `unity/Assets/Scripts/View/Director.cs` (modified)
+- `unity/Assets/Scripts/View/Maneuvers.cs` (added)
+- `unity/Assets/Scripts/View/SoldierMotion.cs` (modified)
+- `unity/Assets/Scripts/View/Strokes.cs` (added)
+- `unity/Assets/Scripts/View/Troops.cs` (modified)
+- `unity/Assets/Scripts/View/Words.cs` (modified)
+- `unity/Assets/StreamingAssets/Data/rules.json` (modified)
+- `unity/Assets/StreamingAssets/Data/tactics.json` (modified)
+- `unity/Packages/com.sam11.core/Runtime/AutoPilot.cs` (modified)
+- `unity/Packages/com.sam11.core/Runtime/Battle.cs` (modified)
+- `unity/Packages/com.sam11.core/Runtime/Battlefield.cs` (modified)
+- `unity/Packages/com.sam11.core/Runtime/Combat.cs` (modified)
+- `unity/Packages/com.sam11.core/Runtime/Events.cs` (modified)
+- `unity/Packages/com.sam11.core/Runtime/FactionView.cs` (modified)
+- `unity/Packages/com.sam11.core/Runtime/GameData.cs` (modified)
+- `unity/Packages/com.sam11.core/Runtime/Rules.cs` (modified)
+- `unity/Packages/com.sam11.core/Tests/BattleTests.cs` (modified)
+- `unity/Packages/com.sam11.core/Tests/TacticTests.cs` (added)
+- `unity/Packages/com.sam11.core/Tests/TrailTests.cs` (modified)
 
 ## Phase 23 — 지형과 불, 계략 (예정)
 

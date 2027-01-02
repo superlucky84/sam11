@@ -8,7 +8,7 @@ using UnityEngine;
 namespace Sam11.View
 {
     /// <summary>엔진이 낸 사건을 차례로 움직여 보여 준다. 규칙은 계산하지 않는다 (DC-24).</summary>
-    public sealed class Director : IDisposable
+    public sealed partial class Director : IDisposable
     {
         private sealed class Actor
         {
@@ -162,6 +162,7 @@ namespace Sam11.View
             }
             foreach (Squad squad in _leaving) squad.Draw(eye);
             _arrows.Draw();
+            _strokes.Render();
             _marks.Draw();
         }
 
@@ -169,6 +170,7 @@ namespace Sam11.View
 
         public IEnumerator Play(IReadOnlyList<BattleEvent> events)
         {
+            Unguide();
             foreach (BattleEvent e in events)
             {
                 if (e.Text != null) _hud.Log(e.Text, e is UnitRouted || e is CastleFell ? Hud.Red : e is Told ? Hud.Blue : (Color?)null);
@@ -368,80 +370,27 @@ namespace Sam11.View
         {
             Actor a = _actors[e.AttackerId], d = _actors[e.DefenderId];
             Confront(e.AttackerId, e.DefenderId);
+            _hud.Rise(Above(d), e.Response.HasValue ? Words.Of(e.Response.Value) : "대응 못 함", Hud.Blue, 18);
             if (e.Tactic != null)
             {
-                _hud.Rise(Above(a), e.Tactic.Name + "!", Hud.Gold, e.Tactic.OfficerId == null ? 28 : 38);
-                yield return new WaitForSeconds(.75f);
+                yield return Maneuver(e, a, d);
+                yield break;
             }
             bool near = Hex.Distance(a.Cell, d.Cell) == 1, shoot = a.Branch.Shoots();
-            _hud.Rise(Above(d), e.Response.HasValue ? Words.Of(e.Response.Value) : "대응 못 함", Hud.Blue, 18);
             Strike(a, near && !shoot);
             if (e.Countered) Strike(d, near && !d.Branch.Shoots());
             else d.Squad.Pose(Act.Guard, Act.Guard, 0, 0);
             yield return new WaitForSeconds(shoot ? .35f : .8f);
             List<Vector3> aim = d.Squad.Places();
-            if (e.YieldedTo.HasValue)
-            {
-                d.Cell = e.YieldedTo.Value;
-                d.Squad.Width = Room(d.Cell);
-                d.Squad.Move(Field.Center(d.Cell), YawTo(Field.Center(d.Cell), a.Squad.Centre));
-            }
+            Aside(e, a, d);
             if (shoot) yield return new WaitForSeconds(_arrows.Volley(a.Squad.Archers(), aim) - .2f);
-
-            if (e.Hit)
-            {
-                d.Squad.Shrink(e.DefenderTroops);
-                ShowTroops(d, e.DefenderTroops);
-                _hud.Rise(Above(d), (e.Crit ? "회심! " : "") + $"−{e.Damage:N0}", e.Crit ? Hud.Gold : Hud.Red, e.Crit ? 30 : 24);
-                if (e.Tactic != null) yield return Suffer(e, a, d);
-            }
-            else _hud.Rise(Above(d), "빗나감", Hud.Paper, 26);
+            Land(e, a, d, default, default, null, 0);
             yield return new WaitForSeconds(.45f);
-            if (e.Countered)
-            {
-                if (d.Branch.Shoots()) yield return new WaitForSeconds(_arrows.Volley(d.Squad.Archers(), a.Squad.Places()) - .2f);
-                a.Squad.Shrink(e.AttackerTroops);
-                ShowTroops(a, e.AttackerTroops);
-                _hud.Rise(Above(a), e.CounterDamage > 0 ? $"반격 −{e.CounterDamage:N0}" : "반격 빗나감", e.CounterDamage > 0 ? Hud.Red : Hud.Paper, 20);
-            }
+            yield return Return(e, a, d);
             yield return new WaitForSeconds(.75f);
             a.Squad.Pose(Act.Guard, Act.Guard, 0, 0);
             d.Squad.Pose(Act.Guard, Act.Guard, 0, 0);
-        }
-
-        /// <summary>맞은 전법의 효과를 보여 준다.</summary>
-        private IEnumerator Suffer(UnitAttacked e, Actor a, Actor d)
-        {
-            var effects = new List<string>();
-            if (e.PushedTo.HasValue)
-            {
-                effects.Add("밀려남");
-                d.Cell = e.PushedTo.Value;
-                d.Squad.Width = Room(d.Cell);
-                d.Squad.Move(Field.Center(d.Cell), YawTo(Field.Center(d.Cell), a.Squad.Centre));
-            }
-            if (e.FollowedTo.HasValue)
-            {
-                a.Cell = e.FollowedTo.Value;
-                a.Squad.Width = Room(a.Cell);
-                a.Squad.Move(Field.Center(a.Cell), YawTo(Field.Center(a.Cell), Field.Center(d.Cell)));
-            }
-            if (e.Crushed) effects.Add("부딪힘");
-            if (e.Tactic.Bind && e.Bound)
-            {
-                effects.Add("발이 묶임");
-                AddState(d, Marks.Bound);
-            }
-            if (e.Tactic.Open && e.Opened)
-            {
-                effects.Add("틈");
-                AddState(d, Marks.Opened);
-            }
-            if (e.Shock > 0) effects.Add($"기력 −{e.Shock}");
-            if (effects.Count == 0) yield break;
-            yield return new WaitForSeconds(.55f);
-            _hud.Rise(Above(d) + Vector3.down * 3, string.Join(" · ", effects), Hud.Gold, 18);
-            foreach (string id in e.Awed) _hud.Rise(Above(_actors[id]), $"겁먹음 · 기력 −{e.Tactic.Awe}", Hud.Gold, 15);
+            d.Squad.Backing = false;
         }
 
         /// <summary>가까이 붙는 병과는 앞으로 나가 부딪치고, 노병은 제자리에서 쏜다.</summary>
@@ -637,6 +586,7 @@ namespace Sam11.View
             foreach (Actor actor in _actors.Values) actor.Squad.Dispose();
             foreach (Squad squad in _leaving) squad.Dispose();
             _arrows.Dispose();
+            _strokes.Dispose();
             _marks.Dispose();
         }
     }

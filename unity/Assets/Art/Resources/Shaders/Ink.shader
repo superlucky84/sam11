@@ -8,6 +8,8 @@ Shader "Sam11/Ink"
         _Stroke ("붓선의 짙기", Float) = 1
         _Wide ("전국 지도를 보는 정도", Float) = 0
         _Reach ("보고 있는 거리(m)", Float) = 120
+        _Tone ("가장 어두운 농담, 이보다 밝으면 종이의 빛깔, 중간 밝기의 굽음(작을수록 밝다)", Vector) = (.09, .64, .76, 0)
+        _Mist ("먼 곳이 종이로 사라지는 정도", Float) = .78
     }
     SubShader
     {
@@ -22,7 +24,8 @@ Shader "Sam11/Ink"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/DeclareNormalsTexture.hlsl"
 
             TEXTURE2D(_Noise);
-            float _Chroma, _Wash, _Stroke, _Wide, _Reach;
+            float _Chroma, _Wash, _Stroke, _Wide, _Reach, _Mist;
+            float3 _Tone;
             #define WATER -1.0
 
             // 큰 얼룩, 잔 얼룩, 능선, 알갱이
@@ -158,7 +161,7 @@ Shader "Sam11/Ink"
                 [branch] if (troop + flag > 0) c = Dab(uv, pixel * unit * lerp(.7, 1.0, near) * (1 - .5 * troop - .7 * flag), blot.b * 4);
                 else c = SAMPLE_TEXTURE2D_X_LOD(_InkDabs, sampler_LinearClamp, uv, 0).rgb;
                 float light = dot(c, float3(.30, .59, .11));
-                float tone = .09 + .91 * pow(smoothstep(-.02, .64, light), .76);   // 밝은 땅은 종이에 가깝게
+                float tone = _Tone.x + .91 * pow(smoothstep(-.02, _Tone.y, light), _Tone.z);   // 밝은 땅은 종이에 가깝게
                 // 얕은 물은 먹빛으로, 깊은 물은 종이의 여백으로 남긴다.
                 float deep = sky ? 0 : smoothstep(0, 9, WATER - world.y);
                 bool wet = !sky && world.y < WATER;
@@ -178,7 +181,7 @@ Shader "Sam11/Ink"
 
                 painted = lerp(painted, black * .8, saturate(ink) * .85);
                 // 먼 곳은 종이의 여백으로 사라진다.
-                float fade = smoothstep(1.5, 4.2, away / max(_Reach, 1) + (blot.r - .5) * .9) * (1 - _Wide) * .78;
+                float fade = smoothstep(1.5, 4.2, away / max(_Reach, 1) + (blot.r - .5) * .9) * (1 - _Wide) * _Mist;
                 painted = lerp(painted, paper * .98, sky ? 0 : fade);
                 // ── 종이 결 ── 종이는 화면에 붙어 있다.
                 float4 fibre = Grain(at / unit / 610), dust = Grain(at.yx / unit / 250 + .37);

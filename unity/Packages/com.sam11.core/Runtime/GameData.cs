@@ -44,7 +44,23 @@ namespace Sam11.Core
         public JsonValue Params;
     }
 
-    /// <summary>전법 (규칙서 RL-203, RL-221~223). 정해진 효과를 골라 조합한다 (DC-39).</summary>
+    /// <summary>전법이 맞았을 때 자리를 바꾸는 방법 (규칙서 RL-222, RL-226)</summary>
+    public enum Shift
+    {
+        None,
+        /// <summary>적을 한 칸 밀어낸다.</summary>
+        Push,
+        /// <summary>밀어낸 자리로 들어간다.</summary>
+        Shove,
+        /// <summary>한 칸 물러서며 내가 있던 칸으로 끌어온다.</summary>
+        Pull,
+        /// <summary>적과 자리를 맞바꾼다.</summary>
+        Swap,
+        /// <summary>적을 지나 바로 뒤 칸으로 나간다.</summary>
+        Pass,
+    }
+
+    /// <summary>전법 (규칙서 RL-203, RL-221~227). 정해진 효과를 골라 조합한다 (DC-39, DC-57).</summary>
     public sealed class Tactic
     {
         public string Id;
@@ -58,10 +74,11 @@ namespace Sam11.Core
         public int MinMorale;
         /// <summary>일반 공격에 견준 피해</summary>
         public double Power;
-        /// <summary>한 칸 밀어낸다.</summary>
-        public bool Push;
-        /// <summary>밀어낸 자리로 들어간다.</summary>
-        public bool Follow;
+        public Shift Shift;
+        /// <summary>적을 뒤로 밀어내는 전법인지. 밀릴 곳이 없으면 더 다친다.</summary>
+        public bool Push => Shift == Shift.Push || Shift == Shift.Shove;
+        /// <summary>이 병과 적성부터 쓴다 (규칙서 RL-203).</summary>
+        public Aptitude Aptitude;
         public bool Bind;
         public bool Open;
         /// <summary>흘려 물러나도 맞을 확률이 줄지 않는다.</summary>
@@ -73,6 +90,8 @@ namespace Sam11.Core
         /// <summary>맞은 부대 옆의 적 부대가 잃는 기력</summary>
         public int Awe;
         public double Confuse;
+        /// <summary>바로 뒤의 적 부대와, 옆에 붙은 적 부대 모두가 받는 피해의 비율 (규칙서 RL-227)</summary>
+        public double Line, Spread;
     }
 
     public sealed class OfficerStats
@@ -258,8 +277,11 @@ namespace Sam11.Core
             Dictionary<string, Officer> byId = Index(officers, o => o.Id, "장수", errors);
             Index(data.Tactics, t => t.Id, "전법", errors);
             foreach (Branch branch in Engines.Soldiers)
-                if (data.Tactics.Count(t => t.Branch == branch && t.OfficerId == null) != 1)
-                    errors.Add($"병과 {branch}: 기본 전법은 하나여야 한다");
+            {
+                List<Tactic> basics = data.Tactics.Where(t => t.Branch == branch && t.OfficerId == null).ToList();
+                if (basics.Count != 2 || basics[0].Aptitude != Aptitude.C || basics[1].Aptitude == Aptitude.C)
+                    errors.Add($"병과 {branch}: 기본 전법은 누구나 쓰는 것과 적성이 있어야 쓰는 것 둘이어야 한다");
+            }
             foreach (Tactic tactic in data.Tactics.Where(t => t.OfficerId != null && !byId.ContainsKey(t.OfficerId)))
                 errors.Add($"전법 {tactic.Id}: 모르는 장수 {tactic.OfficerId}");
             data.Scenario = ReadScenario(JsonValue.Parse(readFile(scenarioFile)), byId, errors);
@@ -314,8 +336,8 @@ namespace Sam11.Core
                 MoraleCost = cost,
                 MinMorale = json.Find("minMorale")?.AsInt ?? cost,
                 Power = json["power"].AsDouble,
-                Push = Has("push"),
-                Follow = Has("follow"),
+                Shift = json.Find("shift") is JsonValue shift ? ReadEnum<Shift>(shift) : Shift.None,
+                Aptitude = json.Find("aptitude") is JsonValue skill ? ReadEnum<Aptitude>(skill) : Aptitude.C,
                 Bind = Has("bind"),
                 Open = Has("open"),
                 Chase = Has("chase"),
@@ -323,6 +345,8 @@ namespace Sam11.Core
                 Shock = Amount("shock"),
                 Awe = Amount("awe"),
                 Confuse = json.Find("confuse")?.AsDouble ?? 0,
+                Line = json.Find("line")?.AsDouble ?? 0,
+                Spread = json.Find("spread")?.AsDouble ?? 0,
             };
         }
 

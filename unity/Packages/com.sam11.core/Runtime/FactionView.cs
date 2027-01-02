@@ -338,14 +338,27 @@ namespace Sam11.Core
         private double Gain(KnownUnit attacker, KnownUnit defender, AttackForecast f) =>
             Math.Min(1, f.ExpectedDamage / defender.Troops) + (f.Kills ? f.HitChance * .5 : 0)
             - Math.Min(1, f.ExpectedCounter / attacker.Troops) - (f.CounterDamage >= attacker.Troops ? f.CounterChance * .5 : 0)
-            + f.HitChance * f.Effects * Rules.Tactic.AutoEffect;
+            + f.HitChance * (f.Effects * Rules.Tactic.AutoEffect + Ground(attacker, defender, f) * Rules.Tactic.AutoGround + f.Splash.Sum(s => (double)s.Damage / (s.Damage + s.Troops) + (s.Troops == 0 ? .5 : 0)));
+
+        /// <summary>자리를 바꿔 얻는 것이 효과 몇 개 몫인지 (규칙서 RL-226). 적은 내 편 사이나 제 거점 밖에, 나는 적과 화살에서 먼 곳에 있을수록 좋다.</summary>
+        private double Ground(KnownUnit unit, KnownUnit enemy, AttackForecast f)
+        {
+            if (f.Kills || !f.SelfTo.HasValue || f.Tactic.Push) return 0;
+            HexCoord self = f.SelfTo.Value, foe = f.FoeTo ?? enemy.Coord;
+            int Near(HexCoord at, bool mine) => Units.Count(u => u.Id != unit.Id && u.Id != enemy.Id && u.FactionId == unit.FactionId == mine && Hex.Distance(u.Coord, at) == 1);
+            bool Home(HexCoord at) => Castles.Any(c => c.FactionId == enemy.FactionId && Battlefields.Distance(at, c) == 1);
+            return .5 * (Near(foe, true) - Near(enemy.Coord, true) + Near(unit.Coord, false) - Near(self, false))
+                + (Home(enemy.Coord) ? 1 : 0) - (Home(foe) ? 1 : 0) + (CoveredBy(unit.Coord) == null ? 0 : 1) - (CoveredBy(self) == null ? 0 : 1);
+        }
 
         /// <summary>맡긴 부대와 AI가 그 적에게 쓸 전법. 기력을 아끼는 편이 나으면 null이고, 그러면 일반 공격을 한다 (규칙서 RL-221).</summary>
-        internal Tactic ChooseTactic(KnownUnit unit, KnownUnit enemy)
+        /// <param name="stay">전법으로 옮겨 가도 되는 칸. 정하지 않으면 어디든 된다.</param>
+        internal Tactic ChooseTactic(KnownUnit unit, KnownUnit enemy, Func<HexCoord, bool> stay = null)
         {
+            bool Leaves(Tactic tactic) => stay != null && PreviewAttack(unit, enemy, tactic).Any(f => f.SelfTo.HasValue && !stay(f.SelfTo.Value));
             double Value(Tactic tactic) => Combat.Average(PreviewAttack(unit, enemy, tactic), f => Gain(unit, enemy, f))
                 - (tactic == null ? 0 : Combat.TacticCost(unit, tactic) * Rules.Tactic.AutoPrice);
-            return unit.Profile.Tactics.Where(t => Combat.TacticError(this, unit, t) == null).Prepend(null).OrderByDescending(Value).First();
+            return unit.Profile.Tactics.Where(t => Combat.TacticError(this, unit, t) == null && !Leaves(t)).Prepend(null).OrderByDescending(Value).First();
         }
 
         public ConfuseForecast PreviewConfuse(KnownUnit caster, KnownUnit target) => Combat.Confuse(this, caster, target);

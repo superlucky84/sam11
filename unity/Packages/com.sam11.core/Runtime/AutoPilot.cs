@@ -121,9 +121,11 @@ namespace Sam11.Core
             /// 거점에서 한 칸 안에만 서서 닿는 적과 싸운다 (규칙서 RL-117). 관문이면 노병과 다친 부대는 안쪽에 서고,
             /// 가까이 붙어 싸우는 부대는 성한 동안 앞을 막아선다.
             /// </summary>
+            private int Room => _castle.IsPort ? PortGuard : 1;
+
             private AutoStep StandGuard()
             {
-                int room = _castle.IsPort ? PortGuard : 1;
+                int room = Room;
                 // 한 칸 더 뒤에 있으면 자리가 날 때까지 그대로 기다릴 수도 있다.
                 List<(HexCoord Coord, int Cost)> posts = _spots.Where(s => Gap(s.Coord) <= room && !_view.Afloat(s.Coord)).Select(s => (s.Coord, s.Cost)).ToList();
                 if (Gap(_unit.Coord) <= room + 1) posts.Add((_unit.Coord, 0));
@@ -249,7 +251,8 @@ namespace Sam11.Core
                 if (_nature.Trick && Combat.ConfuseError(view, self, enemy) == null
                     && view.PreviewConfuse(self, enemy).Chance >= view.Rules.Confuse.AutoMin)
                     return Step($"{Korean.Object(enemy.Name)} 계략으로 흔들려 합니다", from, UnitAction.Confuse(enemy.Id));
-                Tactic tactic = view.ChooseTactic(self, enemy);
+                // 거점을 지키는 부대는 거점에서 멀어지는 전법을 쓰지 않는다 (규칙서 RL-226).
+                Tactic tactic = view.ChooseTactic(self, enemy, _order?.Kind == OrderKind.Guard ? c => Gap(c) <= Room : (Func<HexCoord, bool>)null);
                 return Step(tactic == null ? reason : $"{reason} ({tactic.Name})", from, UnitAction.Attack(enemy.Id, tactic?.Id));
             }
 
