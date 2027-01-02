@@ -130,7 +130,8 @@ namespace Sam11.Core
     {
         public string Id { get; }
         public string Name { get; }
-        public bool IsGate { get; }
+        public bool IsPost { get; }
+        public bool IsPort { get; }
         public string FactionId { get; }
         public HexCoord Coord { get; }
         public IReadOnlyList<HexCoord> Cells { get; }
@@ -143,7 +144,8 @@ namespace Sam11.Core
         {
             Id = castle.Id;
             Name = castle.Name;
-            IsGate = castle.IsGate;
+            IsPost = castle.IsPost;
+            IsPort = castle.IsPort;
             FactionId = castle.FactionId;
             Coord = castle.Coord;
             Cells = castle.Cells;
@@ -219,16 +221,21 @@ namespace Sam11.Core
         /// 평균으로 주는 피해에서 받는 반격을 뺀 값이 큰 곳, 다른 적과 덜 맞닿는 곳, 가까운 곳 순으로 고른다.
         /// </summary>
         /// <param name="tactic">일반 공격이면 null</param>
-        public HexCoord? SpotAgainst(KnownUnit unit, KnownUnit enemy, Tactic tactic = null) => Combat.InRange(this, unit, enemy.Coord) ? unit.Coord
-            : Spots(unit, c => Hex.Distance(c, enemy.Coord) <= Combat.Reach(this, unit, c), c =>
+        public HexCoord? SpotAgainst(KnownUnit unit, KnownUnit enemy, Tactic tactic = null)
+        {
+            // 배 위에서는 쓰지 못하는 전법이 있다 (규칙서 RL-413).
+            bool Fit(HexCoord c) => tactic == null || Combat.HasFooting(this, unit, c);
+            if (Combat.InRange(this, unit, enemy.Coord) && Fit(unit.Coord)) return unit.Coord;
+            return Spots(unit, c => Hex.Distance(c, enemy.Coord) <= Combat.Reach(this, unit, c) && Fit(c), c =>
             {
                 FactionView view = WithUnitAt(unit.Id, c);
                 return Combat.Average(view.PreviewAttack(view.Unit(unit.Id), enemy, tactic), f => f.ExpectedDamage - f.ExpectedCounter);
             });
+        }
 
-        /// <summary>이번 턴에 그 거점을 칠 수 있는 자리 (규칙서 RL-115)</summary>
+        /// <summary>이번 턴에 그 거점을 칠 수 있는 자리 (규칙서 RL-115). 배에서는 함락하지 못하므로 내려서 칠 수 있으면 내린다 (RL-414).</summary>
         public HexCoord? SpotAgainst(KnownUnit unit, KnownCastle castle) => Combat.InRange(this, unit, castle) ? unit.Coord
-            : Spots(unit, c => Battlefields.Distance(c, castle) <= Combat.Reach(this, unit, c), c => 0);
+            : Spots(unit, c => Battlefields.Distance(c, castle) <= Combat.Reach(this, unit, c), c => this.Afloat(c) ? 0 : 1);
 
         private HexCoord? Spots(KnownUnit unit, Func<HexCoord, bool> near, Func<HexCoord, double> gain)
         {
@@ -268,7 +275,7 @@ namespace Sam11.Core
         {
             double Value(Tactic tactic) => Combat.Average(PreviewAttack(unit, enemy, tactic), f => Gain(unit, enemy, f))
                 - (tactic == null ? 0 : Combat.TacticCost(unit, tactic) * Rules.Tactic.AutoPrice);
-            return unit.Profile.Tactics.Where(t => Combat.TacticError(unit, t) == null).Prepend(null).OrderByDescending(Value).First();
+            return unit.Profile.Tactics.Where(t => Combat.TacticError(this, unit, t) == null).Prepend(null).OrderByDescending(Value).First();
         }
 
         public ConfuseForecast PreviewConfuse(KnownUnit caster, KnownUnit target) => Combat.Confuse(this, caster, target);

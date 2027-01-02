@@ -1,0 +1,54 @@
+{
+  "id": "yanjin",
+  "name": "연진 공방",
+  "year": 196,
+  "month": 4,
+  "decade": 2,
+  "description": "여포가 황하 북쪽의 여양에서 배를 띄워 남쪽 강둑의 연진을 친다. 조조가 모래톱과 항구를 막아선다. 우리 시나리오에 맞춘 가상의 싸움이다.",
+  "objective": {"attackerId": "lu", "castleId": "yanjin", "lastTurn": 12},
+  "focus": {"q": 7, "r": 9},
+  "mapWidth": 24,
+  "mapHeight": 19,
+  "rows": [
+    "..ff......f.......ff....",
+    "~~~~~~~~....f.......f...",
+    "~~~~~~~~~~~~~~~~~~......",
+    "~~~~~~~~~~~~~~~~~~~~~~~~",
+    "~~~~~~~~~~~~~~~~~~~~~~~~",
+    "~~~~~~~~~~~~~~~~~~~~~~~~",
+    "~~~~~~~~~~~~~~~~~~~~~~~~",
+    "~~~~~~~~~~~~~~~~~~~~~~~~",
+    "~~~~~~~~~~~~~~~~~~~~~~~~",
+    "....ssss~~~~~~~~~~~~~~~~",
+    ".f........@@@.ss..~~~~~~",
+    "ff...f....@@......f.....",
+    ".ff..ff....=....ff...f..",
+    "..f.......=.....fff...ff",
+    "f.........=...f.........",
+    "..f.......=......f......",
+    "....f.....=.....ff..f...",
+    "f.........=.........f...",
+    ".ff...f...=...f.....fff."
+  ],
+  "gates": [
+    {"id": "yanjin", "name": "연진", "hanja": "延津", "coord": {"q": 6, "r": 10}, "factionId": "wei", "troops": 11000, "defense": 7500, "maxDefense": 7500}
+  ],
+  "factions": [
+    {"id": "wei", "name": "조조군", "shortName": "조", "leaderId": "cao_cao", "color": "#2B5B84", "accentColor": "#7FB3D5", "isPlayerDefault": true},
+    {"id": "lu", "name": "여포군", "shortName": "여", "leaderId": "lu_bu", "color": "#8E2B2B", "accentColor": "#E68A8A"}
+  ],
+  "cities": [],
+  "officerIds": ["cao_cao", "guo_jia", "xiahou_yuan", "cao_ren", "li_dian", "yu_jin", "lu_bu", "chen_gong", "gao_shun", "zhang_liao", "zang_ba", "cao_xing", "song_xian", "wei_xu"],
+  "units": [
+    {"id": "wei-1", "factionId": "wei", "commanderId": "cao_cao", "deputyIds": ["guo_jia"], "branch": "bow", "troops": 6000, "morale": 80, "food": 3000, "coord": {"q": 6, "r": 12}, "facing": 1},
+    {"id": "wei-2", "factionId": "wei", "commanderId": "xiahou_yuan", "deputyIds": [], "branch": "bow", "troops": 6000, "morale": 80, "food": 3000, "coord": {"q": 4, "r": 11}, "facing": 1},
+    {"id": "wei-3", "factionId": "wei", "commanderId": "cao_ren", "deputyIds": ["li_dian"], "branch": "halberd", "troops": 6500, "morale": 80, "food": 3000, "coord": {"q": 2, "r": 11}, "facing": 2},
+    {"id": "wei-4", "factionId": "wei", "commanderId": "yu_jin", "deputyIds": [], "branch": "spear", "troops": 6000, "morale": 80, "food": 3000, "coord": {"q": 8, "r": 11}, "facing": 1},
+    {"id": "lu-1", "factionId": "lu", "commanderId": "lu_bu", "deputyIds": ["chen_gong"], "branch": "cavalry", "troops": 7000, "morale": 80, "food": 3000, "coord": {"q": 9, "r": 3}, "facing": 4},
+    {"id": "lu-2", "factionId": "lu", "commanderId": "gao_shun", "deputyIds": [], "branch": "halberd", "troops": 6500, "morale": 80, "food": 3000, "coord": {"q": 3, "r": 4}, "facing": 4},
+    {"id": "lu-3", "factionId": "lu", "commanderId": "zhang_liao", "deputyIds": [], "branch": "bow", "troops": 6000, "morale": 80, "food": 3000, "coord": {"q": 9, "r": 4}, "facing": 4},
+    {"id": "lu-4", "factionId": "lu", "commanderId": "zang_ba", "deputyIds": [], "branch": "halberd", "troops": 6000, "morale": 80, "food": 3000, "coord": {"q": 12, "r": 4}, "facing": 5},
+    {"id": "lu-5", "factionId": "lu", "commanderId": "cao_xing", "deputyIds": ["song_xian"], "branch": "bow", "troops": 6000, "morale": 80, "food": 3000, "coord": {"q": 6, "r": 4}, "facing": 4},
+    {"id": "lu-6", "factionId": "lu", "commanderId": "wei_xu", "deputyIds": [], "branch": "spear", "troops": 5500, "morale": 80, "food": 3000, "coord": {"q": 15, "r": 3}, "facing": 5}
+  ]
+}

@@ -73,10 +73,18 @@ namespace Sam11.View
             _ground = new Ground(_scenario);
             _ground.Build(transform, art.Ground, art.Water);
             _scatter = new Scatter(_ground, _scenario, art);
-            _paint = new HexPaint(_scenario.Map, art.Ground);
+            _paint = new HexPaint(_scenario.Map, art.Ground, _ground.River);
             Stronghold goal = _scenario.Strongholds.First(s => s.Id == _scenario.Objective.CastleId);
             WorldPost post = world.Posts.FirstOrDefault(p => p.Id == goal.Id);
-            _land = new Continent(world, ways.Result, _ground, post?.At ?? world.Cities.First(c => c.Id == goal.Id).At, Field.Center(goal.Coord));
+            Vector3 anchor = Field.Center(goal.Coord);
+            bool port = goal is Gate place && place.IsPort;
+            if (port)
+            {
+                // 지도의 항구는 강둑에서 떨어져 크게 그리므로, 강둑끼리 맞춰야 전장의 강이 대륙의 강으로 이어진다.
+                float turn = (float)post.Turn * Mathf.Deg2Rad;
+                anchor = new Ground.Quay(goal, _scenario.Map).Bank - new Vector3(Mathf.Sin(turn), 0, Mathf.Cos(turn)) * (float)WorldMap.PortRoom;
+            }
+            _land = new Continent(world, ways.Result, _ground, post?.At ?? world.Cities.First(c => c.Id == goal.Id).At, anchor);
             _land.Build(transform, art.Ground, art.Water);
             rig.Ground = _land;
             rig.World = _land.Area;
@@ -91,7 +99,8 @@ namespace Sam11.View
                 castle ??= built;
             }
             Outpost gate = null;
-            if (post != null)
+            if (port) gate = new Outpost(world, post, new Ground.Quay(goal, _scenario.Map), art, transform);
+            else if (post != null)
             {
                 // 관문의 앞은 치는 쪽이 오는 곳을 본다.
                 var pass = new Ground.Pass(goal);
@@ -123,6 +132,7 @@ namespace Sam11.View
             Hud.Log("끌기 이동, 휠·두 손가락 확대, 오른쪽 끌기 회전, Tab 다음 부대, Enter 진행", Hud.Dim);
             Hud.Log("전국 지도(M)에서 내 도시로 다가가면 성 밖의 땅에 시설을 지을 수 있습니다.", Hud.Dim);
             rig.Look(rig.Home, -14, 122, true);
+            Desk.Begin();
         }
 
         /// <summary>고른 전장을 연다.</summary>

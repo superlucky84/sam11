@@ -58,7 +58,7 @@ namespace Sam11.View
                     Plate = hud.AddPlate(unit.Id, unit.Commander.Name, Field.Parse(faction.AccentColor), Art.Portrait(unit.Commander.PortraitKey),
                         () =>
                         {
-                            Vector3 foot = ground.On(squad.Centre.x, squad.Centre.z);
+                            Vector3 foot = squad.Foot;
                             return foot + Vector3.up * Marks.Clear(actor.States, foot, camera.transform.position);
                         }),
                 };
@@ -127,7 +127,7 @@ namespace Sam11.View
             foreach (Actor actor in _actors.Values)
             {
                 actor.Squad.Draw(eye);
-                foreach (string state in actor.States) _marks.Add(state, _ground.On(actor.Squad.Centre.x, actor.Squad.Centre.z), eye);
+                foreach (string state in actor.States) _marks.Add(state, actor.Squad.Foot, eye);
             }
             foreach (Squad squad in _leaving) squad.Draw(eye);
             _arrows.Draw();
@@ -200,7 +200,7 @@ namespace Sam11.View
             Settle();
         }
 
-        private Vector3 Above(Actor actor) => _ground.On(actor.Squad.Centre.x, actor.Squad.Centre.z) + Vector3.up * 7.2f;
+        private static Vector3 Above(Actor actor) => actor.Squad.Foot + Vector3.up * 7.2f;
         private Stronghold Place(string id) => _scenario.Strongholds.First(s => s.Id == id);
 
         private Vector3 CastleTop(string id) => Field.Center(Place(id).Coord) + Vector3.up * 14;

@@ -9,6 +9,8 @@ namespace Sam11.Core
     {
         /// <summary>맞는 부대가 성벽에 가렸는지, 쏘는 노병이 성벽에 올랐는지 (규칙서 RL-408, RL-410)</summary>
         public bool Sheltered, OnWall;
+        /// <summary>물 위의 싸움이라 치는 쪽이 내는 힘의 비율. 뭍이면 1 (규칙서 RL-413)</summary>
+        public double Boat;
         /// <summary>일반 공격이면 null</summary>
         public Tactic Tactic;
         /// <summary>혼란에 빠져 대응하지 못하면 null</summary>
@@ -63,6 +65,8 @@ namespace Sam11.Core
         public int TroopsDamage;
         public int CounterDamage;
         public bool Falls;
+        /// <summary>배에서 치는지. 배에서는 함락하지 못한다 (규칙서 RL-414).</summary>
+        public bool Afloat;
     }
 
     /// <summary>거점이 차례 끝에 쏠 부대 (규칙서 RL-403)</summary>
@@ -118,7 +122,7 @@ namespace Sam11.Core
 
         /// <summary>그 칸에 서면 아군 거점의 성벽에 올라 쏘는 노병인지 (규칙서 RL-410)</summary>
         public static bool OnWall(IBattlefield field, ICombatant unit, HexCoord from) =>
-            unit.Profile.Branch == Branch.Bow && field.Castles.Any(c => c.FactionId == unit.FactionId && Battlefields.Distance(from, c) <= 1);
+            unit.Profile.Branch == Branch.Bow && !field.Afloat(from) && field.Castles.Any(c => c.FactionId == unit.FactionId && Battlefields.Distance(from, c) <= 1);
 
         public static bool InRange(IBattlefield field, ICombatant attacker, HexCoord target)
         {
@@ -132,7 +136,20 @@ namespace Sam11.Core
         /// <summary>전법에 드는 기력</summary>
         public static int TacticCost(ICombatant unit, Tactic tactic) => Rules.Round(tactic.MoraleCost * TraitRules.MoraleCost(unit.Profile));
 
-        /// <summary>전법을 쓸 수 없으면 이유, 쓸 수 있으면 null</summary>
+        /// <summary>물 위의 싸움에서 그 부대가 내는 힘의 비율. 둘 다 뭍에 있으면 1 (규칙서 RL-413)</summary>
+        private static double Boat(IBattlefield field, ICombatant from, HexCoord target) =>
+            field.Afloat(from.Coord) || field.Afloat(target) ? field.Rules.Boat[from.Profile.Branch] : 1;
+
+        /// <summary>그 칸에서 전법을 쓸 수 있는지. 배 위에서는 노병만 쓴다 (규칙서 RL-413).</summary>
+        public static bool HasFooting(IBattlefield field, ICombatant unit, HexCoord from) => unit.Profile.Branch == Branch.Bow || !field.Afloat(from);
+
+        public const string NoFooting = "배 위에서는 노병만 전법을 씁니다.";
+
+        /// <summary>지금 자리에서 전법을 쓸 수 없으면 이유, 쓸 수 있으면 null</summary>
+        public static string TacticError(IBattlefield field, ICombatant unit, Tactic tactic) =>
+            TacticError(unit, tactic) ?? (HasFooting(field, unit, unit.Coord) ? null : NoFooting);
+
+        /// <summary>기력이 모자라 전법을 쓸 수 없으면 이유, 쓸 수 있으면 null</summary>
         public static string TacticError(ICombatant unit, Tactic tactic)
         {
             int need = tactic.MinMorale > tactic.MoraleCost ? tactic.MinMorale : TacticCost(unit, tactic);
@@ -191,7 +208,8 @@ namespace Sam11.Core
                         forecast.Crushed = true;
                         taken *= field.Rules.Tactic.CrushDamage;
                     }
-                    if (tactic.Follow && forecast.PushTo.HasValue && Movement.TerrainCost(field.Map[defender.Coord], attacker.Profile.Move) != Movement.Impassable)
+                    if (tactic.Follow && forecast.PushTo.HasValue && field.Afloat(defender.Coord) == field.Afloat(attacker.Coord)
+                        && Movement.TerrainCost(field.Map[defender.Coord], attacker.Profile.Move) != Movement.Impassable)
                         forecast.FollowTo = defender.Coord;
                     forecast.Shock += skill.PushShock;
                 }
@@ -199,6 +217,7 @@ namespace Sam11.Core
 
             forecast.Sheltered = Sheltered(field, attacker, defender);
             forecast.OnWall = OnWall(field, attacker, attacker.Coord);
+            forecast.Boat = Boat(field, attacker, defender.Coord);
             double close = attacker.Profile.Branch == Branch.Bow && Hex.Distance(attacker.Coord, defender.Coord) == 1 ? field.Rules.Attack.BowAdjacent : 1;
             TraitRules.AttackEffect effect = TraitRules.Attack(attacker.Profile, defender.Profile, field.Map[defender.Coord]);
             forecast.Damage = Damage(field, attacker, defender, close * taken, effect.Power);
@@ -274,6 +293,7 @@ namespace Sam11.Core
                 * field.Rules.Terrain[field.Map[to.Coord]]
                 * (Sheltered(field, from, to) ? field.Rules.Siege.Shelter : 1)
                 * (OnWall(field, from, from.Coord) ? field.Rules.Siege.WallPower : 1)
+                * Boat(field, from, to.Coord)
                 * factor;
             return Math.Max((int)rules.MinDamage, Rules.Round(damage * traits * TraitRules.DamageTaken(to)));
         }
@@ -304,17 +324,25 @@ namespace Sam11.Core
             double power = rules.StatBase + (stats.Lead * rules.LeadWeight + stats.Might * rules.MightWeight) / rules.StatScale;
             var forecast = new SiegeForecast
             {
+                Afloat = field.Afloat(attacker.Coord),
                 WallDamage = Math.Max((int)rules.MinDamage, Rules.Round(
                     Math.Sqrt(Math.Max(rules.MinTroops, attacker.Troops)) * rules.Scale * power
                     * field.Rules.Aptitude[attacker.Profile.Aptitude]
                     * TraitRules.Attack(attacker.Profile, null, Terrain.City).Power
-                    * (castle.Thick ? rules.ThickWall : 1))),
+                    * (castle.Thick ? rules.ThickWall : 1) * Boat(field, attacker, attacker.Coord))),
             };
             forecast.TroopsDamage = Math.Max((int)rules.MinTroopsDamage, Rules.Round(forecast.WallDamage * rules.TroopsDamage));
-            forecast.Falls = castle.Defense <= forecast.WallDamage || castle.Troops <= forecast.TroopsDamage;
+            if (forecast.Afloat)
+            {
+                // 뭍에 내린 부대만 함락할 수 있다.
+                forecast.WallDamage = Math.Min(forecast.WallDamage, Math.Max(0, castle.Defense - 1));
+                forecast.TroopsDamage = Math.Min(forecast.TroopsDamage, Math.Max(0, castle.Troops - 1));
+            }
+            else forecast.Falls = castle.Defense <= forecast.WallDamage || castle.Troops <= forecast.TroopsDamage;
             if (!forecast.Falls)
                 forecast.CounterDamage = Math.Max((int)rules.MinCounter,
-                    Rules.Round(Math.Sqrt(Math.Min(castle.Troops, rules.CounterMaxTroops)) * rules.CounterScale));
+                    Rules.Round(Math.Sqrt(Math.Min(castle.Troops, rules.CounterMaxTroops)) * rules.CounterScale
+                        * (forecast.Afloat ? field.Rules.Terrain[Terrain.River] : 1)));
             return forecast;
         }
 

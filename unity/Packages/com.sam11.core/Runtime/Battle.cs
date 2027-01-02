@@ -241,7 +241,7 @@ namespace Sam11.Core
 
             Tactic tactic = attacker.Profile.Tactics.FirstOrDefault(t => t.Id == tacticId);
             if (tactic == null && tacticId != null) return "이 부대가 쓸 수 없는 전법입니다.";
-            string tired = tactic == null ? null : Combat.TacticError(attacker, tactic);
+            string tired = tactic == null ? null : Combat.TacticError(_state, attacker, tactic);
             if (tired != null) return tired;
 
             attacker.Acted = attacker.Worked = true;
@@ -506,7 +506,7 @@ namespace Sam11.Core
                 default:
                     return !_state.Map.TryGet(order.Coord, out Terrain terrain)
                            || Movement.TerrainCost(terrain, unit.Profile.Move) == Movement.Impassable
-                           || _state.CastleAt(order.Coord) != null
+                           || _state.CastleAt(order.Coord) != null || !_state.Leads(unit, order.Coord)
                         ? "부대가 설 수 없는 칸입니다." : null;
             }
         }

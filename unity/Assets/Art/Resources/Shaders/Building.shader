@@ -32,6 +32,8 @@ Shader "Sam11/Building"
             return float2(lerp(1, smoothstep(.004, .022 + w * .6, min(e.x, e.y)), fade), lerp(.5, frac(sin(dot(id, float2(12.99, 78.23))) * 43758.5), fade));
         }
 
+        float4 _Team;       // 배에 탄 세력의 색 (Troops.cs)
+
         float Lot(float id) { return frac(sin(id * 12.9898 + 4.1) * 43758.5); }
 
         // 기와지붕. 골과 줄은 멀어지면 고른 색으로 흐려진다.
@@ -166,6 +168,23 @@ Shader "Sam11/Building"
                 c *= lerp(.80, 1.05, Noise(float2(side.x * .06, side.y * .34)).g);
                 s.albedo = lerp(c, float3(.100, .118, .040), smoothstep(.45, .85, n.y + (small.r - .5) * .8) * .6);
                 s.normal = Bump(n, i.positionWS, small.g + big.b, .10);
+            }
+            else if (part == 25)        // 배의 널빤지. 물에 닿는 곳은 젖어 어둡다.
+            {
+                float row = i.a.y / .30, plank = floor(row), fade = saturate(1.3 - fwidth(row) * 2);
+                float grain = Noise(float2(i.a.x * .09, i.a.y * 1.1)).g, tone = lerp(.5, Lot(plank + 3), fade);
+                float3 c = lerp(float3(.120, .072, .036), float3(.270, .180, .100), grain * .6 + tone * .4) * lerp(.8, 1.08, big.r);
+                float gap = lerp(1, smoothstep(.0, .16, min(frac(row), 1 - frac(row))), fade);
+                c *= lerp(.45, 1, gap) * lerp(.45, 1, smoothstep(-.1, .55, p.y));
+                s.albedo = c;
+                s.normal = Bump(n, i.positionWS, gap * .6 + grain * .3, .03);
+                s.smoothness = lerp(.55, .12, smoothstep(-.1, .55, p.y));
+            }
+            else if (part == 26)        // 세력의 색을 칠한 방패
+            {
+                float band = smoothstep(.06, .03, abs(frac(p.y * 1.1 + .1) - .5) - .36);
+                s.albedo = lerp(_Team.rgb, _Team.rgb * .35, band * .7) * lerp(.7, 1.1, small.g);
+                s.smoothness = .3;
             }
             else            // 저자의 천막과 깃발
             {

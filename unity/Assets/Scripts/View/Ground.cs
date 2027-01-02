@@ -18,6 +18,8 @@ namespace Sam11.View
     public sealed class Ground
     {
         public const float WaterLevel = -1.0f;
+        /// <summary>바닥이 이보다 깊으면 걸어서 건너지 못하고 배로 다닌다. 여울은 이보다 얕다.</summary>
+        public const float Deep = -2.2f;
         private const float Cell = .75f;
         private const int Chunk = 64;
         private const float Margin = 130f;
@@ -34,6 +36,9 @@ namespace Sam11.View
         private readonly List<(float2 A, float2 B)> _roads = new List<(float2, float2)>();
         private readonly List<float2> _castles = new List<float2>();
         private readonly List<Pass> _passes = new List<Pass>();
+        private readonly List<Quay> _quays = new List<Quay>();
+        /// <summary>배로 다니는 강이 있는 전장인지. 그러면 모래톱이 아닌 강둑은 가파르다 (규칙서 RL-411).</summary>
+        private readonly bool _boats;
 
         /// <summary>전장의 관문이 선 자리. 성벽은 Along 쪽으로 뻗어 양쪽 비탈을 타고 오른다.</summary>
         public readonly struct Pass
@@ -57,8 +62,36 @@ namespace Sam11.View
             public float2 Off(float2 p) => new float2(math.abs(math.dot(p - At, Along)), math.abs(math.dot(p - At, new float2(Along.y, -Along.x))));
         }
 
+        /// <summary>전장의 항구가 선 자리. Front는 물 쪽이다 (규칙서 RL-415).</summary>
+        public readonly struct Quay
+        {
+            /// <summary>항구의 가운데에서 강둑까지의 거리</summary>
+            private const float Room = 14;
+
+            public readonly float2 At, Front;
+
+            public Quay(Stronghold port, HexMap map)
+            {
+                List<float2> cells = port.Footprint.Select(Flat).ToList();
+                At = cells.Aggregate((a, b) => a + b) / cells.Count;
+                List<float2> wet = port.Footprint.SelectMany(c => Hex.Spiral(c, 1)).Distinct().Where(c => map.TryGet(c, out Terrain t) && t == Terrain.River).Select(Flat).ToList();
+                Front = math.normalizesafe(wet.Aggregate(float2.zero, (a, b) => a + b) / math.max(1, wet.Count) - At, new float2(0, 1));
+                // 강둑이 거의 동서로 뻗었으면 곧게 세운다.
+                if (math.abs(Front.y) > .95f) Front = new float2(0, math.sign(Front.y));
+            }
+
+            public Vector3 Out => new Vector3(Front.x, 0, Front.y);
+            public Vector3 Bank => new Vector3(At.x, 0, At.y) + Out * Room;
+
+            /// <summary>강둑을 따라 잰 거리와 물 쪽으로 잰 거리</summary>
+            public float2 Off(float2 p) => new float2(math.abs(math.dot(p - At, new float2(Front.y, -Front.x))), math.dot(p - At, Front));
+        }
+
         /// <summary>셰이더 전역 값으로만 쓰므로 여기서 붙잡아 둔다.</summary>
         private Texture2D _heights;
+
+        /// <summary>전장의 물. 칸 표시를 여기에도 그린다 (HexPaint).</summary>
+        public Material River { get; private set; }
 
         public Rect Area { get; }
 
@@ -87,7 +120,10 @@ namespace Sam11.View
                 _tiles[row * _map.Width + col] = _map[c];
             }
             foreach (City city in scenario.Cities) _castles.Add(Flat(city.Coord));
-            foreach (Gate gate in scenario.Gates.Where(g => g.FactionId != null)) _passes.Add(new Pass(gate));
+            foreach (Gate gate in scenario.Gates.Where(g => g.FactionId != null))
+                if (gate.IsPort) _quays.Add(new Quay(gate, _map));
+                else _passes.Add(new Pass(gate));
+            _boats = _quays.Count > 0;
             LinkRoads(scenario);
 
             _height = new float[_nx * _nz];
@@ -151,10 +187,14 @@ namespace Sam11.View
         public bool Built(float x, float z, float yard)
         {
             var p = new float2(x, z);
-            return _castles.Any(c => math.cmax(math.abs(p - c)) < yard) || _passes.Any(g => math.all(g.Off(p) < new float2(60, 14)));
+            return _castles.Any(c => math.cmax(math.abs(p - c)) < yard) || _passes.Any(g => math.all(g.Off(p) < new float2(60, 14)))
+                || _quays.Any(q => math.all(math.abs(q.Off(p) - new float2(0, -3)) < new float2(23, 21)));
         }
 
         public Vector3 On(float x, float z) => new Vector3(x, Height(x, z), z);
+
+        /// <summary>땅 위, 물이면 물 위의 자리</summary>
+        public Vector3 Surface(float x, float z) => new Vector3(x, Mathf.Max(Height(x, z), WaterLevel), z);
 
         /// <summary>화면에서 쏜 선이 땅에 닿는 곳</summary>
         public bool Raycast(Ray ray, out Vector3 hit)
@@ -212,7 +252,7 @@ namespace Sam11.View
             Shader.SetGlobalTexture("_Heights", _heights);
             var rect = new Vector4(_origin.x - Cell / 2, _origin.y - Cell / 2, 1 / (_nx * Cell), 1 / (_nz * Cell));
             Shader.SetGlobalVector("_HeightRect", rect);
-            var river = new Material(water) { name = "전장의 물" };
+            Material river = River = new Material(water) { name = "전장의 물" };
             river.SetTexture("_Bed", _heights);
             river.SetVector("_BedRect", rect);
 
@@ -321,18 +361,26 @@ namespace Sam11.View
             }
         }
 
-        private Terrain TileAt(int col, int row) =>
-            _tiles[math.clamp(row, 0, _map.Height - 1) * _map.Width + math.clamp(col, 0, _map.Width - 1)];
+        /// <summary>그 칸의 지형. 지도 밖은 가장자리의 강과 산을 이어 주고, 숲은 줄무늬로 늘어나지 않게 드문드문 흩는다.</summary>
+        private Terrain TileAt(int col, int row)
+        {
+            int x = math.clamp(col, 0, _map.Width - 1), y = math.clamp(row, 0, _map.Height - 1);
+            Terrain edge = _tiles[y * _map.Width + x];
+            if (x == col && y == row || edge == Terrain.River || edge == Terrain.Mountain || edge == Terrain.Ford) return edge;
+            return math.hash(new int2(col, row)) % 7 == 0 ? Terrain.Forest : Terrain.Plain;
+        }
 
         private void Shape(int ix, int iz, Rough made)
         {
             var p = new float2(_origin.x + ix * Cell, _origin.y + iz * Cell);
             float2 warp = made.Warp;
+            // 항구의 강둑은 돌로 곧게 쌓는다.
+            foreach (Quay quay in _quays) warp = math.lerp(p, warp, Smooth(26, 44, math.cmax(math.abs(quay.Off(p)))));
 
             // 가까운 칸일수록 크게 쳐서 지형의 비율을 구한다.
             (int col0, int row0) = Hex.ToOffset(Field.At(warp.x, warp.y));
             float open = 1e9f;      // 산이 아닌 칸의 가운데까지 거리
-            float near = 0, wide = 0, mountain = 0, massif = 0, river = 0, ford = 0, forest = 0;
+            float near = 0, wide = 0, mountain = 0, massif = 0, river = 0, ford = 0, forest = 0, shore = 0;
             for (int row = row0 - 2; row <= row0 + 2; row++)
             for (int col = col0 - 2; col <= col0 + 2; col++)
             {
@@ -355,12 +403,14 @@ namespace Sam11.View
                     ford += w;
                 }
                 else if (t == Terrain.Forest) forest += w;
+                else if (t == Terrain.Shore) shore += w;
             }
             mountain /= near;
             massif /= wide;
             river /= near;
             ford /= near;
             forest /= near;
+            shore = Smooth(.06f, .42f, shore / near);
 
             float north = Smooth(0, 90, p.y - Field.HexSize);      // 지도 북쪽 밖은 더 높은 산으로 막는다.
             float height = made.Field, rough = made.Ridge;
@@ -393,9 +443,27 @@ namespace Sam11.View
                 yard = math.max(yard, .9f * Smooth(21, 9, off.y + 2 * made.Road) * Smooth(15, 7, off.x + 2 * made.Road));
             }
 
-            float bank = Smooth(.24f, .86f, river + made.Bank);
+            float bank = Smooth(.24f, .86f, river + made.Bank), beach = Smooth(.12f, .52f, river), low = .25f;
+            if (_boats)
+            {
+                // 모래톱은 물까지 완만하게 내려가고, 나머지 강둑은 높고 가파르다.
+                float cliff = Smooth(.40f, .64f, river + made.Bank);
+                bank = math.lerp(cliff, Smooth(.16f, .92f, river + made.Bank * .5f), shore);
+                beach = math.max(math.lerp(Smooth(.44f, .60f, river) * .5f, beach, shore), shore);
+                low = math.lerp(1.25f, -.15f, shore);
+                height = math.lerp(height, math.max(height, low), Smooth(.02f, .22f, river) * (1 - shore));
+                height = math.lerp(height, math.min(height, .15f), shore);
+                foreach (Quay quay in _quays)
+                {
+                    float2 off = quay.Off(p);
+                    float floor = Smooth(27, 20, off.x) * Smooth(-30, -22, off.y) * Smooth(40, 24, off.y);
+                    height = math.lerp(height, .1f, floor);
+                    low = math.lerp(low, .1f, floor);
+                    yard = math.max(yard, .9f * Smooth(25, 17, off.x + made.Road) * Smooth(-31, -21, off.y + made.Road) * Smooth(30, 20, off.y));
+                }
+            }
             float bed = math.lerp(-4.4f, -1.45f, Smooth(.35f, .75f, ford / math.max(river, .01f)));
-            height = math.lerp(height, math.min(height, .25f), Smooth(.02f, .30f, river));
+            height = math.lerp(height, math.min(height, low), Smooth(.02f, .30f, river));
             height = math.lerp(height, bed + made.Bed, bank);
 
             float road = 1e9f;
@@ -410,7 +478,7 @@ namespace Sam11.View
 
             int k = iz * _nx + ix;
             _height[k] = height;
-            _mask[k] = new Color(road, Smooth(.12f, .52f, river), rise, Smooth(.30f, .75f, forest));
+            _mask[k] = new Color(road, beach, rise, Smooth(.30f, .75f, forest));
             _extra[k] = new Vector2(yard, 0);
         }
     }

@@ -25,8 +25,10 @@ namespace Sam11.Core
     {
         string Id { get; }
         string Name { get; }
-        /// <summary>관문이면 참. 주인의 부대가 지나갈 수 있다 (규칙서 RL-407).</summary>
-        bool IsGate { get; }
+        /// <summary>관문이나 항구면 참. 주인의 부대가 지나갈 수 있다 (규칙서 RL-407, RL-415).</summary>
+        bool IsPost { get; }
+        /// <summary>강둑에 붙어 배를 타고 내리는 항구면 참</summary>
+        bool IsPort { get; }
         string FactionId { get; }
         HexCoord Coord { get; }
         IReadOnlyList<HexCoord> Cells { get; }
@@ -88,8 +90,15 @@ namespace Sam11.Core
     {
         public static int Distance(HexCoord from, ICastle castle) => castle.Cells.Min(c => Hex.Distance(from, c));
 
-        /// <summary>"복양성", "호로관"처럼 부르는 이름</summary>
-        public static string Title(this ICastle castle) => castle.IsGate ? castle.Name : castle.Name + "성";
+        /// <summary>"복양성", "호로관", "연진 항구"처럼 부르는 이름</summary>
+        public static string Title(this ICastle castle) => castle.IsPort ? castle.Name + " 항구" : castle.IsPost ? castle.Name : castle.Name + "성";
+
+        /// <summary>그 칸에 서면 배를 탄 것인지 (규칙서 RL-411)</summary>
+        public static bool Afloat(this IBattlefield field, HexCoord coord) => field.Map.TryGet(coord, out Terrain terrain) && terrain == Terrain.River;
+
+        /// <summary>여러 턴이 걸리더라도 그 칸까지 길이 이어지는지. 부대와 거점이 막는 것은 보지 않는다.</summary>
+        public static bool Leads(this IBattlefield field, ICombatant unit, HexCoord to) =>
+            Movement.TravelCostField(field.Map, unit.Coord, unit.Profile.Move, outward: true).ContainsKey(to);
 
         public static ICombatant UnitAt(this IBattlefield field, HexCoord coord) =>
             field.Units.FirstOrDefault(u => u.Coord == coord);
@@ -97,10 +106,10 @@ namespace Sam11.Core
         public static ICastle CastleAt(this IBattlefield field, HexCoord coord) =>
             field.Castles.FirstOrDefault(c => c.Cells.Contains(coord));
 
-        /// <summary>부대가 새로 들어설 수 있는 칸인지</summary>
+        /// <summary>밀려나거나 물러나 들어설 수 있는 칸인지. 물과 뭍을 넘나들지 않는다 (규칙서 RL-413).</summary>
         public static bool IsFree(this IBattlefield field, HexCoord coord, ICombatant mover) =>
             field.Map.TryGet(coord, out Terrain terrain)
-            && Movement.TerrainCost(terrain, mover.Profile.Move) != Movement.Impassable
+            && Movement.TerrainCost(terrain, mover.Profile.Move) != Movement.Impassable && field.Afloat(coord) == field.Afloat(mover.Coord)
             && field.CastleAt(coord) == null && field.UnitAt(coord) == null;
 
         public static MoveQuery Query(this IBattlefield field, ICombatant mover) => new MoveQuery
@@ -112,9 +121,9 @@ namespace Sam11.Core
             Profile = mover.Profile.Move,
             IgnoreZoc = mover.Profile.IgnoreZoc,
             BlockedCities = new HashSet<HexCoord>(field.Castles
-                .Where(c => !c.IsGate || c.FactionId != mover.FactionId).SelectMany(c => c.Cells)),
+                .Where(c => !c.IsPost || c.FactionId != mover.FactionId).SelectMany(c => c.Cells)),
             OpenGates = new HashSet<HexCoord>(field.Castles
-                .Where(c => c.IsGate && c.FactionId == mover.FactionId).SelectMany(c => c.Cells)),
+                .Where(c => c.IsPost && c.FactionId == mover.FactionId).SelectMany(c => c.Cells)),
             HostileCities = new HashSet<HexCoord>(field.Castles
                 .Where(c => c.FactionId != mover.FactionId && c.Troops > 0).SelectMany(c => c.Cells)),
         };

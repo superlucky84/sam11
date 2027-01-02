@@ -899,7 +899,7 @@ namespace Sam11.Core.Tests
             Battle battle = Pass(new[] { "lu-1 gao_shun spear 5000 5,4", "wei-1 cao_ren spear 5000 9,4" }, player: "lu");
             FactionView lu = battle.ViewFor("lu"), wei = battle.ViewFor("wei");
             KnownCastle gate = lu.Castle("castle");
-            Assert.IsTrue(gate.IsGate);
+            Assert.IsTrue(gate.IsPost);
             Assert.AreEqual(3, gate.Cells.Count);
             List<HexCoord> mine = lu.Reachable(lu.Unit("lu-1")).Select(r => r.Coord).ToList();
             Assert.IsTrue(mine.Contains(TestBattle.At(7, 4)), "주인은 관문을 지나 앞으로 나간다");
@@ -990,6 +990,169 @@ namespace Sam11.Core.Tests
                     (battle.ActiveFactionId == player ? battle.EndTurn() : battle.RunAi(battle.ActiveFactionId)).Do();
                 Assert.IsTrue(battle.Turn <= 12);
             }
+        }
+
+        // ── 항구와 배 (규칙서 RL-411~RL-415) ─────────────
+
+        /// <summary>
+        /// 위쪽이 강, 아래쪽이 여포군이 지키는 강둑이다. 항구는 여섯째 줄의 8~10번째 칸, 모래톱은 그 왼쪽의 4~5번째 칸이다.
+        /// </summary>
+        private static Battle River(string[] units, int garrison = 5000, int defense = 4000, string player = null)
+        {
+            string[] rows =
+            {
+                "~~~~~~~~~~~~~~~~", "~~~~~~~~~~~~~~~~", "~~~~~~~~~~~~~~~~", "~~~~~~~~~~~~~~~~", "~~~~~~~~~~~~~~~~", "~~~~~~~~~~~~~~~~",
+                "....ss..@@@.....", "................", "................", "................",
+            };
+            return TestBattle.Start(1, units, garrison, defense, rows: rows, player: player, gate: (9, 6));
+        }
+
+        private static List<(int Col, int Row)> Spots(FactionView view, string unitId) =>
+            view.Reachable(view.Unit(unitId)).Select(r => Hex.ToOffset(r.Coord)).ToList();
+
+        [Test]
+        public void 항구를_가진_쪽만_배를_타고_항구_칸에는_멈추지_못한다()
+        {
+            Battle battle = River(new[] { "lu-1 gao_shun spear 5000 9,7", "wei-1 cao_ren spear 5000 12,7" }, player: "lu");
+            FactionView lu = battle.ViewFor("lu"), wei = battle.ViewFor("wei");
+            Assert.IsTrue(lu.Castle("castle").IsPost && lu.Castle("castle").IsPort);
+            Assert.AreEqual("호로관 항구", lu.Castle("castle").Title());
+            List<(int Col, int Row)> mine = Spots(lu, "lu-1"), theirs = Spots(wei, "wei-1");
+            Assert.IsTrue(mine.Any(c => c.Row == 5), "주인은 항구를 지나 배를 탄다");
+            Assert.IsFalse(mine.Any(c => lu.CastleOn(Hex.FromOffset(c.Col, c.Row)) != null), "항구 칸에는 멈추지 않는다");
+            Assert.IsFalse(theirs.Any(c => c.Row <= 5), "항구가 없으면 물에 들어가지 못한다");
+            Assert.IsFalse(Spots(lu.WithUnitAt("lu-1", TestBattle.At(4, 7)), "lu-1").Any(c => c.Row <= 5 && c.Col < 6), "모래톱에서는 배를 타지 못한다");
+        }
+
+        [Test]
+        public void 배는_병과와_상관없이_네_칸을_가고_모래톱으로만_내린다()
+        {
+            foreach (string branch in new[] { "sword", "bow", "cavalry" })
+            {
+                FactionView view = River(new[] { "lu-1 gao_shun spear 5000 12,9", $"wei-1 cao_ren {branch} 5000 4,0" }).ViewFor("wei");
+                List<(int Col, int Row)> spots = Spots(view, "wei-1");
+                Assert.AreEqual(4, spots.Max(c => Hex.Distance(Hex.FromOffset(c.Col, c.Row), TestBattle.At(4, 0))), branch);
+                spots = Spots(view.WithUnitAt("wei-1", TestBattle.At(4, 4)), "wei-1");
+                Assert.IsTrue(spots.Contains((4, 6)) && spots.Contains((5, 6)), branch);
+                Assert.IsFalse(spots.Any(c => c.Row > 6), branch + ": 내리면 더 가지 못한다");
+                Assert.IsFalse(spots.Any(c => c.Row == 6 && c.Col != 4 && c.Col != 5), branch + ": 강둑에는 배를 대지 못한다");
+            }
+        }
+
+        [Test]
+        public void 물_위에서는_노병만_제_힘을_낸다()
+        {
+            FactionView view = River(new[] { "lu-1 gao_shun spear 5000 12,9", "wei-1 cao_ren spear 5000 4,1" }).ViewFor("wei");
+            int Hit(FactionView field, HexCoord from, HexCoord to)
+            {
+                FactionView there = field.WithUnitAt("wei-1", from).WithUnitAt("lu-1", to);
+                return there.PreviewAttack(there.Unit("wei-1"), there.Unit("lu-1")).First(f => f.Response == Response.Hold).Damage;
+            }
+            HexCoord boat = TestBattle.At(4, 5), sand = TestBattle.At(4, 6), dry = TestBattle.At(4, 7), inland = TestBattle.At(4, 8);
+            int plain = Hit(view, dry, inland);
+            Near(plain * 1.3, Hit(view, dry, sand));
+            Near(plain * 1.3 * .7, Hit(view, boat, sand));
+            Near(plain * 1.25 * .7, Hit(view, sand, boat));
+            FactionView bows = River(new[] { "lu-1 gao_shun spear 5000 12,9", "wei-1 xiahou_yuan bow 5000 4,1" }).ViewFor("wei");
+            Near(Hit(bows, dry, inland) * 1.3, Hit(bows, boat, sand));
+        }
+
+        [Test]
+        public void 배_위에서는_노병만_전법을_쓴다()
+        {
+            FactionView Afloat(string unit)
+            {
+                FactionView view = River(new[] { "lu-1 gao_shun spear 5000 12,9", unit }).ViewFor("wei");
+                return view.WithUnitAt("wei-1", TestBattle.At(4, 5)).WithUnitAt("lu-1", TestBattle.At(4, 6));
+            }
+            FactionView spears = Afloat("wei-1 cao_ren spear 5000 4,1"), bows = Afloat("wei-1 xiahou_yuan bow 5000 4,1");
+            KnownUnit spear = spears.Unit("wei-1"), bow = bows.Unit("wei-1");
+            Assert.IsNotNull(Combat.TacticError(spears, spear, spear.Profile.Tactics[0]));
+            Assert.IsNull(Combat.TacticError(spear, spear.Profile.Tactics[0]), "기력은 충분하다");
+            Assert.IsNull(Combat.TacticError(bows, bow, bow.Profile.Tactics[0]));
+            HexCoord? spot = spears.SpotAgainst(spear, spears.Unit("lu-1"), spear.Profile.Tactics[0]);
+            Assert.AreEqual(TestBattle.At(5, 6), spot, "모래톱에 내리면 쓸 수 있다");
+        }
+
+        [Test]
+        public void 밀려나거나_물러날_때_물과_뭍을_넘나들지_않는다()
+        {
+            FactionView view = River(new[] { "lu-1 gao_shun spear 5000 12,9", "wei-1 cao_ren spear 5000 9,9" }).ViewFor("wei");
+            FactionView shore = view.WithUnitAt("wei-1", TestBattle.At(4, 7)).WithUnitAt("lu-1", TestBattle.At(4, 6));
+            KnownUnit mine = shore.Unit("wei-1"), foe = shore.Unit("lu-1");
+            Tactic push = mine.Profile.Tactics.First(t => t.Push);
+            AttackForecast hit = shore.PreviewAttack(mine, foe, push).First(f => f.Response == Response.Counter);
+            Assert.IsTrue(hit.Crushed && !hit.PushTo.HasValue, "등 뒤가 물이면 물러날 곳이 없다");
+            foreach (HexCoord? to in shore.PreviewAttack(mine, foe).Select(f => f.YieldTo).Where(c => c.HasValue))
+                Assert.IsFalse(shore.Afloat(to.Value));
+        }
+
+        [Test]
+        public void 배에서는_성벽을_깎을_뿐_함락하지_못한다()
+        {
+            Battle battle = River(new[] { "lu-1 gao_shun spear 5000 14,9", "wei-1 xiahou_yuan bow 9000 9,4", "wei-2 cao_ren spear 9000 12,6" }, 60, 50);
+            FactionView view = battle.ViewFor("wei");
+            SiegeForecast boat = view.PreviewSiege(view.Unit("wei-1"), view.Castle("castle"));
+            Assert.IsTrue(boat.Afloat && !boat.Falls);
+            battle.Act("wei-1", UnitAction.Siege("castle")).Do();
+            KnownCastle left = battle.ViewFor("wei").Castle("castle");
+            Assert.AreEqual(1, left.Defense);
+            Assert.AreEqual(1, left.Troops);
+            Assert.IsNull(battle.WinnerId);
+            battle.Move("wei-2", TestBattle.At(11, 6)).Do();
+            battle.Act("wei-2", UnitAction.Siege("castle")).Do();
+            Assert.AreEqual("wei", battle.WinnerId);
+        }
+
+        [Test]
+        public void 배에_탄_노병은_아군_항구의_성벽에_오르지_못한다()
+        {
+            FactionView view = River(new[] { "lu-1 cao_xing bow 5000 9,7", "wei-1 cao_ren spear 5000 0,0" }, player: "lu").ViewFor("lu");
+            Assert.AreEqual(3, Combat.Reach(view, view.Unit("lu-1"), TestBattle.At(9, 7)));
+            Assert.AreEqual(2, Combat.Reach(view, view.Unit("lu-1"), TestBattle.At(9, 5)));
+        }
+
+        [Test]
+        public void 길이_이어지지_않는_칸으로는_행군을_맡기지_못한다()
+        {
+            Battle battle = River(new[] { "lu-1 gao_shun spear 5000 9,8", "wei-1 cao_ren spear 5000 4,1" });
+            Assert.IsNull(battle.SetOrder("wei-1", Order.March(TestBattle.At(4, 8))).Error, "모래톱으로 내려 갈 수 있다");
+            FactionView land = battle.ViewFor("wei").WithUnitAt("wei-1", TestBattle.At(4, 8));
+            Assert.IsTrue(land.Leads(land.Unit("wei-1"), TestBattle.At(4, 1)), "항구를 얻으면 물로 갈 수 있다");
+            FactionView puyang = TestBattle.Puyang(1).ViewFor("wei");
+            HexCoord water = puyang.Map.Coords.First(c => puyang.Map[c] == Terrain.River);
+            Assert.IsFalse(puyang.Leads(puyang.Units.First(puyang.IsOwn), water), "항구가 없는 전장의 강에는 갈 수 없다");
+        }
+
+        [Test]
+        public void 연진을_치는_AI는_배로_건너_뭍에서_함락하고_수가_모자라_지키는_AI는_물에_들어가지_않는다()
+        {
+            int landed = 0, fell = 0;
+            for (uint seed = 1; seed <= 12; seed++)
+            {
+                Battle battle = TestBattle.Yanjin(seed);
+                HexMap map = battle.ViewFor("wei").Map;
+                while (battle.WinnerId == null)
+                {
+                    FactionView before = battle.ViewFor("wei");
+                    // 앞 부대의 싸움으로 처지가 바뀔 수 있어, 크게 모자랄 때만 본다.
+                    bool outnumbered = before.Units.Where(before.IsOwn).Sum(u => u.Troops) * 1.4 < before.Units.Where(u => !before.IsOwn(u)).Sum(u => u.Troops);
+                    List<BattleEvent> events = battle.RunAi(battle.ActiveFactionId).Events.ToList();
+                    foreach (UnitMoved move in events.OfType<UnitMoved>())
+                    {
+                        Terrain to = map[move.Path[move.Path.Count - 1]];
+                        if (move.UnitId.StartsWith("lu") && to == Terrain.Shore) landed++;
+                        if (move.UnitId.StartsWith("wei") && outnumbered) Assert.IsFalse(to == Terrain.River);
+                    }
+                    if (!events.OfType<CastleFell>().Any()) continue;
+                    fell++;
+                    CastleAttacked last = events.OfType<CastleAttacked>().Last();
+                    FactionView after = battle.ViewFor("lu");
+                    Assert.IsFalse(after.Afloat(after.Unit(last.AttackerId).Coord), "함락은 뭍에 내린 부대가 한다");
+                }
+            }
+            Assert.IsTrue(landed > 20, $"{landed}번 내렸다");
+            Assert.IsTrue(fell > 0 && fell < 12, $"열두 판에 {fell}번 함락했다. 한쪽만 이기지 않아야 한다.");
         }
     }
 }

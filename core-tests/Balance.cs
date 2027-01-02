@@ -10,10 +10,12 @@ using Sam11.Core.Tests;
 /// </summary>
 internal static class Balance
 {
-    public static void Report(int battles)
+    /// <param name="only">적으면 이름에 이 말이 든 전장만 본다.</param>
+    public static void Report(int battles, string only = "")
     {
-        foreach ((string file, string player) in new[] { ("battle-puyang.json", "wei"), ("battle-hulao.json", "wei"), ("battle-hulao.json", "lu") })
+        foreach ((string file, string player) in new[] { ("battle-puyang.json", "wei"), ("battle-hulao.json", "wei"), ("battle-hulao.json", "lu"), ("battle-yanjin.json", "wei"), ("battle-yanjin.json", "lu") })
         {
+            if (!file.Contains(only)) continue;
             Console.WriteLine($"{file}, 직접 지휘 {player}");
             if (player == "wei") Run(battles, file, "AI끼리", null, null, Responding.Ask, false);
             Run(battles, file, "장수가 알아서", player, null, Responding.Officer, true);

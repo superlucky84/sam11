@@ -64,7 +64,12 @@ internal static class TestRunner
     {
         if (args.Length > 0 && args[0] == "balance")
         {
-            Balance.Report(args.Length > 1 ? int.Parse(args[1]) : 200);
+            Balance.Report(args.Length > 1 ? int.Parse(args[1]) : 200, args.Length > 2 ? args[2] : "");
+            return 0;
+        }
+        if (args.Length > 1 && args[0] == "watch")
+        {
+            Watch.Run(args[1], args.Length > 2 ? uint.Parse(args[2]) : 1);
             return 0;
         }
         int passed = 0, failed = 0;

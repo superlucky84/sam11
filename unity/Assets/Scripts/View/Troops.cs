@@ -9,10 +9,14 @@ namespace Sam11.View
 {
     /// <summary>
     /// 부대 하나를 이루는 병사들. 대열을 옮기면 병사마다 제 자리를 찾아 걷고, 병력이 줄면 쓰러지고 남은 병사가 빈자리를 메운다.
+    /// 깊은 물에 들어서면 배 세 척에 나눠 탄다. 배를 탔는지는 서 있는 땅의 높이만 보고 정한다 (DC-50).
     /// </summary>
     public sealed class Squad : IDisposable
     {
         private const float Scale = .92f, BodyTime = 12;
+        /// <summary>배의 수, 배 사이의 거리, 물에서 갑판까지(art/ship.py의 DECK), 병사가 설 갑판의 길이</summary>
+        private const int Ships = 3;
+        private const float Berth = 5.7f, Deck = 1.0f, DeckRoom = 8.8f;
         private static readonly int ItemsId = Shader.PropertyToID("_Items"), FirstId = Shader.PropertyToID("_First"),
             TeamId = Shader.PropertyToID("_Team"), DarkId = Shader.PropertyToID("_TeamDark"), GlyphId = Shader.PropertyToID("_Glyph");
 
@@ -20,7 +24,7 @@ namespace Sam11.View
         {
             public Vector2 Slot, Jitter;    // 대열 안의 자리 (x는 오른쪽, y는 앞)
             public Vector2 At;              // 지금 서 있는 곳 (x, z)
-            public int Rank;
+            public int Rank, Ship;
             public float Yaw, Random, Turn, Start, Size;
             public bool Walking;
         }
@@ -29,6 +33,8 @@ namespace Sam11.View
         {
             public Vector4 Place, Kind, Motion;
             public float Until;
+            /// <summary>갑판에서 쓰러져 물에 빠지는 높이. 뭍이면 0</summary>
+            public float Drop;
         }
 
         private readonly Ground _ground;
@@ -36,8 +42,12 @@ namespace Sam11.View
         private readonly Texture2D _glyph;
         private readonly Mesh[] _meshes;
         private readonly Mesh _banner;
-        private readonly Material _soldier, _cloth;
-        private readonly MaterialPropertyBlock _block = new MaterialPropertyBlock(), _flagBlock = new MaterialPropertyBlock();
+        private readonly Mesh _ship, _shipFar;
+        private readonly Material _soldier, _cloth, _hull;
+        private readonly MaterialPropertyBlock _block = new MaterialPropertyBlock(), _flagBlock = new MaterialPropertyBlock(), _shipBlock = new MaterialPropertyBlock();
+        private readonly Matrix4x4[] _places = new Matrix4x4[Ships];
+        private readonly Vector2[] _berths = new Vector2[Ships];
+        private readonly float[] _bob = new float[Ships];
         private readonly GraphicsBuffer _buffer, _flagBuffer;
         private readonly Vector4[] _data, _flagData;
         private readonly Vector2[] _flags;
@@ -49,11 +59,13 @@ namespace Sam11.View
         private Bounds _bounds;
         private Act _act = Act.Idle, _front = Act.Idle;
         private int _frontRanks;
-        private float _push, _yaw;
-        private bool _settled, _dazed;
+        private float _push, _yaw, _heading, _afloat;
+        private bool _settled, _dazed, _aboard;
 
         public Vector3 Centre { get; private set; }
         public int Count => _men.Count;
+        /// <summary>부대의 가운데가 딛고 선 땅이나 갑판</summary>
+        public Vector3 Foot => Stand(new Vector2(Centre.x, Centre.z), 0);
         /// <summary>쓰러진 병사까지 모두 사라졌는지</summary>
         public bool Gone => _men.Count == 0 && _fallen.Count == 0;
         public bool Horse => _branch == Branch.Cavalry;
@@ -87,6 +99,9 @@ namespace Sam11.View
             string model = unit.Branch.ToString().ToLowerInvariant();
             _meshes = new[] { art.Mesh(model + "_0"), art.Mesh(model + "_1"), art.Mesh(model + "_2") };
             _banner = art.Mesh("banner");
+            _ship = art.Mesh("ship");
+            _shipFar = art.Mesh("ship_far");
+            _hull = art.Building;
             float jitter = Horse ? .26f : .11f;
             for (int i = CountFor(unit.Troops); i > 0; i--)
                 _men.Add(new Man
@@ -109,6 +124,7 @@ namespace Sam11.View
             _flagBlock.SetBuffer(ItemsId, _flagBuffer);
             _flagBlock.SetInteger(FirstId, 0);
             _flagBlock.SetVector(TeamId, team);
+            _shipBlock.SetVector(TeamId, team * .7f);
             _glyph = Art.Glyph(faction.Id);
             _flagBlock.SetTexture(GlyphId, _glyph);
         }
@@ -128,8 +144,9 @@ namespace Sam11.View
         /// <summary>남은 병사 수에 맞춰 대열의 자리를 다시 나눈다. 앞줄부터 채운다.</summary>
         private void Form()
         {
-            int columns = Horse ? 7 : 12;
-            float dx = Horse ? 1.72f : 1.02f, dz = Horse ? 2.75f : _branch == Branch.Bow ? 1.35f : 1.12f;
+            // 배에는 한 척에 네 줄, 말은 세 줄로 탄다.
+            int columns = !Horse ? 12 : _aboard ? 9 : 7;
+            float dx = !Horse ? _aboard ? .92f : 1.02f : _aboard ? 1.22f : 1.72f, dz = Horse ? 2.75f : _branch == Branch.Bow ? 1.35f : 1.12f;
             if (_density > 1)
             {
                 float squeeze = 1 / Mathf.Sqrt(_density);
@@ -137,14 +154,26 @@ namespace Sam11.View
                 dx *= squeeze;
                 dz *= squeeze;
             }
+            if (_aboard) columns = (columns + Ships - 1) / Ships * Ships;
             int rows = Mathf.CeilToInt((float)_men.Count / columns);
+            if (_aboard) dz = Mathf.Min(dz, DeckRoom / Mathf.Max(1, rows - 1));
             for (int i = 0; i < _men.Count; i++)
             {
                 Man man = _men[i];
                 int row = i / columns, inRow = Mathf.Min(columns, _men.Count - row * columns);
                 float x = (i % columns - (inRow - 1) / 2f) * dx;
                 man.Rank = row;
-                man.Slot = new Vector2(x, ((rows - 1) / 2f - row) * dz - (Horse ? Mathf.Abs(x) * .12f : 0)) + man.Jitter;
+                man.Ship = 1;
+                float back = Horse ? Mathf.Abs(x) * .12f : 0;
+                if (_aboard)
+                {
+                    // 마지막 줄의 모자란 병사도 세 척에 고루 나눈다.
+                    int each = columns / Ships, place = i % columns;
+                    man.Ship = place % Ships;
+                    x = (man.Ship - 1) * Berth + (place / Ships - (each - 1) / 2f) * dx;
+                    back = .25f;
+                }
+                man.Slot = new Vector2(x, ((rows - 1) / 2f - row) * dz - back) + man.Jitter * (_aboard ? .7f : 1);
                 _men[i] = man;
             }
             _settled = false;
@@ -154,9 +183,17 @@ namespace Sam11.View
         public void Move(Vector3 centre, float yaw, bool now = false)
         {
             Centre = centre;
-            _yaw = yaw;
+            _heading = yaw;
             _settled = false;
-            if (!now) return;
+            if (!now)
+            {
+                if (!_aboard) _yaw = yaw;      // 배는 천천히 뱃머리를 돌린다.
+                return;
+            }
+            _yaw = yaw;
+            if (_aboard != Deep(centre)) Board(!_aboard);
+            _afloat = _aboard ? 1 : 0;
+            for (int i = 0; i < Ships; i++) _berths[i] = World(new Vector2((i - 1) * Berth, 0));
             for (int i = 0; i < _men.Count; i++)
             {
                 Man man = _men[i];
@@ -188,14 +225,14 @@ namespace Sam11.View
                 int i = _random.Next(Mathf.Max(1, Mathf.Min(_men.Count, Mathf.CeilToInt(_men.Count * .45f))));
                 Man man = _men[i];
                 _men.RemoveAt(i);
-                Vector3 p = _ground.On(man.At.x, man.At.y);
+                Vector3 p = Stand(man.At, man.Ship);
                 float when = Time.timeSinceLevelLoad + Next(0, .45f);
                 _fallen.Add(new Fallen
                 {
                     Place = new Vector4(p.x, p.y, p.z, man.Yaw + Next(-.9f, .9f)),
                     Kind = new Vector4(man.Size, man.Random, clip.Start, clip.Frames),
                     Motion = new Vector4(when, -clip.Rate * Next(.85f, 1.15f), .88f + .24f * (man.Random * 7 % 1), man.Random * 13 % 1),
-                    Until = when + BodyTime,
+                    Until = when + (_aboard ? 3.2f : BodyTime), Drop = _aboard ? Deck + 1.2f : 0,
                 });
             }
             Form();
@@ -205,7 +242,7 @@ namespace Sam11.View
         public List<Vector3> Places()
         {
             var places = new List<Vector3>();
-            foreach (Man man in _men) places.Add(_ground.On(man.At.x, man.At.y));
+            foreach (Man man in _men) places.Add(Stand(man.At, man.Ship));
             return places;
         }
 
@@ -215,17 +252,58 @@ namespace Sam11.View
             return new Vector2(Centre.x + cos * side + sin * ahead, Centre.z - sin * side + cos * ahead);
         }
 
-        private Vector2 FlagSlot(int i) =>
-            new Vector2((i - (_flags.Length - 1) / 2f) * 4.6f, -(Horse ? 5.2f : 4.2f) - .9f * (i % 2));
+        private bool Deep(Vector3 at) => _ground.Height(at.x, at.z) < Ground.Deep;
+
+        /// <summary>뭍이면 땅 위, 깊은 물이면 흔들리는 갑판 위의 자리</summary>
+        private Vector3 Stand(Vector2 at, int ship)
+        {
+            float ground = _ground.Height(at.x, at.y), deck = Ground.WaterLevel + Deck + _bob[ship];
+            return new Vector3(at.x, Mathf.Lerp(ground, deck, Mathf.InverseLerp(-1.3f, Ground.Deep, ground)), at.y);
+        }
+
+        private void Board(bool aboard)
+        {
+            _aboard = aboard;
+            Form();
+        }
+
+        /// <summary>배를 띄우거나 가라앉히고 흔든다. 떠 있는 동안에는 매 순간 바뀐다.</summary>
+        private void Sail(float dt, float now)
+        {
+            if (_aboard != Deep(Centre)) Board(!_aboard);
+            if (!_aboard) _yaw = _heading;
+            else
+            {
+                float turn = Mathf.DeltaAngle(_yaw * Mathf.Rad2Deg, _heading * Mathf.Rad2Deg) * Mathf.Deg2Rad;
+                _yaw += Mathf.Clamp(turn, -3.2f * dt, 3.2f * dt);
+            }
+            if (!_aboard && _afloat <= 0) return;
+            _settled = false;
+            if (_afloat <= 0) for (int i = 0; i < Ships; i++) _berths[i] = World(new Vector2((i - 1) * Berth, 0));
+            _afloat = Mathf.MoveTowards(_afloat, _aboard ? 1 : 0, dt * (_aboard ? 2.2f : .7f));
+            for (int i = 0; i < Ships; i++)
+            {
+                _bob[i] = (.07f * Mathf.Sin(now * 1.35f + i * 2.1f) + .04f * Mathf.Sin(now * 2.2f + i)) * _afloat;
+                // 내린 뒤에는 물가에 남았다가 사라진다.
+                if (_aboard) _berths[i] = Vector2.Lerp(_berths[i], World(new Vector2((i - 1) * Berth, 0)), 1 - Mathf.Exp(-10 * dt));
+                var turn = Quaternion.Euler(.9f * Mathf.Sin(now * 1.1f + i * 1.7f), _yaw * Mathf.Rad2Deg, 1.3f * Mathf.Sin(now * .9f + i * 2.6f));
+                float sunk = (1 - Mathf.SmoothStep(0, 1, _afloat)) * 9;
+                _places[i] = Matrix4x4.TRS(new Vector3(_berths[i].x, Ground.WaterLevel + _bob[i] - sunk, _berths[i].y), turn, Vector3.one);
+            }
+        }
+
+        private Vector2 FlagSlot(int i) => _aboard ? new Vector2((i * (Ships - 1) / (_flags.Length - 1) - 1) * Berth + 1.1f, -5.1f)
+            : new Vector2((i - (_flags.Length - 1) / 2f) * 4.6f, -(Horse ? 5.2f : 4.2f) - .9f * (i % 2));
 
         public void Update(float dt)
         {
             float now = Time.timeSinceLevelLoad;
             if (_fallen.RemoveAll(f => f.Until < now) > 0) _settled = false;
-            if (_settled && !_dazed) return;
+            if (_settled && !_dazed && _afloat <= 0) return;
             _settled = true;
+            Sail(dt, now);
 
-            _bounds = new Bounds(_ground.On(Centre.x, Centre.z), Vector3.zero);
+            _bounds = new Bounds(Foot, Vector3.zero);
             int k = 0;
             for (int i = 0; i < _men.Count; i++)
             {
@@ -236,7 +314,7 @@ namespace Sam11.View
                 Clip clip = _motion[_branch, act];
                 float beat = act == Act.March ? .25f * man.Start : man.Start;
                 float rate = clip.Rate * (act == Act.March ? Horse ? 1.5f : 2.1f : .88f + .24f * man.Random);
-                Vector3 p = _ground.On(man.At.x, man.At.y);
+                Vector3 p = Stand(man.At, man.Ship);
                 _data[k++] = new Vector4(p.x, p.y, p.z, man.Yaw + man.Turn * (act == Act.Attack ? 1.6f : 1)
                     + (_dazed ? Mathf.Sin(now * (1.1f + man.Random) + man.Random * 40) * 1.5f : 0));
                 _data[k++] = new Vector4(man.Size, man.Random, clip.Start, clip.Frames);
@@ -245,7 +323,13 @@ namespace Sam11.View
             }
             foreach (Fallen body in _fallen)
             {
-                _data[k++] = body.Place;
+                Vector4 lying = body.Place;
+                if (body.Drop > 0)
+                {
+                    lying.y -= body.Drop * Mathf.SmoothStep(0, 1, Mathf.InverseLerp(body.Until - 1.4f, body.Until - .4f, now));
+                    _settled = false;
+                }
+                _data[k++] = lying;
                 _data[k++] = body.Kind;
                 _data[k++] = body.Motion;
                 _bounds.Encapsulate(body.Place);
@@ -255,25 +339,27 @@ namespace Sam11.View
             for (int i = 0; i < _flags.Length; i++)
             {
                 Vector2 to = World(FlagSlot(i));
-                _flags[i] = Vector2.MoveTowards(_flags[i], to, Speed * 1.5f * dt);
+                _flags[i] = _aboard ? Vector2.Lerp(_flags[i], to, 1 - Mathf.Exp(-10 * dt)) : Vector2.MoveTowards(_flags[i], to, Speed * 1.5f * dt);
                 if (_flags[i] != to) _settled = false;
-                Vector3 p = _ground.On(_flags[i].x, _flags[i].y);
+                Vector3 p = Stand(_flags[i], i * (Ships - 1) / (_flags.Length - 1));
                 // 깃발은 부대 방향이 아니라 바람을 따라 날린다.
                 _flagData[i * 2] = new Vector4(p.x, p.y, p.z, .55f);
                 _flagData[i * 2 + 1] = new Vector4(i % 2 == 0 ? 1 : .88f, i * .37f, 0, 0);
                 _bounds.Encapsulate(p + Vector3.up * 5.5f);
             }
             _flagBuffer.SetData(_flagData);
-            _bounds.Expand(new Vector3(5, 4, 5));
+            if (_afloat > 0) foreach (Vector2 berth in _berths) _bounds.Encapsulate(new Vector3(berth.x, 8, berth.y));
+            _bounds.Expand(_afloat > 0 ? new Vector3(16, 4, 16) : new Vector3(5, 4, 5));
         }
 
         private void Step(ref Man man, float dt)
         {
             Vector2 way = World(man.Slot) - man.At;
             float gap = way.magnitude;
-            man.Walking = gap > (man.Walking ? .06f : .30f);
+            man.Walking = !_aboard && gap > (man.Walking ? .06f : .30f);
             float yaw = _yaw;
-            if (gap > 0)
+            if (_aboard) man.At += way * (1 - Mathf.Exp(-10 * dt));       // 배와 같은 빠르기로 움직여 갑판에서 미끄러지지 않는다.
+            else if (gap > 0)
             {
                 // 뒤처질수록 빨리 걸어 대열이 흩어지지 않게 한다.
                 float speed = (gap > 3 ? Speed * (1 + Mathf.Min(1, gap / 12)) : Speed * .35f) * (.9f + .2f * man.Random);
@@ -291,6 +377,7 @@ namespace Sam11.View
             int lod = distance < 26 ? 0 : distance < 85 ? 1 : 2, count = _men.Count + _fallen.Count;
             if (count > 0) Graphics.RenderMeshPrimitives(Parameters(_soldier, _block), _meshes[lod], 0, count);
             if (_men.Count > 0) Graphics.RenderMeshPrimitives(Parameters(_cloth, _flagBlock), _banner, 0, _flags.Length);
+            if (_afloat > 0) foreach (Matrix4x4 place in _places) Graphics.RenderMesh(Parameters(_hull, _shipBlock), distance < 70 ? _ship : _shipFar, 0, place);
         }
 
         private RenderParams Parameters(Material material, MaterialPropertyBlock block) => new RenderParams(material)

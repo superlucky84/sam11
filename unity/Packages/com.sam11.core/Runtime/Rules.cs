@@ -106,6 +106,8 @@ namespace Sam11.Core
         public IReadOnlyDictionary<Branch, Dictionary<Branch, double>> Matchup { get; private set; }
         /// <summary>서 있는 지형에 따라 받는 피해의 배율</summary>
         public IReadOnlyDictionary<Terrain, double> Terrain { get; private set; }
+        /// <summary>물 위에서 싸울 때 치는 병과의 피해 배율 (규칙서 RL-413)</summary>
+        public IReadOnlyDictionary<Branch, double> Boat { get; private set; }
         public AttackRules Attack { get; private set; }
         public HitRules Hit { get; private set; }
         public FocusRules Focus { get; private set; }
@@ -123,6 +125,7 @@ namespace Sam11.Core
             Matchup = GameData.ReadTable<Branch, Dictionary<Branch, double>>(
                 json["matchup"], row => GameData.ReadTable<Branch, double>(row, v => v.AsDouble)),
             Terrain = GameData.ReadTable<Terrain, double>(json["terrain"], v => v.AsDouble),
+            Boat = GameData.ReadTable<Branch, double>(json["boat"], v => v.AsDouble),
             Attack = Numbers<AttackRules>(json["attack"]),
             Hit = Numbers<HitRules>(json["hit"]),
             Focus = Numbers<FocusRules>(json["focus"]),

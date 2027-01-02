@@ -2,7 +2,8 @@ using System.Collections.Generic;
 
 namespace Sam11.Core
 {
-    public enum Terrain { Plain, Forest, Mountain, River, Ford, Road, City, Gate, Plot }
+    /// <summary>Shore는 배를 대고 내릴 수 있는 모래톱, Port는 항구가 차지한 칸이다 (규칙서 RL-411).</summary>
+    public enum Terrain { Plain, Forest, Mountain, River, Ford, Road, City, Gate, Plot, Shore, Port }
 
     public enum Branch { Sword, Spear, Halberd, Bow, Cavalry }
 

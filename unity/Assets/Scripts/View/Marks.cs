@@ -79,6 +79,7 @@ namespace Sam11.View
             {
                 float angle = i * Mathf.PI * 2 / links + now * .12f;
                 Vector3 at = _ground.On(foot.x + Mathf.Sin(angle) * radius, foot.z + Mathf.Cos(angle) * radius);
+                if (at.y < Ground.WaterLevel) at.y = foot.y;      // 배를 탄 부대는 갑판 높이에 두른다.
                 kind.Add(at + Vector3.up * .75f, angle + Mathf.PI / 2, .95f * Mathf.Min(size, 1.4f), i % 2 * Mathf.PI / 2);
             }
         }

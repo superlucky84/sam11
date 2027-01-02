@@ -53,7 +53,8 @@ namespace Sam11.Core
     {
         public string Id { get; }
         public string Name { get; }
-        public bool IsGate { get; }
+        public bool IsPost { get; }
+        public bool IsPort { get; }
         public HexCoord Coord { get; }
         public IReadOnlyList<HexCoord> Cells { get; }
         public int MaxDefense { get; }
@@ -66,7 +67,8 @@ namespace Sam11.Core
         {
             Id = place.Id;
             Name = place.Name;
-            IsGate = place is Gate;
+            IsPost = place is Gate;
+            IsPort = place is Gate gate && gate.IsPort;
             Coord = place.Coord;
             Cells = place.Footprint;
             FactionId = place.FactionId;

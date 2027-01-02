@@ -8,7 +8,7 @@ namespace Sam11.View
     public static class Words
     {
         private static readonly string[] Branches = { "검병", "창병", "극병", "노병", "기병" };
-        private static readonly string[] Terrains = { "평지", "숲", "산", "강", "여울", "길", "성", "관문", "구획" };
+        private static readonly string[] Terrains = { "평지", "숲", "산", "강", "여울", "길", "성", "관문", "구획", "모래톱", "항구" };
         private static readonly string[] Responses = { "맞받아치기", "굳게 지키기", "흘려 물러나기" };
         private static readonly string[] Meanings = { "다 맞더라도 세게 되친다", "맞지만 덜 다치고 버틴다", "잘 피하지만 맞으면 크게 다친다" };
         private static readonly string[] Modes = { "내가 선택", "장수가 알아서" };
@@ -86,6 +86,7 @@ namespace Sam11.View
         {
             AttackForecast any = forecasts[0];
             yield return $"맞으면 회심 {Percent(any.CritChance)}" + (any.Tactic == null && any.ConfuseChance > 0 ? $",  혼란 {Percent(any.ConfuseChance)}" : "");
+            if (any.Boat < 1) yield return $"물 위의 싸움이라 피해가 {Percent(1 - any.Boat)} 줄었습니다. 노병은 줄지 않습니다.";
             if (any.OnWall) yield return $"성벽에 올라 쏘아 피해가 {view.Rules.Siege.WallPower:0.#}배입니다.";
             if (any.Sheltered) yield return $"성벽이 가려 피해가 {Percent(1 - view.Rules.Siege.Shelter)} 줄어듭니다.";
             if (any.Tactic != null)
@@ -97,6 +98,30 @@ namespace Sam11.View
 
         public static string Percent(double chance) => $"{chance * 100:0}%";
 
+        /// <summary>강과 모래톱이 하는 일 (규칙서 RL-411, RL-412)</summary>
+        public static IEnumerable<string> About(FactionView view, Terrain terrain)
+        {
+            if (terrain == Terrain.River && !view.Castles.Any(c => c.IsPort)) yield return "항구가 없어 건너지 못합니다.";
+            else if (terrain == Terrain.River)
+            {
+                yield return "배를 타고 다닙니다. 제 편 항구에서 타고, 모래톱이나 제 편 항구에 내립니다.";
+                yield return $"물 위에서는 피해를 {Percent(view.Rules.Terrain[terrain] - 1)} 더 받고, 노병만 제 힘을 냅니다.";
+            }
+            else if (terrain == Terrain.Shore)
+            {
+                yield return "배를 댈 수 있는 모래톱입니다. 내리면 그 턴의 이동이 끝나고, 다시 배를 타지는 못합니다.";
+                yield return $"여기 선 부대는 피해를 {Percent(view.Rules.Terrain[terrain] - 1)} 더 받습니다.";
+            }
+        }
+
+        /// <summary>배를 탄 부대에게 알리는 말 (규칙서 RL-413)</summary>
+        public static string Aboard(FactionView view, KnownUnit unit)
+        {
+            string open = $"배를 탔습니다. 피해를 {Percent(view.Rules.Terrain[Terrain.River] - 1)} 더 받습니다.";
+            double power = view.Rules.Boat[unit.Profile.Branch];
+            return power < 1 ? open + $" 주는 피해가 {Percent(1 - power)} 줄고 전법을 못 씁니다." : open;
+        }
+
         /// <summary>적 성의 화살이 닿는 자리에 선 부대에게 알리는 말 (규칙서 RL-403)</summary>
         public static string Covered(FactionView view, KnownCastle castle, KnownUnit unit) =>
             $"{castle.Title()}의 화살이 닿는 자리입니다. 겨누면 −{Combat.ShotDamage(view, castle, unit):N0}";
@@ -107,7 +132,8 @@ namespace Sam11.View
             SiegeRules rules = view.Rules.Siege;
             bool ours = castle.FactionId == view.FactionId;
             yield return $"{(ours ? "우리" : "저쪽")} 차례가 끝날 때 성벽에서 {rules.ShotRange}칸 안의 적 하나를 쏩니다.";
-            if (castle.IsGate) yield return ours ? "우리 부대는 지나갈 수 있지만 이 칸에 멈추지는 못합니다." : "함락하기 전에는 지나가지 못합니다.";
+            if (castle.IsPort) yield return ours ? "우리 부대는 여기서 배를 타고 내립니다. 이 칸에 멈추지는 못합니다." : "배에서도 칠 수 있지만, 함락은 뭍에 내린 부대만 합니다.";
+            else if (castle.IsPost) yield return ours ? "우리 부대는 지나갈 수 있지만 이 칸에 멈추지는 못합니다." : "함락하기 전에는 지나가지 못합니다.";
             if (castle.Thick) yield return $"성벽이 두꺼워, 맨손으로 치면 피해가 {Percent(1 - rules.ThickWall)} 줄어듭니다.";
             if (ours) yield return $"바로 옆에 선 노병은 성벽에 올라 {2 + rules.WallReach}칸까지 쏘고 피해가 {rules.WallPower:0.#}배입니다.";
         }
@@ -116,6 +142,7 @@ namespace Sam11.View
         {
             yield return $"성벽 −{f.WallDamage:N0},  수비병 −{f.TroopsDamage:N0}";
             yield return f.Falls ? "함락됩니다!" : $"성벽의 반격 {f.CounterDamage:N0}";
+            if (f.Afloat) yield return "배에서는 함락하지 못합니다. 뭍에 내린 부대가 쳐야 합니다.";
         }
     }
 }

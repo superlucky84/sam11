@@ -615,7 +615,7 @@ Files:
 
 ## Phase 20 — Unity 첫 전투판: 규칙과 화면을 함께 (진행 중)
 
-Refs: RQ-20, RQ-21, RQ-22, RQ-24, RQ-25, RQ-27, RQ-29, RQ-30, RQ-31, RQ-32, RQ-33, RQ-34, RQ-35, RQ-36, RQ-37, RQ-38, RQ-39, DC-21, DC-22, DC-23, DC-24, DC-25, DC-27, DC-28, DC-30, DC-32, DC-33, DC-34, DC-35, DC-36, DC-37, DC-38, DC-39, DC-40, DC-41, DC-42, DC-43, DC-44, DC-45, DC-46, DC-47, DC-48, DC-49, M-21, M-22, M-24, M-25, M-27, M-29, M-30, M-31, M-32, M-33, M-34, M-35, M-36, M-37, M-38, M-39, M-40, M-41, M-42, M-43, M-44
+Refs: RQ-20, RQ-21, RQ-22, RQ-24, RQ-25, RQ-27, RQ-29, RQ-30, RQ-31, RQ-32, RQ-33, RQ-34, RQ-35, RQ-36, RQ-37, RQ-38, RQ-39, DC-21, DC-22, DC-23, DC-24, DC-25, DC-27, DC-28, DC-30, DC-32, DC-33, DC-34, DC-35, DC-36, DC-37, DC-38, DC-39, DC-40, DC-41, DC-42, DC-43, DC-44, DC-45, DC-46, DC-47, DC-48, DC-49, DC-50, M-21, M-22, M-24, M-25, M-27, M-29, M-30, M-31, M-32, M-33, M-34, M-35, M-36, M-37, M-38, M-39, M-40, M-41, M-42, M-43, M-44, M-45
 
 진입 조건은 Phase 19 완료다. 엔진을 다 만든 뒤 화면을 붙이지 않고, 작은 전투 하나를 규칙과 화면까지 함께 만들어 일찍 해 본다.
 
@@ -636,6 +636,8 @@ Refs: RQ-20, RQ-21, RQ-22, RQ-24, RQ-25, RQ-27, RQ-29, RQ-30, RQ-31, RQ-32, RQ-3
 - [x] Phase 20-14: 관문을 두고 싸우는 전장을 만들어, 좁은 길목에서 적은 병력으로 버티는 싸움을 해 본다(RQ-38, RL-117, RL-118, RL-407~410, DC-48).
 - [x] Phase 20-15: 이름표와 목록의 초상화를 얼굴 위주로 잘라 또렷하게 보이고, 다가갈수록 크게 한다(RQ-22).
 - [x] Phase 20-16: 수묵 화풍을 켜고 끌 수 있는 화면 효과로 시험한다. 붓 윤곽선, 먹의 농담, 종이 결을 넣고 속도를 잰다(RQ-39, DC-49).
+- [x] Phase 20-17: 항구에서 배를 타고 모래톱에 내리는 싸움을 만든다. 배에서 강가의 성벽을 치되 점령은 뭍에서 한다. 연진을 지키거나 치는 전장을 만든다(RQ-38, RL-411~415, DC-50).
+- [ ] Phase 20-18: 강가에 짓는 화살탑과 물길을 막는 쇠사슬을 만든다(RQ-38, 규칙서 16장).
 - [ ] 지형이 만드는 전법, 계략, 불을 데이터 파일 기반으로 구현한다.
 - [ ] 병과 숙련과 진화(규칙서 15장)를 기병과 노병에서 시험한다. 노병의 단계별 효과는 만들기 전에 규칙서에 먼저 적는다.
 - [ ] 둑, 언 강, 진창, 불탄 숲을 칸의 상태로 구현한다.
@@ -1724,6 +1726,67 @@ Files:
 - `unity/Assets/Scripts/View/Brushwork.cs` (added)
 - `unity/Assets/Scripts/View/DevCapture.cs` (modified)
 - `unity/Assets/Scripts/View/Hud.cs` (modified)
+
+### Phase 20-17 결과 (2027-01-02)
+
+- **배 타기**: 강 위에 있으면 배를 탄 것이다. 제 편 항구에서 타고 모래톱이나 제 편 항구에 내린다. 타고 내리는 규칙은 `Movement.CanStep` 하나에 있고 이동 범위, 길 찾기, 맡긴 일, AI가 함께 쓴다. 배 위에서는 더 다치고 노병만 제 힘을 낸다. 배에서 성을 칠 수 있지만 함락은 뭍에 내린 부대만 한다.
+- **연진 공방**: 전국 지도의 황하를 24×19칸에 옮긴 가상의 싸움이다. 전국 지도에서 연진을 눌러 조조군으로 지키거나 여포군으로 건너가 친다. 여포군은 배에서 시작하고 12턴 안에 항구를 빼앗아야 한다.
+- **화면**: 부대가 깊은 물에 들어서면 배 세 척에 나눠 타고, 물이 얕아지면 내린다. 모래톱은 완만한 모래이고 나머지 강둑은 가파르다. 물 위에도 칸과 이동 범위를 그린다. 카드에 배를 탄 부대, 모래톱, 항구가 하는 일을 적고, 배 위라서 못 쓰는 전법은 이유를 보인다. 물러나 보면 전장의 강이 전국 지도의 황하와 이어진다.
+- **찾아서 고친 오류**: (1) 여포군을 고르면 첫 [진행]이 조조군의 차례를 아무 일 없이 넘겼다. 이제 시작하자마자 조조군이 먼저 움직인다. 세 전장 모두 해당했다. (2) 지키기를 맡은 부대가 제 편 거점을 치려다 멈추는 일이 있었다. (3) 전장 밖의 숲이 줄무늬로 늘어났다. (4) 공성 미리보기가 다가가서 칠 자리가 아니라 지금 자리로 셈했다.
+- **승률** (300판, 조조군/여포군): AI끼리 41/59, 조조군을 지휘하면 52/48, 여포군을 지휘하면 47/53, 가운데 8턴. 대응 하나만 고집하면 조조군은 굳게 지키기 59%, 흘려 물러나기 16%다. 물러나면 모래톱을 내주기 때문이다. 여포군은 물러나기 69%, 굳게 지키기 15%다. 호로관은 (2)를 고친 뒤 AI끼리 41/59에서 48/52가 되었다.
+- **속도** (M4, 2880×1790, 담채): 연진 67, 물 위 56, 물러나서 47 FPS. 같은 자리에서 복양은 60, 52, 42 FPS다.
+- **시험 도구**: `core-tests/run.sh watch yanjin 3`은 한 판을 글로 보여 주고, `balance 300 yanjin`은 그 전장만 잰다.
+- **확인**: 명령줄 시험 135개, Unity 시험 189개 통과. M4 앱에서 배로 건너 모래톱에 내리기, 항구에서 배 띄우기, 배에서 항구 치기, 전국 지도에서 연진 고르기를 해 보았다. 끝까지 한 판을 해 보는 것과 재미는 사용자가 볼 것(M-45). 여러 배가 움직일 때 눈에 거슬리지 않는지도 함께 본다.
+
+Files:
+- `art/build.py` (modified)
+- `art/post.py` (modified)
+- `art/ship.py` (added)
+- `core-tests/Balance.cs` (modified)
+- `core-tests/TestRunner.cs` (modified)
+- `core-tests/Watch.cs` (added)
+- `core-tests/run.sh` (modified)
+- `docs/DESIGN.md` (modified)
+- `docs/IMPLEMENT.md` (modified)
+- `docs/MANUAL_TEST_CHECKLIST.md` (modified)
+- `docs/REQUIREMENTS.md` (modified)
+- `docs/RULES.md` (modified)
+- `handsoff.md` (modified)
+- `unity/Assets/Art/Resources/Models/post_port_1_field.fbx` (added)
+- `unity/Assets/Art/Resources/Models/post_port_2_field.fbx` (added)
+- `unity/Assets/Art/Resources/Models/ship.fbx` (added)
+- `unity/Assets/Art/Resources/Models/ship_far.fbx` (added)
+- `unity/Assets/Art/Resources/Shaders/Building.shader` (modified)
+- `unity/Assets/Art/Resources/Shaders/Ground.shader` (modified)
+- `unity/Assets/Art/Resources/Shaders/Hexes.hlsl` (added)
+- `unity/Assets/Art/Resources/Shaders/Water.shader` (modified)
+- `unity/Assets/Scripts/Tests/PortTests.cs` (added)
+- `unity/Assets/Scripts/View/Battlefield.cs` (modified)
+- `unity/Assets/Scripts/View/Battles.cs` (modified)
+- `unity/Assets/Scripts/View/CommandDesk.cs` (modified)
+- `unity/Assets/Scripts/View/Director.cs` (modified)
+- `unity/Assets/Scripts/View/Ground.cs` (modified)
+- `unity/Assets/Scripts/View/HexPaint.cs` (modified)
+- `unity/Assets/Scripts/View/Marks.cs` (modified)
+- `unity/Assets/Scripts/View/Outpost.cs` (modified)
+- `unity/Assets/Scripts/View/Troops.cs` (modified)
+- `unity/Assets/Scripts/View/Words.cs` (modified)
+- `unity/Assets/StreamingAssets/Data/battle-yanjin.json` (added)
+- `unity/Assets/StreamingAssets/Data/rules.json` (modified)
+- `unity/Packages/com.sam11.core/Runtime/AutoPilot.cs` (modified)
+- `unity/Packages/com.sam11.core/Runtime/Battle.cs` (modified)
+- `unity/Packages/com.sam11.core/Runtime/BattleState.cs` (modified)
+- `unity/Packages/com.sam11.core/Runtime/Battlefield.cs` (modified)
+- `unity/Packages/com.sam11.core/Runtime/Combat.cs` (modified)
+- `unity/Packages/com.sam11.core/Runtime/FactionView.cs` (modified)
+- `unity/Packages/com.sam11.core/Runtime/GameData.cs` (modified)
+- `unity/Packages/com.sam11.core/Runtime/HexMap.cs` (modified)
+- `unity/Packages/com.sam11.core/Runtime/Movement.cs` (modified)
+- `unity/Packages/com.sam11.core/Runtime/Rules.cs` (modified)
+- `unity/Packages/com.sam11.core/Runtime/Strategist.cs` (modified)
+- `unity/Packages/com.sam11.core/Tests/BattleTests.cs` (modified)
+- `unity/Packages/com.sam11.core/Tests/CombatTests.cs` (modified)
+- `unity/Packages/com.sam11.core/Tests/TestBattle.cs` (modified)
 
 ## Phase 21 — C# 규칙 엔진 2: 거점·내정·인물·작전·외교·AI (예정)
 

@@ -5,6 +5,9 @@ Shader "Sam11/Water"
         // 전장의 물과 대륙의 물이 저마다 제 바닥의 높이를 읽는다.
         _Bed ("바닥의 높이", 2D) = "black" {}
         _BedRect ("왼쪽 아래 x·z, 1/너비, 1/깊이", Vector) = (0, 0, 1, 1)
+        // 배로 다니는 전장의 물에만 칸을 그린다. 대륙의 물은 너비가 0이라 그리지 않는다.
+        _HexPaint ("칸 표시", 2D) = "black" {}
+        _HexSize ("칸의 크기", Vector) = (1, 0, 0, 0)
     }
     SubShader
     {
@@ -21,6 +24,7 @@ Shader "Sam11/Water"
             #pragma multi_compile _ _MAIN_LIGHT_SHADOWS_CASCADE
             #pragma multi_compile_fragment _ _SHADOWS_SOFT _SHADOWS_SOFT_LOW _SHADOWS_SOFT_MEDIUM _SHADOWS_SOFT_HIGH
             #include "Common.hlsl"
+            #include "Hexes.hlsl"
 
             TEXTURE2D(_Bed); SAMPLER(sampler_Bed);
             float4 _BedRect;
@@ -60,6 +64,8 @@ Shader "Sam11/Water"
                 float foam = smoothstep(.26, .02, depth + (ripple - .5) * .4) + smoothstep(.70, .95, ripple) * smoothstep(.9, .3, depth) * .7;
                 c = lerp(c, _AmbientUp * .55 + sun.color * shadow * .30, saturate(foam) * .42);
                 float alpha = saturate(depth * .85 + .22 + foam * .3) * saturate(depth * 7);
+                float3 marks = _HexSize.y > 0 ? HexLight(p, distance(p, _WorldSpaceCameraPos), c) : 0;
+                c += marks;
                 return float4(Haze(c, p), alpha);
             }
             ENDHLSL

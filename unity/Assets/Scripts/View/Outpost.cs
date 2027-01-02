@@ -16,6 +16,10 @@ namespace Sam11.View
         private readonly GameObject _near, _far;
         /// <summary>전장의 관문이면 참. 전국 지도로 물러나는 동안 다른 길목과 같은 크기로 커진다.</summary>
         private readonly bool _home;
+        /// <summary>전장의 항구가 물과 만나는 강둑. 크기가 바뀌어도 여기에 붙어 있다.</summary>
+        private readonly Vector3? _bank;
+        /// <summary>항구 모델의 가운데에서 강둑까지 (art/post.py의 SHORE)와, 마당에서 물까지의 높이(DEEP)</summary>
+        private const float Shore = 9.1f, Drop = .665f;
 
         public WorldPost Post { get; }
 
@@ -27,7 +31,11 @@ namespace Sam11.View
         /// <param name="front">앞이 보는 방향 (북쪽이 0)</param>
         public Outpost(WorldMap map, WorldPost post, Vector3 at, float front, Art art, Transform parent) : this(map, post, at, front, art, parent, true) { }
 
-        private Outpost(WorldMap map, WorldPost post, Vector3 at, float front, Art art, Transform parent, bool home)
+        /// <summary>전장의 항구</summary>
+        public Outpost(WorldMap map, WorldPost post, Ground.Quay quay, Art art, Transform parent)
+            : this(map, post, quay.Bank, Mathf.Atan2(quay.Out.x, quay.Out.z) * Mathf.Rad2Deg, art, parent, true, "_field") => _bank = quay.Bank;
+
+        private Outpost(WorldMap map, WorldPost post, Vector3 at, float front, Art art, Transform parent, bool home, string near = "")
         {
             _home = home;
             Post = post;
@@ -36,7 +44,7 @@ namespace Sam11.View
             // 모델의 앞은 성의 정문과 같아서, 돌리지 않으면 남쪽을 본다.
             _root.SetPositionAndRotation(at, Quaternion.Euler(0, 90 + front - 180, 0));
             string model = "post_" + Model(map, post);
-            _near = Part(art.Mesh(model), true);
+            _near = Part(art.Mesh(model + near), true);
             _far = Part(art.Mesh(model + "_far"), false);
 
             GameObject Part(Mesh mesh, bool shadow)
@@ -67,7 +75,10 @@ namespace Sam11.View
 
         public void Follow(float distance)
         {
-            _root.localScale = Vector3.one * (_home ? Castle.Near(InField, distance) : Castle.Scale(distance));
+            float scale = _home ? Castle.Near(InField, distance) : Castle.Scale(distance);
+            _root.localScale = Vector3.one * scale;
+            if (_bank.HasValue)
+                _root.position = _bank.Value - _root.right * (Shore * scale) + Vector3.up * (Ground.WaterLevel + Drop * scale);
             bool near = distance < FarFrom;
             if (_near.activeSelf == near && _far.activeSelf != near) return;
             _near.SetActive(near);

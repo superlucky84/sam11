@@ -47,8 +47,8 @@ def pass_(seed, far, wall):
     return m
 
 
-def port(seed, far, wall):
-    """항구: 물 쪽이 열린 성채와 부두, 그 앞의 배"""
+def port(seed, far, wall, boats=True):
+    """항구: 물 쪽이 열린 성채와 부두, 그 앞의 배. 전장에서는 부대의 배가 나루에 닿으므로 매인 배를 뺀다."""
     m = City(seed, far)
     south = wall == WHITEWALL
     s = Style(wall, high=.58, thick=.34, batter=.05, battlement='coping' if south else 'merlon')
@@ -75,7 +75,7 @@ def port(seed, far, wall):
         m.next()
         cottage(m, (x, y, 0), 1.25, .52, .32, .28, 0, WHITEWALL if south else DARKWOOD)
     # 싸움배 둘과 작은 배 셋
-    for x, y, rz, k in ((-.82, -4.05, math.pi / 2, 2.7), (1.02, -4.25, -math.pi / 2, 2.5), (-2.75, -3.75, 1.45, 1.6), (2.75, -3.70, 1.72, 1.7), (3.9, -4.9, .25, 1.7)):
+    for x, y, rz, k in () if not boats else ((-.82, -4.05, math.pi / 2, 2.7), (1.02, -4.25, -math.pi / 2, 2.5), (-2.75, -3.75, 1.45, 1.6), (2.75, -3.70, 1.72, 1.7), (3.9, -4.9, .25, 1.7)):
         part = m.part()
         boat(part, x, y, rz, k)
         m.tag = part.tag
@@ -97,3 +97,9 @@ POSTS = {'pass_1': (pass_, 1, WALL), 'pass_2': (pass_, 2, ROUGHSTONE), 'port_1':
 def build(name, far=False):
     make, seed, wall = POSTS[name]
     return scaled(make(seed, far, wall))
+
+
+def field(name):
+    """전장에 서는 항구"""
+    _, seed, wall = POSTS[name]
+    return scaled(port(seed, False, wall, False))

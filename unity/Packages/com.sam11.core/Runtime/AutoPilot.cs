@@ -33,8 +33,14 @@ namespace Sam11.Core
         /// <summary>관문을 지킬 때 앞을 막아설 만큼 성한 병력의 비율</summary>
         internal const double FrontTroops = .45;
 
+        /// <summary>항구를 지킬 때 나가는 거리. 모래톱으로 내리는 적을 막는다 (규칙서 RL-117).</summary>
+        private const int PortGuard = 2;
+
         /// <summary>관문을 지킬 때: 앞자리와 싸움의 값, 맞닿은 적 하나와 뒤에서 기다리는 것의 손해</summary>
         private const double FrontValue = .35, FightValue = .25, ExposedValue = .05, WaitCost = .1;
+
+        /// <summary>뭍에서 한 번 더 치면 무너질 만한 성벽의 비율과 수비병</summary>
+        private const double NearlyFallen = .1, NearlyEmpty = 800;
 
         private sealed class Decision
         {
@@ -64,6 +70,13 @@ namespace Sam11.Core
             private int Reach(HexCoord from) => Combat.Reach(_view, _unit, from);
 
             private bool Shoots => _unit.Profile.Branch == Branch.Bow;
+
+            /// <summary>
+            /// 그 칸에서 거점을 칠 만한지. 노병이 아니면 배에서는 힘을 내지 못하고, 배에서는 누구도 함락하지 못하므로
+            /// 거의 무너진 거점도 뭍에 내려서 친다 (규칙서 RL-413, RL-414).
+            /// </summary>
+            private bool CanStorm(HexCoord from) => !_view.Afloat(from)
+                || Shoots && _castle.Defense > _castle.MaxDefense * NearlyFallen && _castle.Troops > NearlyEmpty;
 
             /// <summary>그 칸에서 목표까지의 거리</summary>
             private int Gap(HexCoord from) =>
@@ -102,16 +115,18 @@ namespace Sam11.Core
             /// </summary>
             private AutoStep StandGuard()
             {
+                int room = _castle.IsPort ? PortGuard : 1;
                 // 한 칸 더 뒤에 있으면 자리가 날 때까지 그대로 기다릴 수도 있다.
-                List<(HexCoord Coord, int Cost)> posts = _spots.Where(s => Gap(s.Coord) <= 1).Select(s => (s.Coord, s.Cost)).ToList();
-                if (Gap(_unit.Coord) <= 2) posts.Add((_unit.Coord, 0));
+                List<(HexCoord Coord, int Cost)> posts = _spots.Where(s => Gap(s.Coord) <= room && !_view.Afloat(s.Coord)).Select(s => (s.Coord, s.Cost)).ToList();
+                if (Gap(_unit.Coord) <= room + 1) posts.Add((_unit.Coord, 0));
                 if (posts.Count == 0) return March();
                 // 적이 관문을 지나지 않고 올 수 있는 쪽이 바깥이다.
-                Dictionary<HexCoord, int> open = _castle.IsGate
-                    ? Movement.TravelCostField(_view.Map, _enemies.Select(e => e.Coord).ToList(), _unit.Profile.Move, new HashSet<HexCoord>(_castle.Cells)) : null;
-                bool Outside(HexCoord c) => open != null && open.ContainsKey(c);
+                Dictionary<HexCoord, int> open = _castle.IsPost && !_castle.IsPort
+                    ? Movement.TravelCostField(_view.Map, _enemies.Select(e => e.Coord).ToList(), _unit.Profile.Move, new HashSet<HexCoord>(_castle.Cells), true) : null;
+                // 항구는 어디로든 돌아올 수 있으므로 배가 닿는 모래톱 곁이 바깥이다.
+                bool Outside(HexCoord c) => _castle.IsPort ? Hex.Spiral(c, 1).Any(n => _view.Map.TryGet(n, out Terrain t) && t == Terrain.Shore) : open != null && open.ContainsKey(c);
                 bool front = !Shoots && _unit.Troops >= _unit.MaxTroops * FrontTroops;
-                double Place(HexCoord c) => (Outside(c) ? front ? FrontValue : -FrontValue : 0) - (Gap(c) > 1 ? WaitCost : 0)
+                double Place(HexCoord c) => (Outside(c) ? front ? FrontValue : -FrontValue : 0) - (Gap(c) > room ? WaitCost : 0)
                     - ExposedValue * _enemies.Count(e => Hex.Distance(e.Coord, c) <= 1);
 
                 (HexCoord? To, KnownUnit Foe) best = (null, null);
@@ -210,6 +225,12 @@ namespace Sam11.Core
             private AutoStep Strike(HexCoord? from)
             {
                 if (_order.Peaceful || Gap(from ?? _unit.Coord) > Reach(from ?? _unit.Coord)) return null;
+                if (_castle != null && (_order.Kind != OrderKind.Capture || !CanStorm(from ?? _unit.Coord))) return null;
+                return Storm(from);
+            }
+
+            private AutoStep Storm(HexCoord? from)
+            {
                 return _foe != null
                     ? Fight(_foe, from, $"{Korean.Object(_foe.Name)} 공격하려 합니다")
                     : Step($"{_castle.Name}의 성벽을 공격하려 합니다", from, UnitAction.Siege(_castle.Id));
@@ -239,6 +260,8 @@ namespace Sam11.Core
                         .OrderBy(e => Gap(e.Coord)).ThenBy(e => e.Troops).FirstOrDefault();
                     if (inWay != null) return Fight(inWay, to, $"길을 막는 {inWay.Name}와 싸우려 합니다");
                 }
+                // 내릴 곳이 없으면 배에서라도 친다.
+                if (_order.Kind == OrderKind.Capture && Gap(at) <= Reach(at)) return Storm(to);
                 return Step(to.HasValue ? GoalReason() : _unit.Bound ? "발이 묶여 제자리에 있으려 합니다" : "길이 막혀 제자리에 있으려 합니다", to);
             }
 
@@ -257,9 +280,17 @@ namespace Sam11.Core
             /// <summary>이번 턴에 멈출 칸. 목표까지 남은 비용이 가장 적은 칸이며, 지금보다 나은 칸이 없으면 null이다.</summary>
             private HexCoord? BestSpot()
             {
-                var goals = _castle != null ? _castle.Cells : new[] { _foe?.Coord ?? _order.Coord };
-                Dictionary<HexCoord, int> costs = Movement.TravelCostField(
-                    _view.Map, goals, _unit.Profile.Move, _view.Query(_unit).BlockedCities);
+                ISet<HexCoord> blocked = _view.Query(_unit).BlockedCities;
+                IReadOnlyCollection<HexCoord> goals = _castle != null ? _castle.Cells : new[] { _foe?.Coord ?? _order.Coord };
+                // 강가의 거점은 물 쪽에서도 닿으므로, 뭍에 내려야 하는 부대는 거점에 붙은 땅을 목표로 삼는다.
+                if (_order.Kind == OrderKind.Capture && !(Shoots && CanStorm(_unit.Coord)))
+                {
+                    List<HexCoord> around = _castle.Cells.SelectMany(cell => Hex.Spiral(cell, 1)).Distinct().Where(_view.Map.Contains).ToList();
+                    if (around.Any(n => _view.Afloat(n)))
+                        goals = around.Where(n => !_view.Afloat(n) && !blocked.Contains(n)
+                            && Movement.TerrainCost(_view.Map[n], _unit.Profile.Move) != Movement.Impassable).ToList();
+                }
+                Dictionary<HexCoord, int> costs = Movement.TravelCostField(_view.Map, goals, _unit.Profile.Move, blocked);
                 int hereCost = costs.TryGetValue(_unit.Coord, out int c) ? c : int.MaxValue / 100;
                 int hereGap = Gap(_unit.Coord);
                 List<KnownUnit> blockers = _order.Peaceful ? new List<KnownUnit>()
@@ -273,7 +304,7 @@ namespace Sam11.Core
                     int gap = Gap(spot.Coord);
                     double score = -cost * 25.0 - spot.Cost * .5;
                     int reach = Reach(spot.Coord);
-                    if (!_order.Peaceful && gap <= reach)
+                    if (!_order.Peaceful && gap <= reach && (_castle == null || _order.Kind == OrderKind.Capture && CanStorm(spot.Coord)))
                     {
                         // 노병은 되도록 두 칸 떨어져 쏜다.
                         score += Shoots && gap > 1 ? 1020 : 1000;

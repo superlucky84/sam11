@@ -15,7 +15,7 @@ namespace Sam11.Core.Tests
 
         /// <param name="units">"부대 주장 병과 병력 열,행"</param>
         /// <param name="player">공격받으면 대응을 물어볼 세력</param>
-        /// <param name="gate">적으면 성 대신 그 칸의 관문을 여포군이 지킨다.</param>
+        /// <param name="gate">적으면 성 대신 그 칸의 관문이나 항구를 여포군이 지킨다.</param>
         public static Battle Start(uint seed, string[] units, int garrison = 5000, int defense = 2000, int lastTurn = 15,
             string[] rows = null, int food = 5000, string player = null, (int Col, int Row)? gate = null, bool thick = false)
         {
@@ -56,6 +56,9 @@ namespace Sam11.Core.Tests
 
         public static Battle Hulao(uint seed, string player = null) =>
             new Battle(GameData.Load(TestFiles.ReadData, "battle-hulao.json"), seed, player);
+
+        public static Battle Yanjin(uint seed, string player = null) =>
+            new Battle(GameData.Load(TestFiles.ReadData, "battle-yanjin.json"), seed, player);
 
         public static HexCoord At(int col, int row) => Hex.FromOffset(col, row);
 

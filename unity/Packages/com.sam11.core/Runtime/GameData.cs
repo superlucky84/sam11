@@ -154,8 +154,12 @@ namespace Sam11.Core
         public int Facing;
     }
 
-    /// <summary>골짜기를 막고 선 관문. 주인의 부대만 지나간다 (규칙서 RL-407).</summary>
-    public sealed class Gate : Stronghold { }
+    /// <summary>골짜기를 막고 선 관문이나 강둑의 항구. 주인의 부대만 지나간다 (규칙서 RL-407, RL-415).</summary>
+    public sealed class Gate : Stronghold
+    {
+        /// <summary>항구인지. 지도에 그린 칸이 정한다.</summary>
+        public bool IsPort;
+    }
 
     /// <summary>전장의 목표와 기한 (규칙서 RL-114). 공격하는 쪽이 기한 안에 거점을 차지해야 이긴다.</summary>
     public sealed class Objective
@@ -348,14 +352,15 @@ namespace Sam11.Core
                 foreach (HexCoord coord in Hex.Spiral(ReadCoord(c["coord"]), 1))
                     if (map.TryGet(coord, out Terrain terrain) && terrain == Terrain.City)
                         tileOwners[coord] = c["id"].AsString;
-                // 관문은 가운데 칸에서 이어진 만큼이 모두 그 관문이다.
+                // 관문과 항구는 가운데 칸에서 같은 글자로 이어진 만큼이다.
                 foreach (JsonValue g in json["gates"].Items)
                 {
+                    Terrain kind = map.TryGet(ReadCoord(g["coord"]), out Terrain middle) && middle == Terrain.Port ? Terrain.Port : Terrain.Gate;
                     var wall = new Queue<HexCoord>(new[] { ReadCoord(g["coord"]) });
                     while (wall.Count > 0)
                     {
                         HexCoord coord = wall.Dequeue();
-                        if (tileOwners.ContainsKey(coord) || !map.TryGet(coord, out Terrain terrain) || terrain != Terrain.Gate) continue;
+                        if (tileOwners.ContainsKey(coord) || !map.TryGet(coord, out Terrain terrain) || terrain != kind) continue;
                         tileOwners[coord] = g["id"].AsString;
                         foreach (HexCoord d in Hex.Directions) wall.Enqueue(coord + d);
                     }
@@ -442,7 +447,8 @@ namespace Sam11.Core
             foreach (Gate gate in scenario.Gates)
             {
                 if (gate.FactionId != null && !factions.ContainsKey(gate.FactionId)) errors.Add($"관문 {gate.Id}: 모르는 세력 {gate.FactionId}");
-                CheckTile(gate.Id, gate.Coord, Terrain.Gate);
+                gate.IsPort = map.TryGet(gate.Coord, out Terrain place) && place == Terrain.Port;
+                CheckTile(gate.Id, gate.Coord, gate.IsPort ? Terrain.Port : Terrain.Gate);
                 gate.Footprint = tileOwners.Where(t => t.Value == gate.Id).Select(t => t.Key)
                     .OrderBy(c => Hex.Distance(c, gate.Coord)).ThenBy(c => c.R).ThenBy(c => c.Q).ToList();
             }
@@ -518,7 +524,7 @@ namespace Sam11.Core
                 if (!factions.ContainsKey(unit.FactionId)) errors.Add($"부대 {id}: 모르는 세력 {unit.FactionId}");
                 if (!map.TryGet(unit.Coord, out Terrain terrain)
                     || Movement.TerrainCost(terrain, new MoveProfile(unit.Branch)) == Movement.Impassable
-                    || terrain == Terrain.City)
+                    || terrain == Terrain.City || terrain == Terrain.Gate || terrain == Terrain.Port)
                     errors.Add($"부대 {id}: 칸 {unit.Coord}에 설 수 없다");
                 if (!taken.Add(unit.Coord)) errors.Add($"부대 {id}: 칸 {unit.Coord}에 다른 부대가 있다");
                 if (unit.Facing < 0 || unit.Facing > 5) errors.Add($"부대 {id}: 방향 {unit.Facing}이(가) 0~5를 벗어났다");
@@ -530,7 +536,7 @@ namespace Sam11.Core
         /// <summary>한 글자가 한 칸인 지도. 윗줄이 북쪽이다.</summary>
         private static void ReadRows(JsonValue rows, HexMap map, List<string> errors)
         {
-            const string Letters = ".f^~o=C#p";
+            const string Letters = ".f^~o=C#ps@";
             int row = 0;
             foreach (string line in rows.Items.Select(r => r.AsString))
             {

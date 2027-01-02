@@ -26,7 +26,7 @@ namespace Sam11.Core
         public static Order ChooseOrder(FactionView view, KnownUnit unit)
         {
             Dictionary<HexCoord, int> costs = Movement.TravelCostField(
-                view.Map, unit.Coord, unit.Profile.Move, view.Query(unit).BlockedCities);
+                view.Map, unit.Coord, unit.Profile.Move, view.Query(unit).BlockedCities, true);
             double Turns(IEnumerable<HexCoord> around)
             {
                 int cost = around.Where(costs.ContainsKey).Select(c => costs[c]).DefaultIfEmpty(1000).Min();
@@ -37,10 +37,10 @@ namespace Sam11.Core
                 .OrderBy(c => Battlefields.Distance(unit.Coord, c)).FirstOrDefault();
             if (home != null && unit.Troops < unit.MaxTroops * WeakTroops) return Order.Enter(home.Id);
 
-            // 병력이 모자라면 들로 나가지 않고 관문의 좁은 길을 지킨다 (규칙서 RL-117).
+            // 병력이 모자라면 들로 나가지 않고 관문과 항구를 지킨다 (규칙서 RL-117).
             Objective goal = view.Objective;
             KnownCastle post = goal == null || goal.AttackerId == view.FactionId ? null : view.Castle(goal.CastleId);
-            if (post != null && post.IsGate && post.FactionId == view.FactionId
+            if (post != null && post.IsPost && post.FactionId == view.FactionId
                 && view.Units.Where(view.IsOwn).Sum(u => u.Troops) < view.Units.Where(u => !view.IsOwn(u)).Sum(u => u.Troops))
                 return unit.Troops < unit.MaxTroops * AutoPilot.FrontTroops ? Order.Enter(post.Id) : Order.Guard(post.Id);
 

@@ -26,7 +26,8 @@ namespace Sam11.Core.Tests
         {
             public string Id => "castle";
             public string Name => "성";
-            public bool IsGate => false;
+            public bool IsPost => false;
+            public bool IsPort => false;
             public string FactionId => "lu";
             public HexCoord Coord { get; set; }
             public IReadOnlyList<HexCoord> Cells => new[] { Coord };

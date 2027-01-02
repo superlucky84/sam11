@@ -1,3 +1,4 @@
+using System.Linq;
 using Sam11.Core;
 using UnityEngine;
 using Terrain = Sam11.Core.Terrain;
@@ -7,7 +8,7 @@ namespace Sam11.View
     /// <summary>Plan은 진행하면 자동 부대가 갈 칸이다.</summary>
     public enum Mark : byte { None, Move, Select, Target, Hover, Plan }
 
-    /// <summary>칸마다 표시할 것을 땅 셰이더에 넘긴다.</summary>
+    /// <summary>칸마다 표시할 것을 땅과 물의 셰이더에 넘긴다.</summary>
     public sealed class HexPaint
     {
         private readonly Texture2D _texture;
@@ -15,20 +16,25 @@ namespace Sam11.View
         private readonly int _width, _height;
         private bool _dirty = true;
 
-        public HexPaint(HexMap map, Material ground)
+        /// <param name="river">전장의 물. 배로 다니는 전장에서만 칸을 그린다.</param>
+        public HexPaint(HexMap map, Material ground, Material river)
         {
+            bool boats = map.Coords.Any(c => map[c] == Terrain.Port);
             _width = map.Width;
             _height = map.Height;
             _pixels = new Color32[_width * _height];
             foreach (HexCoord c in map.Coords)
             {
                 (int col, int row) = Hex.ToOffset(c);
-                bool lines = map[c] != Terrain.Mountain && map[c] != Terrain.City;
+                bool lines = map[c] != Terrain.Mountain && map[c] != Terrain.City && map[c] != Terrain.Port && (boats || map[c] != Terrain.River);
                 _pixels[row * _width + col] = new Color32(0, 0, (byte)(lines ? 255 : 0), 0);
             }
             _texture = new Texture2D(_width, _height, TextureFormat.RGBA32, false, true) { filterMode = FilterMode.Point };
-            ground.SetTexture("_HexPaint", _texture);
-            ground.SetVector("_HexSize", new Vector4(Field.HexSize, _width, _height, Ground.WaterLevel));
+            foreach (Material material in boats ? new[] { ground, river } : new[] { ground })
+            {
+                material.SetTexture("_HexPaint", _texture);
+                material.SetVector("_HexSize", new Vector4(Field.HexSize, _width, _height, Ground.WaterLevel));
+            }
             Apply();
         }
 

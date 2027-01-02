@@ -13,6 +13,7 @@ import city
 import facility
 import nature
 import post
+import ship
 import soldier
 import textures
 from mesh import export, shade
@@ -90,6 +91,14 @@ for name in post.POSTS:
         if want(f'post_{name}{suffix}'):
             m = post.build(name, far)
             export(f'post_{name}{suffix}', m, MODELS, shade(m, 12 if far else 26, 5.0))
+for name in ('port_1', 'port_2'):
+    if want(f'post_{name}_field'):
+        m = post.field(name)
+        export(f'post_{name}_field', m, MODELS, shade(m, 26, 5.0))
+for suffix, far in (('', False), ('_far', True)):
+    if want(f'ship{suffix}'):
+        m = ship.build(far)
+        export(f'ship{suffix}', m, MODELS, shade(m, 12 if far else 26, 2.5))
 for kind, make in (('pine', nature.pine), ('broad', nature.broad)):
     for seed in range(3):
         for lod in range(3):

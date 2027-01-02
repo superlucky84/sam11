@@ -8,9 +8,10 @@
     "cavalry": { "sword": 1.12, "spear": 0.86, "halberd": 1.22, "bow": 1.12, "cavalry": 1.0 }
   },
   "terrain": {
-    "plain": 1.0, "forest": 0.88, "mountain": 0.82, "river": 1.0, "ford": 1.16,
-    "road": 1.04, "city": 0.75, "gate": 0.72, "plot": 1.0
+    "plain": 1.0, "forest": 0.88, "mountain": 0.82, "river": 1.25, "ford": 1.16,
+    "road": 1.04, "city": 0.75, "gate": 0.72, "plot": 1.0, "shore": 1.3, "port": 0.72
   },
+  "boat": { "sword": 0.85, "spear": 0.7, "halberd": 0.7, "bow": 1.0, "cavalry": 0.5 },
   "attack": {
     "scale": 11.5, "minTroops": 200, "leadWeight": 0.55, "mightWeight": 0.45,
     "guardLeadWeight": 0.75, "guardMightWeight": 0.25, "minGuard": 30, "minRatio": 0.55, "maxRatio": 1.85,
