@@ -8,6 +8,7 @@ namespace Sam11.Core
     {
         public static string Object(string word) => word + (Final(word) > 0 ? "을" : "를");
         public static string Subject(string word) => word + (Final(word) > 0 ? "이" : "가");
+        public static string With(string word) => word + (Final(word) > 0 ? "과" : "와");
         public static string Topic(string word) => word + (Final(word) > 0 ? "은" : "는");
         public static string Toward(string word) => word + (Final(word) > 0 && Final(word) != 8 ? "으로" : "로");
 

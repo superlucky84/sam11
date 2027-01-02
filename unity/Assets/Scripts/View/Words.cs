@@ -79,16 +79,15 @@ namespace Sam11.View
         public static string Vigor(KnownUnit unit) => $"기력 {unit.Morale}" + (unit.Own == null ? "" : $" · 정신 {unit.Own.Spirit}");
 
         /// <summary>내 부대의 보급 (규칙서 RL-461)</summary>
-        /// <param name="lasts">지닌 병량이 버티는 턴</param>
-        public static string About(SupplyLine line, int lasts) => line.State == Supply.Cut ? $"보급이 끊겼습니다: {line.Why}. 지닌 병량으로 {lasts}턴을 버팁니다."
-            : $"보급이 이어져 있습니다. {(line.From == null ? "" : line.From.Name + "에서 ")}병량이 저절로 오고, 기력과 정신력이 더 빨리 돌아옵니다.";
+        public static string About(SupplyLine line) => line.State == Supply.Cut ? $"보급이 끊겼습니다: {line.Why}. 병량, 기력, 정신력이 더 빨리 줄어듭니다."
+            : $"{(line.From == null ? "" : Korean.With(line.From.Name) + " ")}보급이 이어져 있습니다. 쉴 때 기력이, 차례마다 정신력이 더 빨리 돌아옵니다.";
 
         /// <summary>부대 카드의 한 줄</summary>
-        public static string Brief(SupplyLine line) => line.State == Supply.Cut ? $"보급 끊김: {line.Why}" : $"{(line.From == null ? "" : line.From.Name + "에서 ")}보급이 와 기력과 정신력이 빨리 돌아옵니다.";
+        public static string Brief(SupplyLine line) => line.State == Supply.Cut ? $"보급 끊김(병량·기력·정신력이 빨리 줄어듦): {line.Why}" : "보급 이어짐: 기력과 정신력이 빨리 돌아옵니다.";
 
         /// <summary>그곳에 닿으면 보급이 어떻게 될지 (규칙서 RL-461)</summary>
-        public static string Ahead(SupplyLine line) => line.State == Supply.Cut ? $"그곳에는 보급이 닿지 않습니다: {line.Why}. 실은 병량으로만 버팁니다."
-            : $"그곳까지 보급이 이어집니다. 모자라면 {line.From.Name}에서 열흘에 {line.Cost:N0}씩 나갑니다.";
+        public static string Ahead(SupplyLine line) => line.State == Supply.Cut ? $"그곳에서는 보급이 끊깁니다: {line.Why}. 병량, 기력, 정신력이 더 빨리 줄어듭니다."
+            : "그곳까지 보급이 이어집니다. 기력과 정신력이 더 빨리 돌아옵니다.";
 
         public static string Guard(Hold hold) => $"지키는 병사 {hold.Troops:N0} · 성벽 {hold.Defense:N0}" + (hold.Thick ? " (두꺼움)" : "");
 

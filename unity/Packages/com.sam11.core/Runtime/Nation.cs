@@ -321,9 +321,6 @@ namespace Sam11.Core
 
         private static int Round(double value) => (int)Math.Floor(value + .5);
 
-        /// <summary>다음 수확까지 그 도시의 병사가 먹을 병량. 나가 있는 부대에는 이것을 남기고 보낸다 (규칙서 RL-460).</summary>
-        internal int Kept(NationCity city) => Eaten(city) * TurnsTo(d => d.IsHarvest);
-
         private int Eaten(NationCity city) => (int)Math.Ceiling(city.Troops / Rules.TroopsPerFood);
 
         private int TurnsTo(Func<GameDate, bool> day)

@@ -51,7 +51,7 @@ namespace Sam11.Core
         {
             const double Ample = 15;
             if (view.Objective.LastTurn > 0) return (double)view.Turn / view.Objective.LastTurn;
-            return Math.Max(0, 1 - unit.Own.Food / (double)Combat.Upkeep(view.Rules, unit.Troops, unit.Profile) / Ample);
+            return Math.Max(0, 1 - unit.Own.Food / (double)Combat.Upkeep(view.Rules, unit.Troops, unit.Profile, unit.Supply) / Ample);
         }
 
         private static bool OnTrail(FactionView view, KnownUnit unit) => view.Map[unit.Coord] == Terrain.Trail;

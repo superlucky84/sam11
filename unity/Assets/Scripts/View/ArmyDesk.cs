@@ -210,7 +210,7 @@ namespace Sam11.View
             int at = !cut ? route.Line.Count - 1 : Enumerable.Range(0, route.Line.Count).OrderBy(i => route.Line[i].DistanceTo(stop)).First();
             _atlas.Roads.Supply(route.Line.Take(at + 1).ToList(), cut ? route.Line.Skip(at).ToList() : none);
             bool shut = cut && (line.Block == null || line.Block == line.From);
-            _base = (Flag(shut ? Hud.Red : Hud.Green, $"{line.From.Name} · 보급 근거지", shut ? line.Why : $"열흘에 병량 {line.Cost:N0}"), line.From.At);
+            _base = (Flag(shut ? Hud.Red : Hud.Green, $"{line.From.Name} · 보급 근거지", shut ? line.Why : cut ? $"{line.Block.Name}에서 끊겼습니다" : "보급이 이어져 있습니다"), line.From.At);
             if (cut && !shut) _gap = (Flag(Hud.Red, "보급 막힘", line.Why), line.Block.At);
         }
 
@@ -233,7 +233,8 @@ namespace Sam11.View
         {
             var card = new Card { Title = seen.Name + "의 보급로", Accent = seen.Line.State == Supply.Cut ? Hud.Red : Hud.Green, Lines = { $"{seen.Front.Place.Name}에서 싸우는 중입니다." } };
             KnownUnit unit = seen.Front.Battle.ViewFor(_war.PlayerId).Unit(_traced);
-            card.Lines.Add(Words.About(seen.Line, unit.Own.Food / Combat.Upkeep(seen.Front.Data.Rules, unit.Troops, unit.Profile)));
+            card.Powers.Add(("병량", $"{unit.Own.Food:N0} ({unit.Own.Food / Combat.Upkeep(seen.Front.Data.Rules, unit.Troops, unit.Profile, unit.Supply)}턴)"));
+            card.Lines.Add(Words.About(seen.Line));
             card.Rows.Add((null, new List<Choice>
             {
                 new Choice { Text = "전장으로", Strong = true, Do = () =>
@@ -389,7 +390,7 @@ namespace Sam11.View
                 if (_war.LineOf(army) is SupplyLine line)
                 {
                     bool seen = _traced == army.Id;
-                    card.Rows.Add((Words.About(line, _war.FoodLasts(army)), new List<Choice> { new Choice { Text = seen ? "보급로 끄기" : "보급로 보기", Chosen = seen, Do = () =>
+                    card.Rows.Add((Words.About(line), new List<Choice> { new Choice { Text = seen ? "보급로 끄기" : "보급로 보기", Chosen = seen, Do = () =>
                     {
                         if (seen) Untrace();
                         else Trace(army.Id);

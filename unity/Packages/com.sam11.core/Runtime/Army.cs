@@ -15,7 +15,7 @@ namespace Sam11.Core
         public int Troops { get; internal set; }
         public int Morale { get; internal set; }
         public int Food { get; internal set; }
-        /// <summary>병량을 대는 도시. 갈 곳이 바뀌어도 그대로다 (규칙서 RL-460).</summary>
+        /// <summary>보급의 근거지. 갈 곳이 바뀌어도 그대로다 (규칙서 RL-460).</summary>
         internal string SupplyId { get; set; }
         /// <summary>떠나온 곳. 돌아오게 하면 이리로 온다.</summary>
         public string FromId { get; internal set; }
@@ -82,7 +82,7 @@ namespace Sam11.Core
         /// <summary>더 데려가지 못하는 까닭</summary>
         public string Limit;
         public int Morale, Attack, Defense;
-        /// <summary>싣는 병량과 열흘에 먹는 양, 버티는 턴</summary>
+        /// <summary>싣는 병량과 열흘에 먹는 양, 버티는 턴. 가는 길과 그곳에서 보급이 끊겨 더 먹는 것까지 센 턴이다.</summary>
         public int Food, Upkeep, Lasts;
         /// <summary>갈 수 없거나 갈 곳을 고르지 않았으면 null</summary>
         public Route Route;
@@ -116,7 +116,7 @@ namespace Sam11.Core
         /// <summary>보낼 수 없으면 그 이유</summary>
         public string Error;
         public Route Route;
-        /// <summary>닿기까지 걸리는 턴과, 지닌 병량이 버티는 턴</summary>
+        /// <summary>닿기까지 걸리는 턴과, 지닌 병량이 버티는 턴. 보급이 끊겨 더 먹는 것까지 센다.</summary>
         public int Turns, Lasts;
         /// <summary>그곳에 닿았을 때의 보급. 병사가 없으면 null</summary>
         public SupplyLine Line;

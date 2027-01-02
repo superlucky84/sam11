@@ -186,7 +186,8 @@ namespace Sam11.Core
         }
 
         /// <summary>차례가 돌아올 때마다 되찾는 정신력 (규칙서 RL-218, RL-462)</summary>
-        public static int SpiritRegen(Rules rules, ICombatant unit) => (int)(unit.Supply == Supply.Linked ? rules.Focus.SuppliedRegen : rules.Focus.Regen);
+        public static int SpiritRegen(Rules rules, ICombatant unit) =>
+            (int)(unit.Supply == Supply.Linked ? rules.Focus.SuppliedRegen : unit.Supply == Supply.Cut ? -rules.Cut.Spirit : rules.Focus.Regen);
 
         /// <param name="response">혼란에 빠져 대응하지 못하면 null</param>
         /// <param name="tactic">일반 공격이면 null</param>
@@ -330,9 +331,12 @@ namespace Sam11.Core
             };
         }
 
-        /// <summary>부대가 열흘에 먹는 병량. 싸울 때나 길을 갈 때나 같다 (규칙서 RL-433).</summary>
-        public static int Upkeep(Rules rules, int troops, UnitProfile unit) =>
-            Math.Max((int)rules.Turn.MinFood, Rules.Round(troops / rules.Turn.TroopsPerFood * TraitRules.FoodNeed(unit)));
+        /// <summary>부대가 열흘에 먹는 병량. 싸울 때나 길을 갈 때나 같고, 보급이 끊기면 는다 (규칙서 RL-433, RL-462).</summary>
+        public static int Upkeep(Rules rules, int troops, UnitProfile unit, Supply supply = Supply.None) =>
+            Math.Max((int)rules.Turn.MinFood, Rules.Round(troops / rules.Turn.TroopsPerFood * TraitRules.FoodNeed(unit) * (supply == Supply.Cut ? rules.Cut.Food : 1)));
+
+        /// <summary>보급이 끊겨 내려간 기력 (규칙서 RL-462). 이미 한계보다 낮으면 그대로다.</summary>
+        public static int Wane(Rules rules, int morale) => Math.Min(morale, Math.Max((int)rules.Cut.MoraleFloor, morale - (int)rules.Cut.Morale));
 
         /// <summary>병량이 떨어져 열흘에 달아나는 병사</summary>
         public static int Starved(Rules rules, int troops) => Math.Min(troops, Math.Max((int)rules.Turn.MinStarveLoss, Rules.Round(troops * rules.Turn.StarveLoss)));

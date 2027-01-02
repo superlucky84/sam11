@@ -9,7 +9,7 @@
     "leastTroops": 1000, "baseTroops": 4000, "troopsPerLead": 60, "pace": 40, "riderMove": 24, "siegeTurns": 10,
     "recruitMorale": 45, "wallRepair": 0.04, "conquestOrder": 30, "surrender": 0.5,
     "passTroops": 5000, "passWall": 6000, "portTroops": 4000, "portWall": 5000, "garrisonFill": 0.05, "sight": 900, "calm": 12,
-    "supplyStock": 5, "supplyLoad": 2, "supplyLoss": 0.00025, "campMorale": 5, "campSupplied": 10, "campMost": 80
+    "campMorale": 10, "campMost": 80
   },
   "facilities": [
     { "id": "market", "name": "시장", "summary": "달마다 금이 들어옵니다.", "land": ["field", "waterside"], "gold": 600, "work": 220, "monthlyGold": 130 },

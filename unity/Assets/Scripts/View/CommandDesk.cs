@@ -403,7 +403,7 @@ namespace Sam11.View
             Objective goal = _view.Objective;
             string place = Korean.Object(_view.Castle(goal.CastleId).Name);
             _hud.ShowDate($"{_view.Turn}턴" + (_war == null ? "" : " · " + Words.Of(_war.Mine.Date)), goal.LastTurn == 0
-                ? goal.AttackerId == _player ? $"{place} 차지하면 승리. 기한은 없지만, 보급이 끊기면 병량이 떨어지기 전에 끝내야 합니다." : $"{place} 지키고 적을 모두 물리치면 승리"
+                ? goal.AttackerId == _player ? $"{place} 차지하면 승리. 기한은 없지만, 지니고 온 병량이 떨어지기 전에 끝내야 합니다." : $"{place} 지키고 적을 모두 물리치면 승리"
                 : goal.AttackerId == _player ? $"{goal.LastTurn}턴 안에 {place} 차지하면 승리" : $"{goal.LastTurn}턴 동안 {place} 지키면 승리");
             Show();
             if (_war == null && _view.WinnerId != null)
@@ -668,7 +668,7 @@ namespace Sam11.View
             // 적을 고르는 동안에는 전장이 보이게 줄인다.
             bool brief = _target.HasValue;
             card.Powers.Add(("정신력", own.Spirit.ToString()));
-            int lasts = own.Food / Combat.Upkeep(_view.Rules, unit.Troops, unit.Profile);
+            int lasts = own.Food / Combat.Upkeep(_view.Rules, unit.Troops, unit.Profile, unit.Supply);
             card.Lines.Add($"병량 {own.Food:N0}({lasts}턴)   굳게 지키면 피해 −{Words.Percent(Combat.HoldGuard(_view.Rules, unit))}");
             if (own.Line != null) card.Lines.Add(Words.Brief(own.Line));
             if (_view.CoveredBy(unit.Coord) is IShooter covering) card.Lines.Add(Words.Covered(_view, covering, unit));

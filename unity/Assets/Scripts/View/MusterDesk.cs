@@ -155,7 +155,7 @@ namespace Sam11.View
             if (_ration && plan.Profile != null && Goal != null)
             {
                 int upkeep = Mathf.Max(1, _war.Plan(Order).Upkeep);
-                _food = Mathf.Max(1, Mathf.Min(_war.RecommendedFood(plan.Profile, Goal.Length, _goal), City.Food / upkeep));
+                _food = Mathf.Max(1, Mathf.Min(_war.RecommendedFood(plan.Profile, _city, _goal), City.Food / upkeep));
             }
             Show();
         }
@@ -353,7 +353,7 @@ namespace Sam11.View
             Turn(men, "절반", most >= least, () => March(most / 2 / 100 * 100));
             Turn(men, "최대", _troops < most, () => March(most));
             if (moving) Turn(men, "장수만", _troops > 0, () => _troops = 0);
-            int advised = _plan.Profile == null || Goal == null ? 0 : _war.RecommendedFood(_plan.Profile, Goal.Length, _goal);
+            int advised = _plan.Profile == null || Goal == null ? 0 : _war.RecommendedFood(_plan.Profile, _city, _goal);
             // 장수만 가면 병량이 들지 않는다.
             bool riding = moving && _hands.Count > 0 && _troops <= 0;
             Head(right, riding ? "병량 — 장수만 가면 들지 않습니다." : _plan.Turns == 0 || _plan.Upkeep == 0 ? "병량" : Armed ? $"병량 — 가는 길 {_plan.Turns}턴 + {(Goal.Hostile || Fighting ? "싸움" : "머물기")} {Mathf.Max(0, _food - _plan.Turns)}턴" : $"병량 — 가는 길 {_plan.Turns}턴");

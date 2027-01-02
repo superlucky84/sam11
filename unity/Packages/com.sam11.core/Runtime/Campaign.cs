@@ -264,7 +264,11 @@ namespace Sam11.Core
             plan.Afloat = route != null && Place(order.GoalId).FactionId != nation.FactionId && Lands(route, Place(order.GoalId));
             if (plan.Error == null && order.Branch.IsEngine() && plan.Afloat) plan.Error = "병기는 배를 탄 채 싸우지 못합니다. 이 길은 배를 타고 성에 닿습니다.";
             if (plan.Error == null && order.GoalId == order.CityId && !HoldAt(order.CityId).Besieged) plan.Error = "이미 이곳에 있습니다.";
-            if (route != null && order.Troops > 0 && plan.Profile != null) plan.Line = LineTo(nation, order.CityId, Place(order.GoalId).At, order.GoalId, plan.Upkeep, plan.Food);
+            if (route != null && order.Troops > 0 && plan.Profile != null)
+            {
+                plan.Line = LineTo(nation, order.CityId, Place(order.GoalId).At, order.GoalId);
+                plan.Lasts = Lasting(Ahead(nation, order.CityId, route, 0, Muster.Pace(nation.Rules.War, plan.Profile), order.GoalId), plan.Food, order.Troops, plan.Profile);
+            }
             return plan;
         }
 
@@ -273,15 +277,20 @@ namespace Sam11.Core
 
         internal MusterOrder Advise(Nation nation, string cityId, string goalId, double share)
         {
-            double length = RouteTo(nation, cityId, goalId)?.Length ?? 0;
-            return Muster.Advise(_data, nation, nation.City(cityId), goalId, share, unit => RecommendedFood(nation, unit, length, goalId));
+            return Muster.Advise(_data, nation, nation.City(cityId), goalId, share, unit => RecommendedFood(nation, unit, cityId, goalId));
         }
 
-        /// <summary>권하는 병량 (턴). 가는 길에, 칠 곳이면 싸움에 쓸 만큼, 길목이면 머무는 동안 먹을 만큼을 더한다 (규칙서 RL-433, RL-446).</summary>
-        public int RecommendedFood(UnitProfile unit, double length, string goalId) => RecommendedFood(Mine, unit, length, goalId);
+        /// <summary>권하는 병량 (턴). 가는 길에, 칠 곳이면 싸움에 쓸 만큼, 길목이면 머무는 동안 먹을 만큼을 더한다. 보급이 끊기는 곳에서 더 먹을 것도 넣는다 (규칙서 RL-433, RL-446, RL-462).</summary>
+        public int RecommendedFood(UnitProfile unit, string cityId, string goalId) => RecommendedFood(Mine, unit, cityId, goalId);
 
-        private int RecommendedFood(Nation nation, UnitProfile unit, double length, string goalId) =>
-            Army.TurnsFor(length, Muster.Pace(nation.Rules.War, unit)) + (nation.City(goalId) is NationCity city && !city.Besieged ? 1 : (int)nation.Rules.War.SiegeTurns);
+        private int RecommendedFood(Nation nation, UnitProfile unit, string cityId, string goalId)
+        {
+            int stay = nation.City(goalId) is NationCity city && !city.Besieged ? 1 : (int)nation.Rules.War.SiegeTurns;
+            Route route = RouteTo(nation, cityId, goalId);
+            if (route == null) return stay;
+            double pace = Muster.Pace(nation.Rules.War, unit);
+            return (int)Math.Ceiling(Ahead(nation, cityId, route, 0, pace, goalId).Take(Army.TurnsFor(route.Length, pace) + stay).Sum(s => s == Supply.Cut ? _data.Rules.Cut.Food : 1));
+        }
 
         /// <summary>그 부대를 싸움터에서 물리면 돌아갈 곳과 걸리는 턴 (규칙서 RL-439). 갈 곳이 없으면 null</summary>
         public (WorldCity City, int Turns)? WayHome(Front front, KnownUnit unit) =>
@@ -343,13 +352,18 @@ namespace Sam11.Core
         {
             WorldPlace goal = Place(goalId);
             bool hostile = goal.FactionId != army.FactionId;
-            var plan = new Diversion { Lasts = army.Troops == 0 ? int.MaxValue : army.Food / UpkeepOf(army) };
+            var plan = new Diversion { Lasts = int.MaxValue };
             if (army.GoalId == goalId) plan.Error = army.Camped ? "이미 이곳에 있습니다." : "이미 가고 있는 곳입니다.";
             else if (army.Troops == 0 && (hostile || goal is WorldPost)) plan.Error = "병사가 없어 우리 도시로만 갑니다.";
             else if ((plan.Route = _ways().March(army.FactionId, army.At, goal.At, goalId)) == null) plan.Error = "그곳까지 갈 길이 없습니다.";
             else if (hostile && army.Branch.IsEngine() && Lands(plan.Route, goal)) plan.Error = "병기는 배를 탄 채 싸우지 못합니다.";
             if (plan.Route != null) plan.Turns = Army.TurnsFor(plan.Route.Length, army.Pace);
-            if (plan.Route != null && army.Troops > 0) plan.Line = LineTo(_nations[army.FactionId], army.SupplyId, goal.At, goalId, UpkeepOf(army));
+            if (plan.Route != null && army.Troops > 0)
+            {
+                Nation nation = _nations[army.FactionId];
+                plan.Line = LineTo(nation, army.SupplyId, goal.At, goalId);
+                plan.Lasts = Lasting(Ahead(nation, army.SupplyId, plan.Route, 0, army.Pace, goalId), army.Food, army.Troops, ProfileOf(army));
+            }
             return plan;
         }
 
@@ -419,7 +433,6 @@ namespace Sam11.Core
             }
             foreach (Nation nation in _nations.Values.ToList())
                 if (Delegated || nation != Mine) Regent.Rule(new Outlook(this, nation), _whims);
-            Provide();
             foreach (Front front in _fronts) Tally(front.PlaceId);
             foreach (Army army in _armies.ToList())
                 if (_armies.Contains(army)) March(army, news);
@@ -649,17 +662,15 @@ namespace Sam11.Core
         // ── 보급 (규칙서 RL-460~462, DC-58) ───────────────────────────
 
         /// <summary>그 부대의 지금 보급. 병사가 없으면 null</summary>
-        public SupplyLine LineOf(Army army) => army.Troops == 0 ? null : LineTo(_nations[army.FactionId], army.SupplyId, army.At, army.GoalId, UpkeepOf(army));
+        public SupplyLine LineOf(Army army) => army.Troops == 0 ? null : LineTo(_nations[army.FactionId], army.SupplyId, army.At, army.GoalId);
 
-        /// <summary>지도에 그릴 보급로. 병량을 대는 도시에서 부대까지다. 길이 없으면 null</summary>
+        /// <summary>지도에 그릴 보급로. 근거지에서 부대까지다. 길이 없으면 null</summary>
         public Route RouteOf(SupplyLine line) => line.From == null ? null : _ways().HaulRoute(line.From, line.At);
 
         /// <summary>그곳에 있는 부대의 보급</summary>
-        /// <param name="cityId">병량을 대는 도시. 이제 내 것이 아니면 가장 가까운 내 도시가 이어받는다.</param>
+        /// <param name="cityId">보급의 근거지. 이제 내 것이 아니면 가장 가까운 내 도시가 이어받는다.</param>
         /// <param name="standId">싸우거나 머무는 거점. 그 둘레에서는 막는 길목으로 치지 않는다.</param>
-        /// <param name="need">부대가 열흘에 먹는 병량</param>
-        /// <param name="spent">곧 도시에서 나갈 병량</param>
-        private SupplyLine LineTo(Nation nation, string cityId, WorldPoint at, string standId, int need, int spent = 0)
+        private SupplyLine LineTo(Nation nation, string cityId, WorldPoint at, string standId)
         {
             const double Close = 150;
             NationCity city = cityId == null ? null : nation.City(cityId);
@@ -671,9 +682,7 @@ namespace Sam11.Core
                 return line;
             }
             if (city == null || !(_ways().Haul(city.Place, at) is (double length, IReadOnlyList<WorldPlace> gates))) return Cut(SupplyGap.Lost);
-            WarRules war = nation.Rules.War;
             line.Length = length;
-            line.Cost = (int)Math.Ceiling(need * (1 + length * war.SupplyLoss));
             bool Here(WorldPlace p) => p.Id == standId && p.At.DistanceTo(at) < Close;
             if (city.Besieged && !Here(city.Place)) return Cut(SupplyGap.Siege, city.Place);
             foreach (WorldPlace gate in gates.Where(g => g != city.Place && !Here(g)))
@@ -685,42 +694,27 @@ namespace Sam11.Core
                 }
                 if (HoldAt(gate.Id).Besieged) return Cut(SupplyGap.Siege, gate);
             }
-            if (city.Food - spent < nation.Kept(city) + line.Cost) return Cut(SupplyGap.Store);
             line.State = Supply.Linked;
             return line;
         }
 
-        /// <summary>보급이 이어진 부대에 병량을 보낸다. 많이 지닌 부대에는 보내지 않는다.</summary>
-        private void Provide()
+        /// <summary>그 길로 가서 머무는 동안 턴마다의 보급. 끝없이 이어진다.</summary>
+        private IEnumerable<Supply> Ahead(Nation nation, string cityId, Route route, double walked, double pace, string goalId)
         {
-            foreach (Army army in _armies.Where(a => a.Troops > 0))
+            while (walked < route.Length - 1e-6)
             {
-                SupplyLine line = LineOf(army);
-                army.SupplyId = line.From?.Id;
-                army.Food += Draw(army.FactionId, line, UpkeepOf(army), army.Food);
+                walked += pace;
+                yield return LineTo(nation, cityId, route.At(Math.Min(1, walked / route.Length)), goalId).State;
             }
-            foreach (Front front in _fronts)
-                foreach (UnitState unit in front.Battle.State.Units.Where(u => _nations.ContainsKey(u.FactionId)))
-                {
-                    int need = Combat.Upkeep(_data.Rules, unit.Troops, unit.Profile);
-                    unit.Line = LineTo(_nations[unit.FactionId], unit.SupplyId, front.Place.At, front.PlaceId, need);
-                    unit.SupplyId = unit.Line.From?.Id;
-                    unit.Food += Draw(unit.FactionId, unit.Line, need, unit.Food);
-                }
+            Supply there = LineTo(nation, cityId, Place(goalId).At, goalId).State;
+            while (true) yield return there;
         }
 
-        /// <returns>부대에 닿은 병량. 도시에서는 길에서 드는 것까지 나간다.</returns>
-        private int Draw(string factionId, SupplyLine line, int need, int food)
+        /// <summary>지닌 병량이 버티는 턴. 보급이 끊기는 곳에서는 더 먹는다 (규칙서 RL-462).</summary>
+        private int Lasting(IEnumerable<Supply> ahead, int food, int troops, UnitProfile unit)
         {
-            if (line.State != Supply.Linked) return 0;
-            Nation nation = _nations[factionId];
-            WarRules war = nation.Rules.War;
-            NationCity city = nation.City(line.From.Id);
-            double each = 1 + line.Length * war.SupplyLoss, spare = city.Food - nation.Kept(city);
-            int sent = (int)Math.Min(Math.Min(need * war.SupplyStock - food, need * war.SupplyLoad), spare / each);
-            if (sent <= 0) return 0;
-            city.Food -= (int)Math.Ceiling(sent * each);
-            return sent;
+            const int Most = 99;
+            return ahead.Take(Most).TakeWhile(s => (food -= Combat.Upkeep(_data.Rules, troops, unit, s)) >= 0).Count();
         }
 
         /// <summary>싸움터에 있는 부대의 보급을 지금의 지도로 다시 살핀다. 길을 처음 찾은 뒤에도 한 번 부른다.</summary>
@@ -728,20 +722,24 @@ namespace Sam11.Core
         {
             foreach (Front front in _fronts)
                 foreach (UnitState unit in front.Battle.State.Units.Where(u => _nations.ContainsKey(u.FactionId)))
-                    unit.Line = LineTo(_nations[unit.FactionId], unit.SupplyId, front.Place.At, front.PlaceId, Combat.Upkeep(_data.Rules, unit.Troops, unit.Profile));
+                {
+                    unit.Line = LineTo(_nations[unit.FactionId], unit.SupplyId, front.Place.At, front.PlaceId);
+                    unit.SupplyId = unit.Line.From?.Id;
+                }
+            foreach (Army army in _armies.Where(a => a.Troops > 0)) army.SupplyId = LineOf(army).From?.Id;
         }
 
         /// <summary>내 부대의 보급이 끊기거나 다시 이어진 것을 알린다.</summary>
         private void Warn(Tidings news)
         {
             var changed = Armies.Where(a => a.Troops > 0).Select(a => (a.Id, a.Name, Line: LineOf(a), Lasts: FoodLasts(a)))
-                .Concat(Fronts.SelectMany(f => f.Battle.State.Units).Where(u => u.FactionId == PlayerId).Select(u => (u.Id, u.Name, u.Line, Lasts: u.Food / Combat.Upkeep(_data.Rules, u.Troops, u.Profile))))
+                .Concat(Fronts.SelectMany(f => f.Battle.State.Units).Where(u => u.FactionId == PlayerId).Select(u => (u.Id, u.Name, u.Line, Lasts: u.Food / Combat.Upkeep(_data.Rules, u.Troops, u.Profile, u.Supply))))
                 .Where(x => x.Line.State == Supply.Cut ? _cut.Add(x.Id) : _cut.Remove(x.Id)).ToList();
             // 길목 하나를 잃으면 여러 부대가 함께 끊긴다. 까닭이 같으면 한 줄로 알린다.
             foreach (var same in changed.GroupBy(x => x.Line.Why))
             {
                 string who = same.First().Name + (same.Count() > 1 ? $" 등 {same.Count()}부대" : "");
-                news.Marches.Add(same.Key == null ? $"{who}의 보급이 다시 이어졌습니다." : $"{who}의 보급이 끊겼습니다: {same.Key}. 지닌 병량으로 {same.Min(x => x.Lasts)}턴은 버팁니다.");
+                news.Marches.Add(same.Key == null ? $"{who}의 보급이 다시 이어졌습니다." : $"{who}의 보급이 끊겼습니다: {same.Key}. 병량이 빨리 줄어 {same.Min(x => x.Lasts)}턴을 버팁니다.");
             }
         }
 
@@ -771,7 +769,7 @@ namespace Sam11.Core
             {
                 if (army.Troops > 0)
                 {
-                    if (army.Food > 0) Breathe(army);
+                    if (army.Food > 0 && LineOf(army).State == Supply.Linked) Breathe(army);
                     return;
                 }
                 Tell(news, army, $"{Place(army.GoalId).Name}에 머물던 {Korean.Subject(army.Officers[0].Name)} 병사를 모두 잃고 돌아옵니다.");
@@ -793,18 +791,20 @@ namespace Sam11.Core
         private void Breathe(Army army)
         {
             WarRules war = Mine.Rules.War;
-            int gain = (int)(LineOf(army).State == Supply.Linked ? war.CampSupplied : war.CampMorale);
-            army.Morale = Math.Max(army.Morale, Math.Min((int)war.CampMost, army.Morale + gain));
+            army.Morale = Math.Max(army.Morale, Math.Min((int)war.CampMost, army.Morale + (int)war.CampMorale));
         }
 
-        private int UpkeepOf(Army army) => Combat.Upkeep(_data.Rules, army.Troops, new UnitProfile(army.Officers, army.Branch, _data.Tactics));
+        private UnitProfile ProfileOf(Army army) => new UnitProfile(army.Officers, army.Branch, _data.Tactics);
 
-        /// <summary>그 부대의 병량이 버티는 턴. 병사가 없으면 먹지 않는다.</summary>
-        public int FoodLasts(Army army) => army.Troops == 0 ? int.MaxValue : army.Food / UpkeepOf(army);
+        /// <summary>그 부대의 병량이 버티는 턴. 가던 길을 마저 가서 머문다고 보고 센다. 병사가 없으면 먹지 않는다.</summary>
+        public int FoodLasts(Army army) => army.Troops == 0 ? int.MaxValue
+            : Lasting(Ahead(_nations[army.FactionId], army.SupplyId, army.Route, army.Walked, army.Pace, army.GoalId), army.Food, army.Troops, ProfileOf(army));
 
         private void Eat(Army army, Tidings news)
         {
-            int need = UpkeepOf(army);
+            Supply supply = LineOf(army).State;
+            int need = Combat.Upkeep(_data.Rules, army.Troops, ProfileOf(army), supply);
+            if (supply == Supply.Cut) army.Morale = Combat.Wane(_data.Rules, army.Morale);
             if (army.Food >= need)
             {
                 army.Food -= need;

@@ -5,7 +5,7 @@ using NUnit.Framework;
 
 namespace Sam11.Core.Tests
 {
-    /// <summary>자동 보급 (규칙서 RL-460~462)</summary>
+    /// <summary>보급로 (규칙서 RL-460~462)</summary>
     public class SupplyTests
     {
         private static Campaign New(uint seed = 7)
@@ -49,10 +49,9 @@ namespace Sam11.Core.Tests
         }
 
         [Test]
-        public void 길목이_에워싸이거나_병량을_대는_도시가_비거나_에워싸여도_막힌다()
+        public void 길목이나_떠나온_도시가_에워싸여도_끊긴다()
         {
             Campaign war = New();
-            war.Mine.City("chenliu").Food = 30000;
             SupplyLine Line() => war.Plan(new MusterOrder { CityId = "chenliu", GoalId = "puyang", OfficerIds = new[] { "cheng_yu" }, Troops = 2000, FoodTurns = 5 }).Line;
             Assert.AreEqual(Supply.Linked, Line().State);
             war.HoldAt("liyang").Besieged = true;
@@ -60,33 +59,79 @@ namespace Sam11.Core.Tests
             war.HoldAt("liyang").Besieged = false;
             war.HoldAt("chenliu").Besieged = true;
             Assert.AreEqual((Supply.Cut, SupplyGap.Siege, "chenliu"), (Line().State, Line().Gap, Line().Block.Id));
-            war.HoldAt("chenliu").Besieged = false;
-            NationCity city = war.Mine.City("chenliu");
-            city.Food = war.Mine.Kept(city) + 2000 / 25 * 5;
-            Assert.AreEqual(SupplyGap.Store, Line().Gap, "다음 수확까지 도시의 병사가 먹을 만큼은 남긴다");
-            city.Food += 2000 / 25 * 2;
-            Assert.AreEqual(Supply.Linked, Line().State);
         }
 
         [Test]
-        public void 이어져_있으면_다섯_턴_치를_지키고_도시에서는_길에서_드는_것까지_나간다()
+        public void 사이에_길목이_없는_이웃한_도시는_늘_이어져_있다()
         {
             Campaign war = New();
-            Army army = Send(war, "xuchang", "puyang", 2);
-            NationCity city = war.Mine.City("xuchang");
-            int need = 2000 / 25, stored = city.Food, carried = army.Food, eaten = war.Mine.LedgerOf(city).Eaten;
-            Assert.AreEqual(need * 2, carried);
-            SupplyLine line = war.LineOf(army);
-            Wait(war);
-            // 두 턴 치가 온 뒤 한 턴 치를 먹는다.
-            Assert.AreEqual(need * 3, army.Food);
-            Assert.AreEqual(stored - eaten - (int)Math.Ceiling(need * 2 * (1 + line.Length * .00025)), city.Food);
-            for (int i = 0; i < 2 && war.Armies.Contains(army); i++) Wait(war);
-            Assert.AreEqual(need * 4, army.Food, "다섯 턴 치로 채워지고 한 턴 치를 먹는다");
+            var ways = new Passage(war.Map);
+            WorldCity from = war.Map.Cities.First(c => c.Id == "chenliu");
+            List<WorldCity> open = war.Map.Cities.Where(c => c.FactionId != "wei" && ways.Unbarred(from.At, c.At).Gates.All(g => g == from || g == (WorldPlace)c)).ToList();
+            Assert.IsTrue(open.Count > 0);
+            foreach (WorldCity to in open)
+                Assert.AreEqual(Supply.Linked, war.Plan(new MusterOrder { CityId = from.Id, GoalId = to.Id, OfficerIds = new[] { "cheng_yu" }, Troops = 2000, FoodTurns = 5 }).Line.State, to.Name);
         }
 
         [Test]
-        public void 막힌_부대는_지닌_것만_먹고_끊긴_것과_이어진_것을_알린다()
+        public void 이어져_있어도_병량은_저절로_채워지지_않는다()
+        {
+            Campaign war = New();
+            Army army = Send(war, "xuchang", "puyang", 4);
+            NationCity city = war.Mine.City("xuchang");
+            int need = 2000 / 25, stored = city.Food, eaten = war.Mine.LedgerOf(city).Eaten;
+            Wait(war);
+            Assert.AreEqual(Supply.Linked, war.LineOf(army).State);
+            Assert.AreEqual((need * 3, stored - eaten), (army.Food, city.Food));
+        }
+
+        [Test]
+        public void 끊긴_부대는_병량과_기력이_더_빨리_줄고_보낼_때_본_턴만큼_버틴다()
+        {
+            Campaign war = New();
+            Army army = Send(war, "xuchang", "liyang", 12);
+            while (!army.Camped) Wait(war);
+            Post(war, "yanjin").FactionId = "lu";
+            int food = army.Food, lasts = war.FoodLasts(army), need = 2000 / 25;
+            army.Morale = 60;
+            Wait(war);
+            Assert.AreEqual((food - need * 3 / 2, 57), (army.Food, army.Morale));
+            army.Morale = 31;
+            Wait(war);
+            Assert.AreEqual(30, army.Morale);
+            army.Morale = 20;
+            for (int i = 2; i < lasts; i++) Wait(war);
+            Assert.AreEqual((2000, 20), (army.Troops, army.Morale), "30보다 낮으면 보급 때문에 내려가지 않는다");
+            Wait(war);
+            Assert.IsTrue(army.Troops < 2000, "센 턴이 지나면 굶는다");
+        }
+
+        [Test]
+        public void 권하는_병량에는_끊겨서_더_먹을_것이_들어_있다()
+        {
+            Campaign war = New();
+            NationCity city = war.Mine.City("chenliu");
+            city.Food = 60000;
+            MusterPlan Plan()
+            {
+                var order = new MusterOrder { CityId = "chenliu", GoalId = "puyang", OfficerIds = new[] { "cheng_yu" }, Troops = 2000, FoodTurns = 1 };
+                order.FoodTurns = war.RecommendedFood(war.Plan(order).Profile, "chenliu", "puyang");
+                return war.Plan(order);
+            }
+            MusterPlan open = Plan();
+            Post(war, "yanjin").FactionId = "lu";
+            war = New();
+            city = war.Mine.City("chenliu");
+            city.Food = 60000;
+            war.HoldAt("liyang").Besieged = true;
+            MusterPlan shut = Plan();
+            Assert.AreEqual((Supply.Linked, Supply.Cut), (open.Line.State, shut.Line.State));
+            Assert.IsTrue(shut.Food > open.Food, $"{open.Food} {shut.Food}");
+            Assert.AreEqual(open.Lasts, shut.Lasts);
+        }
+
+        [Test]
+        public void 끊긴_것과_다시_이어진_것을_한_번씩_알린다()
         {
             Campaign war = New();
             Army army = Send(war, "xuchang", "liyang", 12);
@@ -95,9 +140,7 @@ namespace Sam11.Core.Tests
             Post(war, "yanjin").FactionId = "lu";
             SupplyLine line = war.LineOf(army);
             Assert.AreEqual((Supply.Cut, "yanjin"), (line.State, line.Block?.Id));
-            int food = army.Food, need = 2000 / 25;
             Tidings news = Wait(war);
-            Assert.AreEqual(food - need, army.Food);
             Assert.AreEqual(1, news.Marches.Count(t => t.Contains("부대의 보급이 끊겼습니다: 여포군이 연진을 막고 있음")), string.Join("\n", news.Marches));
             Assert.AreEqual(0, Wait(war).Marches.Count(t => t.Contains("보급")), "한 번만 알린다");
             Post(war, "yanjin").FactionId = "wei";
@@ -117,30 +160,21 @@ namespace Sam11.Core.Tests
         }
 
         [Test]
-        public void 머무는_부대는_기력을_되찾고_보급이_이어져_있으면_더_빠르다()
+        public void 보급이_이어진_채_머무는_부대는_기력을_되찾는다()
         {
-            int Gain(bool cut)
+            Campaign war = New();
+            Army army = Send(war, "xuchang", "liyang", 20);
+            while (!army.Camped) Wait(war);
+            foreach ((int before, int after) in new[] { (40, 50), (78, 80), (95, 95) })
             {
-                Campaign war = New();
-                Army army = Send(war, "xuchang", "liyang", 12);
-                while (!army.Camped) Wait(war);
-                if (cut) Post(war, "yanjin").FactionId = "lu";
-                army.Morale = 40;
+                army.Morale = before;
                 Wait(war);
-                int gain = army.Morale - 40;
-                army.Morale = 78;
-                Wait(war);
-                Assert.AreEqual(80, army.Morale);
-                army.Morale = 95;
-                Wait(war);
-                Assert.AreEqual(95, army.Morale, "이미 높은 기력은 깎지 않는다");
-                return gain;
+                Assert.AreEqual(after, army.Morale);
             }
-            Assert.AreEqual((10, 5), (Gain(false), Gain(true)));
         }
 
         [Test]
-        public void 싸움터의_부대도_보급을_받고_적에게는_상태만_보인다()
+        public void 싸움터의_부대도_보급을_살피고_적에게는_상태만_보인다()
         {
             Campaign war = New();
             war.Survey();
@@ -153,13 +187,10 @@ namespace Sam11.Core.Tests
             Assert.IsNull(foe.Units.First(u => u.FactionId == "wei").Own);
             UnitState own = war.Front.Battle.State.Units.First(u => u.FactionId == "wei");
             Assert.AreEqual(Supply.Linked, own.Supply, own.Line.Why);
-            own.Food = 0;
-            Wait(war);
-            Assert.AreEqual(Combat.Upkeep(war.Front.Data.Rules, own.Troops, own.Profile) * 2, own.Food);
         }
 
         [Test]
-        public void 보급이_이어지면_쉴_때의_기력과_돌아오는_정신력이_는다()
+        public void 쉴_때의_기력과_차례마다의_정신력은_보급에_따라_다르다()
         {
             Campaign war = New();
             Battle battle = war.Front.Battle;
@@ -176,7 +207,29 @@ namespace Sam11.Core.Tests
                 unit.Line = new SupplyLine { State = state };
                 return Combat.SpiritRegen(war.Front.Data.Rules, unit);
             }
-            Assert.AreEqual((5, 5, 10), (Spirit(Supply.None), Spirit(Supply.Cut), Spirit(Supply.Linked)));
+            Assert.AreEqual((5, -3, 10), (Spirit(Supply.None), Spirit(Supply.Cut), Spirit(Supply.Linked)));
+        }
+
+        [Test]
+        public void 싸움터에서_끊긴_부대는_차례마다_병량과_기력과_정신력이_더_준다()
+        {
+            (int Food, int Morale, int Spirit) Turn(Supply state)
+            {
+                Campaign war = New();
+                Battle battle = war.Front.Battle;
+                UnitState unit = battle.State.Units.First(u => u.FactionId == "wei");
+                (unit.Food, unit.Morale, unit.Spirit) = (5000, 60, 40);
+                unit.Line = new SupplyLine { State = state };
+                unit.Acted = true;
+                int turn = battle.Turn;
+                while (battle.Turn == turn || battle.ActiveFactionId != "wei") battle.EndTurn();
+                return (5000 - unit.Food, unit.Morale, unit.Spirit);
+            }
+            (int Food, int Morale, int Spirit) none = Turn(Supply.None), cut = Turn(Supply.Cut), linked = Turn(Supply.Linked);
+            Assert.IsTrue(Math.Abs(cut.Food - none.Food * 1.5) <= 1, $"{none.Food} {cut.Food}");
+            Assert.AreEqual(none.Food, linked.Food);
+            Assert.AreEqual(none.Morale - 3, cut.Morale);
+            Assert.AreEqual((none.Spirit - 8, none.Spirit + 5), (cut.Spirit, linked.Spirit));
         }
 
         [Test]

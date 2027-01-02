@@ -782,10 +782,11 @@ namespace Sam11.Core
             foreach (UnitState unit in units)
             {
                 unit.Acted = unit.Worked = unit.Focused = unit.Opened = unit.Settled = false;
-                unit.Spirit = Math.Min(unit.Profile.Stats.Charm, unit.Spirit + Combat.SpiritRegen(_state.Rules, unit));
+                unit.Spirit = Math.Max(0, Math.Min(unit.Profile.Stats.Charm, unit.Spirit + Combat.SpiritRegen(_state.Rules, unit)));
+                if (unit.Supply == Supply.Cut) ShiftMorale(unit, Combat.Wane(_state.Rules, unit.Morale) - unit.Morale);
                 unit.MovedFrom = null;
                 unit.RemainingMove = unit.Profile.MoveBudget;
-                int need = Combat.Upkeep(_state.Rules, unit.Troops, unit.Profile);
+                int need = Combat.Upkeep(_state.Rules, unit.Troops, unit.Profile, unit.Supply);
                 if (unit.Food >= need)
                 {
                     unit.Food -= need;

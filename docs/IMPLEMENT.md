@@ -32,9 +32,10 @@ Refs: RQ-21, RQ-25, RQ-31, RQ-36, RQ-38, RQ-40, RQ-41, RQ-42, RQ-46, RQ-47, DC-2
 - [x] Phase 22-2: 길이 닿으면 도시, 관문, 항구 어디든 친다(사용자 결정 2027-01-02, RL-444). 전장을 그리지 않은 곳은 전국 지도의 땅에서 전장을 만든다. 싸움이 여러 곳에서 벌어져도 오갈 수 있게 하고, 길목을 얻은 부대가 다음 곳으로 나아가게 한다. 공성 병기를 만드는 병기창을 더한다(RL-446~451, DC-55).
 - [x] Phase 22-3: 다른 나라도 살림을 하고 쳐들어온다. 본 정보만으로 거점을 지키고 공격한다. 모든 나라에 장수를 두고, 다가오는 부대와 남의 싸움을 지도에 보이고, 멸망과 통일로 한 판을 끝낸다(RL-450, RL-452~459, DC-56).
 - [x] Phase 22-3b: 전법을 보강한다(사용자 요청 2027-01-02). 극병의 끌어오기를 비롯해 병과마다 둘째 전법을 두고, 전법마다 다른 몸짓과 붓자국 효과를 보인다(RL-203, RL-226, RL-227, DC-57).
-- [ ] Phase 22-4: 나가 있는 부대에 병량이 저절로 간다(사용자 결정 2027-01-03). 가장 짧은 길이 이어졌는지를 초록과 붉은 표시로 보이고, 이어져 있으면 기력과 정신력이 빨리 돌아온다. 부대 이름표에 정신력을 보인다(RL-460~462, DC-58).
-- [ ] Phase 22-4b: 장수가 이끄는 수송대로 금, 병량, 병사, 무기를 나른다. 내 도시와 길목뿐 아니라 나가 있는 전투 부대를 직접 지정해 보낼 수 있다(사용자 결정 2027-01-03). 자동 보급이 끊긴 부대를 살리는 수단이다. 에워싸인 도시나 싸우는 부대에 보내면 지원군처럼 전장에 나타나 곁의 부대에 나눠 준다.
-- [ ] Phase 22-4c: 먼 도시를 군단으로 묶어 지침을 주고 맡긴다(RL-605). 전선으로 물자를 보내는 것도 지침으로 한다.
+- [x] Phase 22-4: 부대의 보급로를 둔다(사용자 결정 2027-01-03). 떠나온 도시에서 가장 짧은 길의 길목이 모두 내 것이면 초록이고 회복이 빠르다. 끊기면 붉어지고 병량과 기력과 정신력이 더 빨리 줄어든다. 부대 이름표에 정신력을 보인다(RL-460~462, DC-58).
+- [ ] Phase 22-4b: 길에서 만나 싸운다(사용자 결정 2027-01-03). 전국 지도에서 적 부대를 목표로 고르고, 길목에서 마주치면 그 자리의 땅에서 싸운다. 승리와 패배를 없애고 부대마다 목표만 둔다. 목표는 싸우는 중에도 바꾸고, 이루면 다음 목표를 기다린다.
+- [ ] Phase 22-4c: 장수가 이끄는 수송대로 금, 병량, 병사, 무기를 나른다. 내 도시와 길목뿐 아니라 나가 있는 전투 부대를 직접 지정해 보낼 수 있다(사용자 결정 2027-01-03). 지니고 간 병량보다 오래 싸우게 하는 수단이다. 에워싸인 도시나 싸우는 부대에 보내면 지원군처럼 전장에 나타나 곁의 부대에 나눠 준다. 길에서 적에게 덮칠 수도 있다.
+- [ ] Phase 22-4d: 먼 도시를 군단으로 묶어 지침을 주고 맡긴다(RL-605). 전선으로 물자를 보내는 것도 지침으로 한다.
 - [ ] Phase 22-5: 저장하고 이어 하기. 저장과 복원, 같은 시드와 명령의 결과가 같은지 시험한다.
 - [ ] Phase 22-6: 규칙서를 세 파일로 나눈다. 사용자가 전투를 해 본 뒤 웹판 코드와 웹판용 도구 설정을 저장소에서 지운다.
 
@@ -278,6 +279,57 @@ Files:
 - `unity/Packages/com.sam11.core/Tests/BattleTests.cs` (modified)
 - `unity/Packages/com.sam11.core/Tests/TacticTests.cs` (added)
 - `unity/Packages/com.sam11.core/Tests/TrailTests.cs` (modified)
+
+### Phase 22-4 결과 (2027-01-03)
+
+- **보급로**: 떠나온 도시에서 부대까지 가장 짧은 길의 관문과 항구가 모두 내 것이면 이어지고, 하나라도 남의 것이거나 에워싸이면 끊긴다. 근거지는 도시만 된다. 사이에 길목이 없는 이웃 도시를 칠 때는 늘 이어져 있다.
+- **표시**: 전국 지도의 표지판, 전장의 이름표, 부대 목록에 초록 [보급]과 붉은 [보급 끊김]이 붙는다. 이름표에 정신력도 보인다. 끊기거나 다시 이어지면 까닭별로 한 줄씩 알린다.
+- **[보급로 보기]**: 부대를 눌러 켜면 근거지에서 부대까지의 길이 선으로 흐른다. 막힌 곳부터는 붉고, 어디를 누가 막았는지 표시가 선다. 전장의 부대에서도 켤 수 있다.
+- **효과**: 이어져 있으면 병량이 평소대로 줄고 기력과 정신력이 빨리 돌아온다. 끊기면 병량이 1.5배로 줄고, 기력과 정신력이 열흘마다 3씩 내려간다.
+- **바꾼 것**: 처음에는 도시의 병량이 저절로 오게 만들었다. 재 보니 이웃한 도시를 치는 부대 하나(5,000명)의 병량이 58턴까지 이어져 끊길 일이 없었다. 사용자 결정으로 저절로 채우는 것을 빼고 줄어드는 빠르기를 바꿨다.
+- **미리 보기**: 부대를 꾸리거나 갈 곳을 바꿀 때 그곳에서 보급이 이어질지 보인다. 병량이 버티는 턴은 가는 길과 그곳에서 끊기는 것까지 밟아 가며 세어 실제와 같다. 권하는 병량에도 더 먹을 것이 들어 있다.
+- **시작할 때의 모습**: 허창에서 갈 수 있는 59곳 가운데 16곳은 보급이 끊긴다. 장안은 동관, 하내는 하양, 여강은 소관이 막는다. 같은 하내라도 진류에서 떠나면 이어진다.
+- **천하** (6판 216턴, 모두 AI): 나라들의 흥망은 전과 비슷하다. 한 턴 평균 27ms, 느린 1% 108ms다.
+- **속도** (M4, 2880×1800, 담채): 보급로를 켠 전국 지도 평균 53.4 FPS.
+- **확인**: 명령줄 시험 241개, Unity 시험 313개 통과. M4 앱에서 진류에서 복양(이어짐), 허창에서 하내(하양에서 끊김)를 보았다. 싸움에서 느껴지는 차이는 사용자가 볼 것(M-59).
+
+Files:
+- `docs/DESIGN.md` (modified)
+- `docs/IMPLEMENT.md` (modified)
+- `docs/MANUAL_TEST_CHECKLIST.md` (modified)
+- `docs/REQUIREMENTS.md` (modified)
+- `docs/RULES.md` (modified)
+- `handsoff.md` (modified)
+- `unity/Assets/Art/Resources/Shaders/Road.shader` (modified)
+- `unity/Assets/Scripts/View/ArmyDesk.cs` (modified)
+- `unity/Assets/Scripts/View/Battlefield.cs` (modified)
+- `unity/Assets/Scripts/View/CommandDesk.cs` (modified)
+- `unity/Assets/Scripts/View/DevCapture.cs` (modified)
+- `unity/Assets/Scripts/View/Director.cs` (modified)
+- `unity/Assets/Scripts/View/Hud.cs` (modified)
+- `unity/Assets/Scripts/View/MusterDesk.cs` (modified)
+- `unity/Assets/Scripts/View/Roads.cs` (modified)
+- `unity/Assets/Scripts/View/Words.cs` (modified)
+- `unity/Assets/StreamingAssets/Data/civics.json` (modified)
+- `unity/Assets/StreamingAssets/Data/rules.json` (modified)
+- `unity/Packages/com.sam11.core/Runtime/Army.cs` (modified)
+- `unity/Packages/com.sam11.core/Runtime/Battle.cs` (modified)
+- `unity/Packages/com.sam11.core/Runtime/BattleState.cs` (modified)
+- `unity/Packages/com.sam11.core/Runtime/Battlefield.cs` (modified)
+- `unity/Packages/com.sam11.core/Runtime/Campaign.cs` (modified)
+- `unity/Packages/com.sam11.core/Runtime/Civics.cs` (modified)
+- `unity/Packages/com.sam11.core/Runtime/Combat.cs` (modified)
+- `unity/Packages/com.sam11.core/Runtime/FactionView.cs` (modified)
+- `unity/Packages/com.sam11.core/Runtime/GameData.cs` (modified)
+- `unity/Packages/com.sam11.core/Runtime/Korean.cs` (modified)
+- `unity/Packages/com.sam11.core/Runtime/Passage.cs` (modified)
+- `unity/Packages/com.sam11.core/Runtime/Rules.cs` (modified)
+- `unity/Packages/com.sam11.core/Runtime/Strategist.cs` (modified)
+- `unity/Packages/com.sam11.core/Runtime/Supply.cs` (added)
+- `unity/Packages/com.sam11.core/Tests/CampaignTests.cs` (modified)
+- `unity/Packages/com.sam11.core/Tests/CombatTests.cs` (modified)
+- `unity/Packages/com.sam11.core/Tests/FrontTests.cs` (modified)
+- `unity/Packages/com.sam11.core/Tests/SupplyTests.cs` (added)
 
 ## Phase 23 — 지형과 불, 계략 (예정)
 

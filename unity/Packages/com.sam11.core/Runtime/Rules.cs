@@ -66,6 +66,17 @@ namespace Sam11.Core
         public double AutoBelow;
     }
 
+    /// <summary>보급이 끊긴 부대 (규칙서 RL-462)</summary>
+    public sealed class CutRules
+    {
+        /// <summary>먹는 병량의 배율</summary>
+        public double Food;
+        /// <summary>열흘마다 내려가는 기력과 그렇게 내려가는 한계</summary>
+        public double Morale, MoraleFloor;
+        /// <summary>열흘마다 내려가는 정신력</summary>
+        public double Spirit;
+    }
+
     public sealed class SiegeRules
     {
         public double Scale, MinTroops, StatBase, LeadWeight, MightWeight, StatScale, MinDamage, TroopsDamage, MinTroopsDamage;
@@ -160,6 +171,7 @@ namespace Sam11.Core
         public ResponseRules Response { get; private set; }
         public TacticRules Tactic { get; private set; }
         public RestRules Rest { get; private set; }
+        public CutRules Cut { get; private set; }
         public SiegeRules Siege { get; private set; }
         public EngineRules Engine { get; private set; }
         public WorkRules Works { get; private set; }
@@ -181,6 +193,7 @@ namespace Sam11.Core
             Response = Numbers<ResponseRules>(json["response"]),
             Tactic = Numbers<TacticRules>(json["tactic"]),
             Rest = Numbers<RestRules>(json["rest"]),
+            Cut = Numbers<CutRules>(json["cut"]),
             Siege = Numbers<SiegeRules>(json["siege"]),
             Engine = Numbers<EngineRules>(json["engine"]),
             Works = Numbers<WorkRules>(json["works"]),

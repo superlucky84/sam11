@@ -27,6 +27,7 @@
     "counterTacticDamage": 1.1, "readableIntel": 50, "blurPerIntel": 0.01
   },
   "tactic": { "crushDamage": 1.25, "openHit": 0.2, "autoEffect": 0.05, "autoGround": 0.12, "autoPrice": 0.005 },
+  "cut": { "food": 1.5, "morale": 3, "moraleFloor": 30, "spirit": 3 },
   "rest": { "morale": 15, "near": 5, "supplied": 1.5, "autoBelow": 40 },
   "siege": {
     "scale": 6.2, "minTroops": 200, "statBase": 0.65, "leadWeight": 0.6, "mightWeight": 0.4, "statScale": 140,
